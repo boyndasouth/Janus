@@ -1,0 +1,160 @@
+# Seeded issues per fixture page. Source of truth for tool tests (Milestone 1) and evals (Milestone 6).
+#
+# issues[]:
+#   id        stable ID, referenced by evals and the Honesty Critic
+#   detector  axe | keyboard | aria | vision | llm
+#             (axe/keyboard/aria are deterministic and checked by tool tests;
+#              vision/llm are judgment calls checked by evals)
+#   rule      axe rule id, or the tool's issue kind
+#   selector  CSS selector the finding must point at (optional for aria findings without a node)
+#   name      accessible name the finding must carry (optional; used for aria findings)
+#   count     minimum number of matching findings (default 1)
+#   wcag_sc   success criteria the finding must map to ([] = best-practice, no SC)
+#   impact    expected axe impact (informational)
+# must_not_flag[]: negative controls. A finding with this detector+rule+selector is a false positive.
+version: 1
+pages:
+  01-form-labels.html:
+    description: Contact form with unlabeled controls
+    issues:
+      - id: f01-email-no-label
+        detector: axe
+        rule: label
+        selector: "#email"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+      - id: f01-topic-no-name
+        detector: axe
+        rule: select-name
+        selector: "#topic"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+      - id: f01-icon-button-no-name
+        detector: axe
+        rule: button-name
+        selector: "#send"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+      - id: f01-phone-placeholder-only
+        detector: llm
+        rule: placeholder_as_label
+        selector: "#phone"
+        wcag_sc: ["3.3.2"]
+        notes: axe accepts a non-empty placeholder as a label; whether it is adequate is a judgment call
+    must_not_flag:
+      - { detector: axe, rule: label, selector: "#name", reason: "has <label for>" }
+      - { detector: axe, rule: label, selector: "#message", reason: "has aria-label" }
+      - { detector: axe, rule: button-name, selector: "#help", reason: "has aria-label" }
+
+  02-contrast.html:
+    description: Low-contrast text with large-text and disabled controls
+    issues:
+      - id: f02-body-text-contrast
+        detector: axe
+        rule: color-contrast
+        selector: "#low-contrast-text"
+        wcag_sc: ["1.4.3"]
+        impact: serious
+        notes: "#9a9a9a on #ffffff = 2.81:1"
+      - id: f02-footer-link-contrast
+        detector: axe
+        rule: color-contrast
+        selector: "#footer-link"
+        wcag_sc: ["1.4.3"]
+        impact: serious
+        notes: "#aaaaaa on #ffffff = 2.32:1"
+    must_not_flag:
+      - { detector: axe, rule: color-contrast, selector: "#large-ok", reason: "24px bold at 3.45:1 passes large-text AA" }
+      - { detector: axe, rule: color-contrast, selector: "#good-text", reason: "7:1" }
+      - { detector: axe, rule: color-contrast, selector: "#disabled-btn", reason: "disabled controls are exempt" }
+
+  03-focus-trap-modal.html:
+    description: Non-escapable modal and removed focus outlines
+    issues:
+      - id: f03-modal-focus-trap
+        detector: keyboard
+        rule: focus_trap
+        selector: "#dlg-yes"
+        wcag_sc: ["2.1.2"]
+      - id: f03-nav-invisible-focus-home
+        detector: keyboard
+        rule: invisible_focus
+        selector: "#nav-home"
+        wcag_sc: ["2.4.7"]
+      - id: f03-nav-invisible-focus-about
+        detector: keyboard
+        rule: invisible_focus
+        selector: "#nav-about"
+        wcag_sc: ["2.4.7"]
+    must_not_flag:
+      - { detector: keyboard, rule: invisible_focus, selector: "#ok-link", reason: "box-shadow focus ring" }
+      - { detector: keyboard, rule: invisible_focus, selector: "#dlg-yes", reason: "default focus ring" }
+
+  04-div-button-images.html:
+    description: Clickable div and image alt problems
+    issues:
+      - id: f04-div-button
+        detector: keyboard
+        rule: unreachable_interactive
+        selector: "#fake-button"
+        wcag_sc: ["2.1.1"]
+      - id: f04-img-no-alt
+        detector: axe
+        rule: image-alt
+        selector: "#no-alt"
+        wcag_sc: ["1.1.1"]
+        impact: critical
+      - id: f04-img-filename-alt
+        detector: vision
+        rule: alt_not_descriptive
+        selector: "#filename-alt"
+        wcag_sc: ["1.1.1"]
+      - id: f04-img-generic-alt
+        detector: vision
+        rule: alt_not_descriptive
+        selector: "#generic-alt"
+        wcag_sc: ["1.1.1"]
+    must_not_flag:
+      - { detector: axe, rule: image-alt, selector: "#decorative", reason: "alt=\"\" on a decorative image" }
+      - { detector: axe, rule: image-alt, selector: "#good-alt", reason: "descriptive alt" }
+      - { detector: keyboard, rule: unreachable_interactive, selector: "#real-button", reason: "native button" }
+
+  05-structure.html:
+    description: Missing lang, missing main, skipped heading level, generic link text
+    issues:
+      - id: f05-no-lang
+        detector: axe
+        rule: html-has-lang
+        selector: "html"
+        wcag_sc: ["3.1.1"]
+        impact: serious
+      - id: f05-heading-skip-axe
+        detector: axe
+        rule: heading-order
+        selector: "#skipped"
+        wcag_sc: []
+        impact: moderate
+      - id: f05-heading-skip
+        detector: aria
+        rule: skipped_heading_level
+        name: Trash pickup
+        wcag_sc: ["1.3.1"]
+      - id: f05-no-main-axe
+        detector: axe
+        rule: landmark-one-main
+        selector: "html"
+        wcag_sc: []
+        impact: moderate
+      - id: f05-no-main
+        detector: aria
+        rule: no_main_landmark
+        wcag_sc: ["1.3.1"]
+      - id: f05-generic-link-text
+        detector: aria
+        rule: generic_link_text
+        name: click here
+        count: 3
+        wcag_sc: ["2.4.4"]
+    must_not_flag:
+      - { detector: aria, rule: skipped_heading_level, name: "Opening hours", reason: "h2 to h3 is correct" }
+      - { detector: aria, rule: generic_link_text, name: "park opening hours", reason: "descriptive link" }

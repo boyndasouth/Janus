@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 02 — Low contrast</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #ffffff; margin: 2rem; font-size: 16px; }
+    /* SEEDED f02-body-text-contrast: #9a9a9a on #ffffff is about 2.8:1 (normal text needs 4.5:1) */
+    #low-contrast-text { color: #9a9a9a; }
+    /* control: #8a8a8a on #ffffff is about 3.4:1; 24px bold is large text, which needs only 3:1 */
+    #large-ok { color: #8a8a8a; font-size: 24px; font-weight: 700; }
+    /* control: #595959 on #ffffff is about 7:1 */
+    #good-text { color: #595959; }
+    /* SEEDED f02-footer-link-contrast: #aaaaaa on #ffffff is about 2.3:1 */
+    #footer-link { color: #aaaaaa; }
+    #disabled-btn { color: #bbbbbb; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Our services</h1>
+    <p id="low-contrast-text">We help small teams build accessible websites. This paragraph is light grey on white.</p>
+    <h2 id="large-ok">Large text that still passes</h2>
+    <p id="good-text">This paragraph has comfortable contrast.</p>
+    <!-- control: disabled controls are exempt from contrast requirements -->
+    <button id="disabled-btn" type="button" disabled>Unavailable</button>
+  </main>
+  <footer>
+    <a id="footer-link" href="#privacy">Privacy policy</a>
+  </footer>
+</body>
+</html>

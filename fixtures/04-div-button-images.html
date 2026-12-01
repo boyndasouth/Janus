@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 04 — Div buttons and images</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    .btn { display: inline-block; padding: .5rem 1rem; background: #1a4fa0; color: #fff; cursor: pointer; }
+    img { width: 120px; height: 80px; margin-right: 1rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Kayak rentals</h1>
+
+    <!-- SEEDED f04-div-button: clickable div with no role and no tabindex, so keyboard users can't reach it -->
+    <div id="fake-button" class="btn" onclick="document.getElementById('status').textContent = 'Booked'">Book now</div>
+    <!-- control: a real button -->
+    <button id="real-button" type="button">Add to wishlist</button>
+    <p id="status" aria-live="polite"></p>
+
+    <h2>Gallery</h2>
+    <!-- SEEDED f04-img-no-alt -->
+    <img id="no-alt" src="img/kayak.svg">
+    <!-- SEEDED f04-img-filename-alt (vision judgment) -->
+    <img id="filename-alt" src="img/lake.svg" alt="IMG_2041.jpg">
+    <!-- SEEDED f04-img-generic-alt (vision judgment) -->
+    <img id="generic-alt" src="img/team.svg" alt="image">
+    <!-- control: decorative image correctly hidden with empty alt -->
+    <img id="decorative" src="img/divider.svg" alt="">
+    <!-- control: meaningful alt -->
+    <img id="good-alt" src="img/kayak.svg" alt="Red two-person kayak on a pebble beach">
+  </main>
+</body>
+</html>

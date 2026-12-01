@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- SEEDED f05-no-lang: html element has no lang attribute -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 05 — Page structure</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    a { color: #1a4fa0; }
+  </style>
+</head>
+<body>
+  <!-- SEEDED f05-no-main: no main landmark; content sits in plain divs -->
+  <div class="content">
+    <h1>City services</h1>
+    <!-- SEEDED f05-heading-skip: h1 jumps straight to h4 -->
+    <h4 id="skipped">Trash pickup</h4>
+    <p>Pickup schedules changed this month. To see the new schedule, <a id="cta-1" href="#trash">click here</a>.</p>
+    <p>Permit applications are open. <a id="cta-2" href="#permits">Click here</a> to apply.</p>
+    <p>Report a pothole: <a id="cta-3" href="#potholes">click here</a>.</p>
+
+    <!-- control: correctly nested h2 then h3 -->
+    <h2>Parks</h2>
+    <h3>Opening hours</h3>
+    <p>Parks open at dawn. See the <a id="good-link" href="#parks">park opening hours</a>.</p>
+  </div>
+</body>
+</html>

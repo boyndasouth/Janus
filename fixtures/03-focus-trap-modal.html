@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 03 — Focus trap modal</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    a { color: #1a4fa0; }
+    /* SEEDED f03-nav-invisible-focus: focus indicator removed with no replacement */
+    nav a:focus, nav a:focus-visible { outline: none; }
+    /* control: outline removed but replaced with a visible box-shadow ring */
+    #ok-link:focus, #ok-link:focus-visible { outline: none; box-shadow: 0 0 0 3px #1a4fa0; }
+    .dialog { border: 2px solid #1a1a1a; padding: 1rem; margin-top: 2rem; max-width: 24rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <nav aria-label="Main">
+      <a id="nav-home" href="#home">Home</a>
+      <a id="nav-about" href="#about">About</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Newsletter</h1>
+    <p>Read our <a id="ok-link" href="#archive">archive</a> before subscribing.</p>
+
+    <!-- SEEDED f03-modal-focus-trap: Tab cycles between the two buttons forever; Escape does nothing -->
+    <div id="newsletter" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+      <h2 id="dlg-title">Join our newsletter</h2>
+      <button id="dlg-yes" type="button">Subscribe</button>
+      <button id="dlg-no" type="button">Not now</button>
+    </div>
+  </main>
+  <script>
+    (function () {
+      var dialog = document.getElementById("newsletter");
+      var yes = document.getElementById("dlg-yes");
+      var no = document.getElementById("dlg-no");
+      dialog.addEventListener("keydown", function (e) {
+        if (e.key === "Tab") {
+          e.preventDefault();
+          (document.activeElement === yes ? no : yes).focus();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
