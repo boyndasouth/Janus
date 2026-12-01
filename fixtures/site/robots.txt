@@ -1,0 +1,11 @@
+# Mini-site for crawl tests (served from its own root by the test suite).
+User-agent: *
+Disallow: /private/
+Allow: /private/public-note.html
+
+User-agent: some-other-bot
+Disallow: /
+
+# Relative on purpose: the test server port is random. Real sitemaps must be absolute;
+# CurbCut resolves relative ones leniently.
+Sitemap: /sitemap.xml

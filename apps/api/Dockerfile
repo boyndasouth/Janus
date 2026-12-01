@@ -27,6 +27,10 @@ RUN --mount=type=cache,target=/tmp/uv-cache \
     uv sync --group dev \
  && chown -R pwuser:pwuser /opt/venv /app
 
+# The project is installed editable at /app, so the bind-mounted source is used directly.
+# Don't re-sync on every `uv run` (that needs network); rebuild the image when deps change.
+ENV UV_NO_SYNC=1
+
 # Run as the image's unprivileged user (Chromium sandbox-friendly).
 USER pwuser
 

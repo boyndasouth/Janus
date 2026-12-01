@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Generator, Iterator
+from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -34,10 +36,9 @@ class _QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-@pytest.fixture(scope="session")
-def fixture_base_url() -> Iterator[str]:
-    """Serve fixtures/ on an ephemeral loopback port for the whole test session."""
-    handler = partial(_QuietHandler, directory=str(fixtures_dir()))
+@contextmanager
+def _serve(directory: Path) -> Generator[str]:
+    handler = partial(_QuietHandler, directory=str(directory))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -46,6 +47,20 @@ def fixture_base_url() -> Iterator[str]:
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.fixture(scope="session")
+def fixture_base_url() -> Iterator[str]:
+    """Serve fixtures/ on an ephemeral loopback port for the whole test session."""
+    with _serve(fixtures_dir()) as url:
+        yield url
+
+
+@pytest.fixture(scope="session")
+def site_base_url() -> Iterator[str]:
+    """Serve the crawl mini-site (fixtures/site) from its own root."""
+    with _serve(fixtures_dir() / "site") as url:
+        yield url
 
 
 @pytest.fixture(scope="session")
