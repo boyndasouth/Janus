@@ -1,0 +1,58 @@
+[project]
+name = "curbcut"
+version = "0.1.0"
+description = "Multi-agent web accessibility auditor: audit, fix at the source, verify in a real browser."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165,<0.166",
+    "uvicorn>=0.55,<0.56",
+    # pydantic / httpx pinned below latest for CrewAI 1.15 compatibility (see docs/DECISIONS.md)
+    "pydantic>=2.12,<2.13",
+    "pydantic-settings>=2.16,<3",
+    "httpx>=0.28.1,<0.29",
+    # must match the browsers baked into mcr.microsoft.com/playwright/python:v1.65.2-noble
+    "playwright==1.65.2",
+    "pyyaml>=6.0.4,<7",
+    "tldextract>=5.4,<6",
+    "pillow>=11",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2,<10",
+    "pytest-asyncio>=1.5,<2",
+    "ruff>=0.17.6,<0.18",
+    "pyright>=1.1.414",
+    "types-pyyaml",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["curbcut"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S104"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+include = ["curbcut", "tests"]
+typeCheckingMode = "strict"
+executionEnvironments = [{ root = "tests" }]
+reportMissingTypeStubs = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+markers = ["browser: needs Chromium (run inside the Docker image)"]

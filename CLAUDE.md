@@ -1,0 +1,103 @@
+# CLAUDE.md — CurbCut
+ 
+CurbCut is a full-stack multi-agent web accessibility auditor. It:
+- audits a live site
+- writes source-level fixes
+- verifies every fix in a headless browser
+- reports honestly on what still needs a human
+**Read `SPEC.md` before any task. Build in the milestone order in §13. Follow the rules in §14.**
+ 
+`SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
+ 
+## Current status
+<!-- Update this section at the end of every session -->
+- Milestone: **1 — Skeleton + tools** (see SPEC.md §13)
+- Done: —
+- Next: —
+- Blockers / open questions: —
+## Stack (summary — details in SPEC.md §5)
+- **Frontend:** `apps/web`
+  - Next.js (App Router), TypeScript, Tailwind, shadcn/ui
+  - Deployed on Vercel
+- **Backend:** `apps/api`
+  - Python 3.12, FastAPI, Pydantic v2
+  - Dependencies managed with `uv`
+  - arq worker on Upstash Redis
+- **Agents:**
+  - CrewAI Flows + Crews
+  - LiteLLM router (Gemini primary; Groq/Cerebras fallback)
+- **Browser:** Playwright (Chromium), axe-core injected from the vendored `axe.min.js`
+- **Data/Auth:** Supabase (Postgres + GitHub OAuth). Migrations live in `supabase/migrations/`.
+- **Observability:** Langfuse via OpenTelemetry
+## Commands
+```bash
+# Full local stack (preferred — dev machine is Windows)
+docker compose up --build
+ 
+# Backend (inside apps/api)
+uv sync
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+uv run pyright
+uv run python -m curbcut.cli scan <url>      # end-to-end scan from the CLI
+uv run arq curbcut.worker.WorkerSettings     # worker
+ 
+# Frontend (inside apps/web)
+npm install
+npm run dev
+npm run lint && npm run typecheck && npm test
+npm run gen:api        # regenerate TS types from the FastAPI OpenAPI schema
+ 
+# Evals
+uv run python evals/run_evals.py --smoke     # cassettes, no LLM cost
+uv run python evals/run_evals.py --full      # real LLM calls, run sparingly
+```
+If a command above doesn't exist yet, create it as part of the current milestone. Keep this list accurate.
+ 
+## Working rules
+These rules expand on SPEC.md §14. If they ever conflict, SPEC.md §14 wins.
+ 
+1. **Follow the milestone order** in SPEC.md §13. Don't start the frontend until the CLI scan works end-to-end.
+2. **Tools before agents.** Every tool in `curbcut/tools/` is a plain, typed, tested Python function before it gets wrapped for CrewAI.
+3. **Detection and verification are deterministic** (axe, keyboard walk, aria snapshot, contrast math). LLMs make judgments, cluster findings, write fixes, and write the report. LLMs never compute metrics or invent WCAG criteria.
+4. **Every agent output is a Pydantic model** from `curbcut/models/`. If parsing fails, retry once with the validation error included, then fail gracefully.
+5. **No hardcoded model names, keys, limits, or URLs.** Everything goes through `curbcut/core/config.py`, read from env vars. Keep `.env.example` updated. Never commit `.env`.
+6. **Ask before adding any dependency** not listed in SPEC.md §5. Log approved additions in `docs/DECISIONS.md`.
+7. **Tests with every change.**
+   - Unit tests never call real LLMs; use recorded cassettes.
+   - Tool tests run against `fixtures/`.
+8. **Every scan must respect the safety rules in SPEC.md §10:**
+   - SSRF validation, including after redirects
+   - page limits, rate limits, and budgets
+9. **Honesty rule.** Product copy, reports, and UI must never say "compliant," "fully accessible," or "ADA certified." Every report includes what automated testing can't verify.
+10. **The app must pass its own audit.** Use semantic HTML, keyboard support, visible focus, and `prefers-reduced-motion`.
+11. **Windows dev machine.**
+    - Everything must run via Docker Compose.
+    - Avoid native compiled dependencies outside containers.
+    - Use forward slashes and `pathlib` in Python paths.
+## Code conventions
+- **Python:**
+  - Type hints everywhere; async for I/O (FastAPI routes, Playwright, DB).
+  - `ruff` handles lint and format.
+  - Modules stay small and single-purpose.
+- **Errors:** API errors use the shape `{error: {code, message}}`. Never leak stack traces to clients.
+- **Events:** any agent or tool step that a user would care about calls `emit_event(scan_id, type, agent, payload)`. The live UI depends on this.
+- **TypeScript:**
+  - Strict mode.
+  - API types come only from the generated `lib/api.ts`; never hand-write them.
+  - Server components by default.
+- **Commits:** small and focused, using conventional prefixes (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
+## Before milestone 3 (remediation loop)
+Run `scripts/loop_test.py` (the toy CrewAI Flow with a router loop back to an earlier step, no LLM).
+- If it loops correctly, use the router-loop design from SPEC.md §6.
+- Otherwise, implement the retry loop inside a single `remediate` step.
+Record the CrewAI version and the decision in `docs/DECISIONS.md`.
+ 
+## When library docs disagree with SPEC.md
+Follow the current library docs (CrewAI, Playwright, LiteLLM, Supabase). Note the deviation in `docs/DECISIONS.md`. Don't silently invent APIs; check the installed version.
+ 
+## End of every task
+- Summarize what changed and how to test it, in 3–6 lines.
+- Update **Current status** above.
+- Make sure lint, typecheck, and tests pass.
+ 

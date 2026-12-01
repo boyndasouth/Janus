@@ -1,0 +1,31 @@
+# Local dev stack. Day 1: api + a static fixture server.
+# redis + worker are added in Milestone 4 (arq queue).
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: curbcut-api:dev
+    command: ["uv", "run", "uvicorn", "curbcut.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Dev only: lets the CLI reach the fixtures container. Never set in production.
+      SSRF_DEV_ALLOW_HOSTS: "fixtures"
+    volumes:
+      - ./apps/api:/app
+      - ./fixtures:/fixtures:ro
+    shm_size: "1gb"
+    depends_on:
+      - fixtures
+
+  fixtures:
+    image: curbcut-api:dev
+    command: ["python3", "-m", "http.server", "8080", "--directory", "/fixtures"]
+    volumes:
+      - ./fixtures:/fixtures:ro
+    ports:
+      - "8080:8080"
