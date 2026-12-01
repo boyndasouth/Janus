@@ -35,6 +35,16 @@ pages:
         selector: "#send"
         wcag_sc: ["4.1.2"]
         impact: critical
+      - id: f01-unnamed-button-aria
+        detector: aria
+        rule: unnamed_button
+        wcag_sc: ["4.1.2"]
+      - id: f01-unnamed-controls-aria
+        detector: aria
+        rule: unnamed_form_control
+        count: 2
+        wcag_sc: ["4.1.2"]
+        notes: "#email textbox and #topic combobox"
       - id: f01-phone-placeholder-only
         detector: llm
         rule: placeholder_as_label
@@ -138,7 +148,8 @@ pages:
         detector: aria
         rule: skipped_heading_level
         name: Trash pickup
-        wcag_sc: ["1.3.1"]
+        wcag_sc: []
+        notes: best practice, not a WCAG failure on its own
       - id: f05-no-main-axe
         detector: axe
         rule: landmark-one-main
@@ -155,13 +166,15 @@ pages:
       - id: f05-no-main
         detector: aria
         rule: no_main_landmark
-        wcag_sc: ["1.3.1"]
+        wcag_sc: []
+        notes: best practice, not a WCAG failure on its own
       - id: f05-generic-link-text
         detector: aria
         rule: generic_link_text
         name: click here
         count: 3
         wcag_sc: ["2.4.4"]
+        notes: candidate only; surrounding sentence context may satisfy 2.4.4
     must_not_flag:
       - { detector: aria, rule: skipped_heading_level, name: "Opening hours", reason: "h2 to h3 is correct" }
       - { detector: aria, rule: generic_link_text, name: "park opening hours", reason: "descriptive link" }
