@@ -145,6 +145,13 @@ pages:
         selector: "html"
         wcag_sc: []
         impact: moderate
+      - id: f05-no-main-region
+        detector: axe
+        rule: region
+        selector: "div"
+        wcag_sc: []
+        impact: moderate
+        notes: consequence of the missing main landmark (content outside landmarks)
       - id: f05-no-main
         detector: aria
         rule: no_main_landmark

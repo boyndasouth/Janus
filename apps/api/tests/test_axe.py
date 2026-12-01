@@ -1,0 +1,76 @@
+"""run_axe against the seeded fixtures (needs Chromium: run in the Docker image)."""
+
+from __future__ import annotations
+
+import pytest
+import pytest_asyncio
+from playwright.async_api import Browser
+
+from curbcut.core.config import Settings
+from curbcut.models.axe import AxeFinding, AxeResult
+from curbcut.tools.axe import run_axe_url, wcag_sc_from_tags
+from tests.expected import ExpectedIssue, MustNotFlag, cases, load_expected, negative_cases
+
+pytestmark = pytest.mark.browser
+
+
+@pytest_asyncio.fixture(scope="module", loop_scope="session")
+async def axe_results(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> dict[str, AxeResult]:
+    return {
+        page: await run_axe_url(
+            f"{fixture_base_url}/{page}", browser=browser, settings=tool_settings
+        )
+        for page in load_expected().pages
+    }
+
+
+def _hits(result: AxeResult, rule: str, selector: str | None) -> list[AxeFinding]:
+    return [
+        v
+        for v in result.violations
+        if v.rule_id == rule and (selector is None or any(selector in n.target for n in v.nodes))
+    ]
+
+
+@pytest.mark.parametrize(("page", "issue"), cases("axe"), ids=[i.id for _, i in cases("axe")])
+async def test_seeded_issue_detected(
+    axe_results: dict[str, AxeResult], page: str, issue: ExpectedIssue
+) -> None:
+    hits = _hits(axe_results[page], issue.rule, issue.selector)
+    found = {v.rule_id: [n.target for n in v.nodes] for v in axe_results[page].violations}
+    assert hits, f"{issue.id}: expected axe '{issue.rule}' on {issue.selector}; got {found}"
+    assert hits[0].wcag_sc == issue.wcag_sc
+    assert hits[0].best_practice is (issue.wcag_sc == [])
+
+
+@pytest.mark.parametrize(
+    ("page", "control"),
+    negative_cases("axe"),
+    ids=[f"{p}:{c.rule}:{c.selector}" for p, c in negative_cases("axe")],
+)
+async def test_negative_control_not_flagged(
+    axe_results: dict[str, AxeResult], page: str, control: MustNotFlag
+) -> None:
+    assert not _hits(axe_results[page], control.rule, control.selector), control.reason
+
+
+async def test_result_metadata(axe_results: dict[str, AxeResult]) -> None:
+    result = axe_results["01-form-labels.html"]
+    assert result.axe_version == "4.14.1"
+    assert result.passes_count > 0
+    assert result.url.endswith("/01-form-labels.html")
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        (["wcag2a", "wcag143"], ["1.4.3"]),
+        (["wcag21aa", "wcag1410", "wcag111"], ["1.1.1", "1.4.10"]),
+        (["best-practice", "cat.semantics"], []),
+        (["wcag412", "wcag131", "wcag412"], ["1.3.1", "4.1.2"]),
+    ],
+)
+def test_wcag_sc_from_tags(tags: list[str], expected: list[str]) -> None:
+    assert wcag_sc_from_tags(tags) == expected
