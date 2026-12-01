@@ -72,3 +72,71 @@ Deviations from SPEC.md, approved dependencies, pinned versions, and why.
 
 ### Free-tier limits
 To be confirmed at account setup (Gemini, Groq, Cerebras, Supabase, Upstash, Langfuse, backend host).
+
+## 2026-12-01 — Milestone 2
+
+### Pinned versions (locked 2026-12-01)
+| Component | Version | Note |
+|---|---|---|
+| crewai | `crewai[litellm]==1.15.47` | LiteLLM is an extra in 1.x; Gemini/OpenAI/Anthropic otherwise use native SDKs |
+| litellm | 1.105.3 (via the extra) | latest is 1.111.1; docs describe newer features, so check the installed source |
+| asyncpg | `>=0.32,<0.33` | approved by the user for the `scan_events` sink (not in SPEC §5) |
+| filelock | 4.3.2 → 3.32.7 | transitive downgrade forced by the new dependency set; no direct use |
+
+The image grew to about 6.7 GB. A build that ran out of disk left 0-byte files in site-packages
+(`typing_extensions.py`), so after any rebuild on a tight disk, hash-check the install against the
+dist-info RECORDs.
+
+### Spike: `scripts/crewai_spike.py` (offline; scripted BaseLLM + LiteLLM mocks)
+Confirmed against installed source:
+- **Flow:** `from crewai.flow.flow import Flow, start, listen, router, or_`. `Flow[PydanticState]`
+  works with `async def` steps and `kickoff_async()`. The state gets an auto `id`. Three crews
+  `asyncio.gather`ed inside one step ran concurrently (0.6 s for 3 × 0.5 s calls).
+- **BaseLLM contract:** an abstract `call(messages, tools, callbacks, available_functions,
+  from_task, from_agent, response_model)`, plus an optional `acall` with the same signature.
+  It is a Pydantic model (`PrivateAttr` for runtime state). CrewAI passes `response_model` (the
+  task's `output_pydantic`). Messages are `[{role, content: str}]`.
+- **`Crew.akickoff()` still calls the sync `call()`, in a worker thread.** `AgentExecutor` is itself
+  a Flow and runs its sync LLM step via `to_thread`. `aget_llm_response` exists but is unused in
+  1.15.47. The same holds for `Agent.kickoff_async(response_format=...)`.
+- **CrewAI wraps every subclass `call`/`acall` in its own rate-limit retry** (3 attempts, 1–8 s
+  backoff). It classifies by walking `__cause__`/`__context__`, so an error raised inside
+  `except RateLimitError` is retried again on top of LiteLLM's retries. Raising outside the
+  `except` block gives 1 attempt.
+- **Hidden conversion calls:** unparseable output led to 3 LLM calls (converter retries) before
+  a result came back.
+- **Guardrails:** `guardrail=fn, guardrail_max_retries=1` retries exactly once, and the guardrail's
+  error text appears in the retry prompt. When exhausted, a plain `Exception` is raised. The
+  callable must have **no** return annotation, or `typing.Tuple[bool, Any]` without postponed
+  annotations.
+- **Usage:** `crew.usage_metrics` is all zeros for a custom LLM, so accounting must be our own.
+- **Multimodal:** `Task.input_files` / `Agent.kickoff(input_files=)` need the `crewai_files`
+  package, which is not installed (another dependency). `Agent(multimodal=True)` is deprecated.
+- **Telemetry:** `CREWAI_DISABLE_TELEMETRY` (also `CREWAI_DISABLE_TRACKING`, `OTEL_SDK_DISABLED`,
+  which we must not set because Langfuse uses OTel). Set in compose.
+- **LiteLLM Router:** `from litellm.router import RetryPolicy` with keyword fields
+  (`RateLimitErrorRetries`, `DefaultRetries`, …). A 429 on the primary fell back to the next
+  group. `resp.model` and `_hidden_params["custom_llm_provider"]` identify which model served the
+  call. When everything fails it raises `litellm.exceptions.RateLimitError`. Mock a 429 with
+  `mock_response="litellm.RateLimitError"` (an exception instance fails: the router re-creates it
+  from the class). Mock usage is present. `completion_cost` is 0.0 for unknown models.
+  `supports_vision("gemini/gemini-2.5-flash")` is True.
+
+### Decision: specialists call RoutedLLM directly (plan amendment 2)
+`BaseLLM` works, but in 1.15.47 it is awkward for us:
+- it is sync-only in practice, so we would need a thread-safe ledger, a cross-thread
+  `emit_event` bridge, and a sync router path
+- hidden converter retries break the "retry once" rule and the free-tier budget
+- CrewAI's retry stacks on LiteLLM's
+- vision would need `crewai_files`
+
+The docstring claims `akickoff` is native async; that mismatch is likely to change between patch
+releases. **Therefore** agents call `RoutedLLM.acomplete(messages, response_model)` on the Flow's
+event loop. We run our own validate, retry once with the validation error, then degrade. Every
+call is counted, and image parts go straight to Gemini. CrewAI stays for the Flow (`ScanFlow`,
+typed state, router loop in Milestone 3). Agent role, goal and backstory still live in
+`agents/agents.yaml` / `tasks.yaml` and are rendered into the system and user messages.
+
+### Providers
+Cerebras is replaced by **OpenRouter** (`openrouter/<model>`, `OPENROUTER_API_KEY`) as the second
+fallback, because those are the keys available. The provider list stays env-driven.

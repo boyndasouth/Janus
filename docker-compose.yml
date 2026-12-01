@@ -15,6 +15,8 @@ services:
     environment:
       # Dev only: lets the CLI reach the fixtures container. Never set in production.
       SSRF_DEV_ALLOW_HOSTS: "fixtures"
+      # CrewAI's anonymous telemetry off. Not OTEL_SDK_DISABLED: Langfuse (Day 6) uses OTel.
+      CREWAI_DISABLE_TELEMETRY: "true"
     volumes:
       - ./apps/api:/app
       - ./fixtures:/fixtures:ro

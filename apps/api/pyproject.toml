@@ -15,6 +15,9 @@ dependencies = [
     "pyyaml>=6.0.4,<7",
     "tldextract>=5.4,<6",
     "pillow>=11",
+    # Milestone 2: orchestration + LLM routing (litellm comes from the extra, pinned by crewai)
+    "crewai[litellm]==1.15.47",
+    "asyncpg>=0.32,<0.33",
 ]
 
 [dependency-groups]

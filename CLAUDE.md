@@ -17,9 +17,13 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
   - Tools with tests: `ssrf.validate_url` + `safe_get`, hardened `open_page` (SSRF route guard incl. redirect hops), `run_axe` (axe-core 4.14.1 vendored), `aria_snapshot`, `keyboard_walk`, `crawl` (+ RFC 9309 robots, sitemap, links)
   - Fixtures 01–05 + `fixtures/site/` mini-site + `fixtures/expected.yaml`
   - `emit_event` interface (stderr sink in CLI), `supabase/migrations/0001_init.sql` + RLS check
-- Next: **Milestone 2**: LiteLLM router (Gemini/Groq/Cerebras), Crews A+B, Postgres event sink, `cli scan`. Pin `crewai==1.15.*` with `litellm` 1.105.x (see docs/DECISIONS.md).
+- In progress: **Milestone 2** (branch `milestone-2`): Flow + detection crews, `cli scan`.
+  - Commit 1 done: `crewai[litellm]==1.15.47` (litellm 1.105.3), `asyncpg`; spike findings in docs/DECISIONS.md.
+  - Decision: agents call `RoutedLLM` directly (CrewAI's agent loop uses sync `call()` in threads); CrewAI Flow orchestrates.
+  - Next: vision tools → LLM router/ledger/cassettes → agent models/evidence → crews → ScanFlow + `cli scan` → Postgres sink.
 - Blockers / open questions:
-  - Milestone 2 needs Gemini (+ Groq/Cerebras) keys; applying the migration needs a Supabase project.
+  - Keys available: Gemini (primary), Groq + OpenRouter (fallbacks; Cerebras dropped). Applying the migration needs a Supabase project.
+  - Dev disk is nearly full (C: ~2 GB free); the api image is ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
   - Free-tier limits still to be recorded in docs/DECISIONS.md at account setup.
 ## Stack (summary — details in SPEC.md §5)
 - **Frontend:** `apps/web`
@@ -52,6 +56,9 @@ uv run arq curbcut.worker.WorkerSettings     # worker (Milestone 4)
 
 # Dependencies: lock inside a container (host uv hits TLS resets on this machine)
 docker run --rm -v "${PWD}/apps/api:/app" -w /app ghcr.io/astral-sh/uv:0.11.33-python3.12-trixie-slim uv lock
+
+# CrewAI/LiteLLM API spike (offline, no keys)
+docker compose run --rm --no-deps -v "${PWD}/scripts:/scripts:ro" api uv run python /scripts/crewai_spike.py
 
 # Vendored axe-core (re-run to upgrade; sha512-verified against npm)
 python scripts/vendor_axe.py [VERSION]
