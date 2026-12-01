@@ -11,10 +11,16 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
  
 ## Current status
 <!-- Update this section at the end of every session -->
-- Milestone: **1 — Skeleton + tools** (see SPEC.md §13)
-- Done: —
-- Next: —
-- Blockers / open questions: —
+- Milestone: **1 — Skeleton + tools — DONE** (DoD met 2026-12-01: pytest green, `cli raw` prints axe/keyboard/aria findings)
+- Done:
+  - Monorepo scaffold, Docker image (Playwright 1.65.2 noble + uv 0.11.33), compose (`api`, `fixtures`, `migrations-check`)
+  - Tools with tests: `ssrf.validate_url` + `safe_get`, hardened `open_page` (SSRF route guard incl. redirect hops), `run_axe` (axe-core 4.14.1 vendored), `aria_snapshot`, `keyboard_walk`, `crawl` (+ RFC 9309 robots, sitemap, links)
+  - Fixtures 01–05 + `fixtures/site/` mini-site + `fixtures/expected.yaml`
+  - `emit_event` interface (stderr sink in CLI), `supabase/migrations/0001_init.sql` + RLS check
+- Next: **Milestone 2**: LiteLLM router (Gemini/Groq/Cerebras), Crews A+B, Postgres event sink, `cli scan`. Pin `crewai==1.15.*` with `litellm` 1.105.x (see docs/DECISIONS.md).
+- Blockers / open questions:
+  - Milestone 2 needs Gemini (+ Groq/Cerebras) keys; applying the migration needs a Supabase project.
+  - Free-tier limits still to be recorded in docs/DECISIONS.md at account setup.
 ## Stack (summary — details in SPEC.md §5)
 - **Frontend:** `apps/web`
   - Next.js (App Router), TypeScript, Tailwind, shadcn/ui
@@ -32,15 +38,26 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
 ## Commands
 ```bash
 # Full local stack (preferred — dev machine is Windows)
-docker compose up --build
- 
-# Backend (inside apps/api)
-uv sync
+docker compose up --build                    # api on :8000 (/healthz), fixtures on :8080
+docker compose build api                     # rebuild after changing pyproject.toml/uv.lock
+
+# Backend — run inside the container: docker compose run --rm api <command>
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run pyright
-uv run python -m curbcut.cli scan <url>      # end-to-end scan from the CLI
-uv run arq curbcut.worker.WorkerSettings     # worker
+uv run python -m curbcut.cli raw <url>       # deterministic tools on one page (Milestone 1)
+#   e.g. docker compose run --rm api uv run python -m curbcut.cli raw http://fixtures:8080/03-focus-trap-modal.html
+uv run python -m curbcut.cli scan <url>      # end-to-end scan from the CLI (Milestone 2)
+uv run arq curbcut.worker.WorkerSettings     # worker (Milestone 4)
+
+# Dependencies: lock inside a container (host uv hits TLS resets on this machine)
+docker run --rm -v "${PWD}/apps/api:/app" -w /app ghcr.io/astral-sh/uv:0.11.33-python3.12-trixie-slim uv lock
+
+# Vendored axe-core (re-run to upgrade; sha512-verified against npm)
+python scripts/vendor_axe.py [VERSION]
+
+# Validate migrations + RLS against a throwaway Postgres
+docker compose --profile tools run --rm migrations-check
  
 # Frontend (inside apps/web)
 npm install

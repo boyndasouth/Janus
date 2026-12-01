@@ -29,3 +29,13 @@ services:
       - ./fixtures:/fixtures:ro
     ports:
       - "8080:8080"
+
+  # One-off: validate supabase/migrations against a throwaway Postgres + RLS assertions.
+  #   docker compose --profile tools run --rm migrations-check
+  migrations-check:
+    profiles: ["tools"]
+    image: postgres:16-alpine
+    entrypoint: ["sh", "/scripts/check_migrations.sh"]
+    volumes:
+      - ./supabase:/supabase:ro
+      - ./scripts:/scripts:ro

@@ -48,5 +48,27 @@ Deviations from SPEC.md, approved dependencies, pinned versions, and why.
 - **Locking.** `uv lock` runs inside a container (`ghcr.io/astral-sh/uv`) — host uv hit TLS
   connection resets on this machine.
 
+- **robots.txt.** Own RFC 9309 matcher (`tools/robots.py`) instead of `urllib.robotparser`,
+  which lacks `*`/`$` wildcards. Exact product-token group match (`curbcutbot`), longest match
+  wins, Allow wins ties, 4xx = allow all, 5xx/unreachable = disallow all.
+- **Registrable domain.** tldextract with `include_psl_private_domains=True` so
+  `alice.github.io` and `bob.github.io` are different sites; bundled PSL snapshot only.
+- **SSRF IP policy.** `ipaddress.is_global` semantics: all of 6to4 (`2002::/16`) and Teredo
+  (`2001::/32`) are rejected, not just the embedded-private forms. Conservative by design.
+- **Accessibility severity honesty.** Aria and keyboard findings carry `confidence`:
+  `violation` / `candidate` / `best_practice`. Skipped heading levels and missing `main` are
+  best practice (no SC); generic link text is a 2.4.4 *candidate* (context may satisfy it).
+- **axe `label` rule** accepts a non-empty placeholder as a label; placeholder-only inputs are
+  therefore an LLM-judgment item (3.3.2), not a deterministic finding.
+- **Focus visibility.** Pixel diff (Pillow) of the padded element box focused vs blurred.
+  If a script re-focuses the element after blur, the result is `unknown`, not `invisible`.
+  Fixtures show 0 px for removed outlines vs 330–640 px for real rings (threshold 10).
+- **emit_event** is `async` from Day 1 so the Milestone 2 Postgres sink doesn't change callers.
+- **Container dev loop.** `UV_NO_SYNC=1` in the image: the project is installed editable at the
+  bind-mounted `/app`, so `uv run` must not re-sync (which needed network on every call).
+- **Migrations check.** `docker compose --profile tools run --rm migrations-check` applies
+  migrations to Postgres 16 with a Supabase `auth` stub and asserts the RLS model. Applying to
+  the real project is done via the Supabase SQL editor (no Supabase CLI dependency).
+
 ### Free-tier limits
 To be confirmed at account setup (Gemini, Groq, Cerebras, Supabase, Upstash, Langfuse, backend host).
