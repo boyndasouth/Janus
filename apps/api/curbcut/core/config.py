@@ -81,6 +81,10 @@ class Settings(BaseSettings):
     llm_cassette_mode: Literal["off", "replay", "record", "record_missing"] = "off"
     llm_cassette_dir: Path = _REPO_DIR / "evals" / "cassettes"
 
+    # Triage
+    triage_top_n: int = 8
+    """Clusters selected for remediation (SPEC §6, Triage Lead)."""
+
     # Budgets (per scan)
     max_tokens_per_scan: int = 200_000
     max_scan_seconds: float = 300.0

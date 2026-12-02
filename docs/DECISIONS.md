@@ -183,3 +183,28 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **Dev note:** when checking tools inside `docker compose run`, redirect each tool's output to
   a file and echo its own `$?`. `tool | tail; echo $?` reports `tail`'s exit code, and that hid
   pyright errors in the first commit of the LLM layer (fixed in the following commit).
+
+### Evidence, agent outputs, clustering (`models/evidence.py`, `models/agents.py`, `agents/`)
+- **EvidenceItem** is the single shape for findings from axe, aria, keyboard and vision, with
+  stable IDs: `axe:p0:<rule>` (`:review` for axe `incomplete`), `aria:p0:<n>`, `kb:p0:<n>`,
+  `vis:p0:<n>`, and `…:j<n>` for specialist judgments. SC, confidence, impact, pages and
+  selectors always come from evidence.
+- **Axe `incomplete` ("needs review")** becomes *candidate* evidence rather than being dropped.
+  Vision verdicts and specialist judgments are always *candidate*, never *violation*.
+- **Specialists can dismiss only candidates** (`false_positive`); violations always survive.
+- **LLM-judgment kinds have a fixed SC map** (`JUDGMENT_SC`, `VISION_VERDICTS`).
+  `placeholder_as_label` matches `fixtures/expected.yaml`. Judgments must quote the input
+  exactly (`quote`) and may cite only selectors from the input, so the Screen Reader Simulator
+  also gets the page's focus stops.
+- **Validators use Pydantic `context`** (via `RoutedLLM.complete(context=...)`):
+  - CrawlPlan URLs must be among the crawl candidates (no SSRF surface).
+  - Evidence and cluster IDs must exist.
+  - A piece of evidence can be in at most one cluster.
+  Unknown extra keys in LLM output are ignored, never trusted.
+- **Computed by code:** cluster SC, impact, confidence, pages, page count and selectors; triage
+  reach, score and priority; top-N selection. Score = user_impact × reach factor (1 + 0.25 per
+  extra page, capped at 3) × effort (low 1.0, medium 0.8, high 0.6) × confidence (violation 1.0,
+  candidate 0.75, best practice 0.4).
+- **Baseline** (no LLM): one cluster per (source, kind) across pages; impact gives user_impact
+  and effort is medium. Evidence the Auditor leaves out still gets a baseline cluster, so
+  nothing is dropped. `TRIAGE_TOP_N` defaults to 8.
