@@ -263,8 +263,8 @@ def plan_cluster(
     if covered:
         rules = ", ".join(sorted({COVERED_BY_AXE[k] for k in covered}))
         why = (
-            "the accessibility tree doesn't identify the element; the same problem is fixed "
-            f"through the axe finding ({rules}), and the final re-audit shows what remains"
+            "the accessibility tree doesn't identify the element; axe reports the same problem "
+            f"per element ({rules}), so a fix for that finding fixes this too"
         )
     elif unknown:
         why = f"no automatic fix for: {', '.join(sorted(set(unknown)))}"
