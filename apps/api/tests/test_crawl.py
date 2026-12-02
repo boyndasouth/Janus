@@ -40,6 +40,10 @@ def test_registrable_domain(host: str, expected: str) -> None:
         ("mailto:a@example.com", None),
         ("javascript:void(0)", None),
         ("tel:+15550100", None),
+        ("https://example.com/index.html", "https://example.com/"),
+        ("https://example.com/docs/INDEX.HTM?lang=en", "https://example.com/docs/?lang=en"),
+        ("https://example.com/index.html.bak", "https://example.com/index.html.bak"),
+        ("https://example.com/myindex.html", "https://example.com/myindex.html"),
     ],
 )
 def test_normalize_url(raw: str, expected: str | None) -> None:

@@ -204,7 +204,9 @@ async def test_site_uses_crawl_planner(site_base_url: str, tool_settings: Settin
         router=router,
     )
     assert state.plan_origin == "crawl_planner"
-    assert len(state.pages) == 2 and state.pages[0].url.endswith("/index.html")
+    assert len(state.pages) == 2
+    assert state.pages[0].url == f"{site_base_url}/"  # /index.html folded into /
+    assert len({p.url for p in state.pages}) == 2
     assert state.crawl is not None and state.crawl.robots.status == "ok"
     assert router.agents.count("crawl_planner") == 1
     assert all("private" not in p.url for p in state.pages)  # robots.txt Disallow respected
