@@ -97,6 +97,13 @@ class Settings(BaseSettings):
     max_tokens_per_scan: int = 200_000
     max_scan_seconds: float = 300.0
 
+    # Database (Supabase Postgres; use the pooler connection string)
+    database_url: str = ""
+    db_statement_cache_size: int = 0
+    """0 for Supabase's transaction pooler (pgbouncer can't hold prepared statements)."""
+    db_pool_max_size: int = 5
+    db_command_timeout_s: float = 10.0
+
     # SSRF
     ssrf_allowed_ports: Annotated[list[int], NoDecode] = [80, 443]
     ssrf_dev_allow_hosts: Annotated[list[str], NoDecode] = []

@@ -1,0 +1,133 @@
+"""Postgres scans rows + scan_events sink against the real migrations (compose `test-db`).
+
+Skipped unless TEST_DATABASE_URL is set:
+    docker compose --profile db up -d test-db
+    docker compose run --rm -e TEST_DATABASE_URL=postgresql://postgres@test-db:5432/postgres \
+        api uv run pytest -m db
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import uuid
+from collections.abc import AsyncIterator
+from typing import Any, cast
+
+import asyncpg  # pyright: ignore[reportMissingTypeStubs]
+import pytest
+import pytest_asyncio
+
+from curbcut.cli import scan_command
+from curbcut.core.config import Settings
+from curbcut.core.db import PostgresEventSink, create_pool, create_scan, finish_scan
+from curbcut.core.events import emit_event, set_event_sink
+
+DSN = os.environ.get("TEST_DATABASE_URL", "")
+pytestmark = [
+    pytest.mark.db,
+    pytest.mark.skipif(not DSN, reason="TEST_DATABASE_URL not set (compose test-db)"),
+]
+
+
+@pytest.fixture
+def db_settings(tool_settings: Settings) -> Settings:
+    return tool_settings.model_copy(update={"database_url": DSN})
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def pool(db_settings: Settings) -> AsyncIterator[asyncpg.Pool]:
+    p = await create_pool(db_settings)
+    try:
+        yield p
+    finally:
+        await p.close()
+
+
+async def _rows(pool: asyncpg.Pool, sql: str, *args: Any) -> list[dict[str, Any]]:
+    records = cast(list[Any], await pool.fetch(sql, *args))  # pyright: ignore[reportUnknownMemberType]
+    return [dict(r) for r in records]
+
+
+async def test_scan_row_and_events_roundtrip(pool: asyncpg.Pool) -> None:
+    scan_id = str(uuid.uuid4())
+    slug = await create_scan(pool, scan_id=scan_id, start_url="https://a.gov/", page_budget=2)
+    sink = PostgresEventSink(pool)
+    set_event_sink(sink)
+    try:
+        await emit_event(scan_id, "scan.started", "flow", {"url": "https://a.gov/", "n": 1})
+        await emit_event(
+            scan_id, "tool.finished", "auditor", {"tool": "run_axe", "nested": {"x": [1]}}
+        )
+    finally:
+        set_event_sink(None)
+    await finish_scan(
+        pool, scan_id=scan_id, status="partial", tokens_used=1234, cost_estimate_usd=0.01234
+    )
+
+    [scan] = await _rows(pool, "select * from public.scans where id = $1::uuid", scan_id)
+    assert scan["status"] == "partial" and scan["tokens_used"] == 1234
+    assert float(scan["cost_estimate_usd"]) == pytest.approx(0.0123)
+    assert scan["share_slug"] == slug and scan["finished_at"] is not None
+    events = await _rows(
+        pool,
+        "select type, agent, payload from public.scan_events where scan_id = $1::uuid order by id",
+        scan_id,
+    )
+    assert [(e["type"], e["agent"]) for e in events] == [
+        ("scan.started", "flow"),
+        ("tool.finished", "auditor"),
+    ]
+    assert json.loads(events[1]["payload"]) == {"tool": "run_axe", "nested": {"x": [1]}}
+    assert sink.failures == 0
+
+
+async def test_sink_failure_is_not_fatal(pool: asyncpg.Pool) -> None:
+    sink = PostgresEventSink(pool)
+    set_event_sink(sink)
+    try:
+        # no scans row: the foreign key rejects the insert
+        await emit_event(str(uuid.uuid4()), "scan.started", "flow", {})
+    finally:
+        set_event_sink(None)
+    assert sink.failures == 1
+
+
+async def test_share_slugs_are_unique(pool: asyncpg.Pool) -> None:
+    slugs = {
+        await create_scan(
+            pool, scan_id=str(uuid.uuid4()), start_url="https://a.gov/", page_budget=1
+        )
+        for _ in range(5)
+    }
+    assert len(slugs) == 5
+
+
+@pytest.mark.browser
+async def test_cli_scan_command_persists_events(
+    pool: asyncpg.Pool, db_settings: Settings, fixture_base_url: str
+) -> None:
+    scan_id = str(uuid.uuid4())
+    state = await scan_command(
+        f"{fixture_base_url}/03-focus-trap-modal.html",
+        settings=db_settings,
+        page_budget=1,
+        scan_id=scan_id,
+        use_llm=False,
+        progress=None,
+    )
+    assert state.clusters
+    [scan] = await _rows(
+        pool, "select status, page_budget from public.scans where id = $1::uuid", scan_id
+    )
+    assert scan == {"status": "completed", "page_budget": 1}
+    types = [
+        e["type"]
+        for e in await _rows(
+            pool,
+            "select type from public.scan_events where scan_id = $1::uuid order by id",
+            scan_id,
+        )
+    ]
+    assert types[0] == "scan.started" and types[-1] == "scan.finished"
+    assert {"ai.unavailable", "step.started", "tool.finished", "triage.selected"} <= set(types)

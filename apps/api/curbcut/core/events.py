@@ -1,7 +1,7 @@
 """emit_event: the single path for user-visible progress events (drives the live UI).
 
-Milestone 1 ships the interface plus a pluggable sink (the CLI prints to stderr).
-Milestone 2 adds the Postgres sink that appends `scan_events` rows.
+Sinks: stderr (CLI progress) and Postgres (`core/db.PostgresEventSink`, appends `scan_events`
+rows that the API's SSE endpoint tails). `fanout_sink` combines them.
 """
 
 from __future__ import annotations
@@ -32,6 +32,16 @@ async def _noop_sink(event: ScanEvent) -> None:
 
 
 _sink: EventSink = _noop_sink
+
+
+def fanout_sink(*sinks: EventSink) -> EventSink:
+    """One sink that forwards each event to every given sink, in order."""
+
+    async def sink(event: ScanEvent) -> None:
+        for target in sinks:
+            await target(event)
+
+    return sink
 
 
 def set_event_sink(sink: EventSink | None) -> None:

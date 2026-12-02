@@ -46,6 +46,20 @@ services:
     ports:
       - "8081:8081"
 
+  # Postgres with the Supabase auth stub + migrations, for `pytest -m db` (data on tmpfs).
+  #   docker compose --profile db up -d test-db
+  #   docker compose run --rm -e TEST_DATABASE_URL=postgresql://postgres@test-db:5432/postgres api uv run pytest -m db
+  test-db:
+    profiles: ["db"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ./supabase:/supabase:ro
+      - ./scripts/test_db_init.sh:/docker-entrypoint-initdb.d/10-curbcut.sh:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+
   # One-off: validate supabase/migrations against a throwaway Postgres + RLS assertions.
   #   docker compose --profile tools run --rm migrations-check
   migrations-check:

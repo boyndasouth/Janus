@@ -22,10 +22,11 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
   - Commit 2 done: vision tools (`list_images`, `screenshot_element`, `capture_images`) + shared `dom_js.SELECTOR_JS`.
   - Commit 3 done: `curbcut/llm/` — router (text/vision fallback chains), `RoutedLLM` (validate + retry once), `TokenLedger` (per agent/provider/model, budgets), cassettes (off/replay/record/record_missing).
   - Commit 4 done: evidence (`models/evidence.py`, `agents/evidence.py`), agent output models with context validators (`models/agents.py`), clustering/triage + deterministic baseline (`agents/clustering.py`).
+  - Commit 7 done: Postgres sink (`core/db.py`: asyncpg pool, statement cache 0, `create_scan`/`finish_scan`, `PostgresEventSink`); `cli scan` persists when `DATABASE_URL` is set; compose `test-db` (profile db).
   - Commit 6 done: `ScanFlow` (plan → detect → cluster → triage, degradation, events), `flows/run.py` `run_scan`, `cli scan`, compose `fixtures-site` (:8081).
   - Commit 5 done: agent prompts (`agents/agents.yaml`, `tasks.yaml`) + runners (`agents/crews.py`: plan_crawl, review_keyboard, review_screen_reader, inspect_images, audit, triage).
   - Decision: agents call `RoutedLLM` directly (CrewAI's agent loop uses sync `call()` in threads); CrewAI Flow orchestrates.
-  - Next: Postgres event sink → recorded cassettes + real runs (commit 8).
+  - Next: commit 8 — real recording run on fixtures (cassettes), fallback proof, unrecorded W3C BAD run; then mark Milestone 2 DONE.
 - Blockers / open questions:
   - Keys available: Gemini (primary), Groq + OpenRouter (fallbacks; Cerebras dropped). Applying the migration needs a Supabase project.
   - Dev disk is nearly full (C: ~2 GB free); the api image is ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
@@ -68,6 +69,11 @@ docker compose run --rm --no-deps -v "${PWD}/scripts:/scripts:ro" api uv run pyt
 
 # Vendored axe-core (re-run to upgrade; sha512-verified against npm)
 python scripts/vendor_axe.py [VERSION]
+
+# DB tests (scans + scan_events against the real migrations; data on tmpfs)
+docker compose --profile db up -d test-db
+docker compose run --rm -e TEST_DATABASE_URL=postgresql://postgres@test-db:5432/postgres api uv run pytest -m db
+docker compose --profile db down
 
 # Validate migrations + RLS against a throwaway Postgres
 docker compose --profile tools run --rm migrations-check

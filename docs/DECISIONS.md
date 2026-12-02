@@ -256,3 +256,19 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **Known crawl quirk (Milestone 1 tool):** `/index.html` and `/` count as different URLs, so a
   deterministic plan can spend a page on a duplicate. With an LLM, the Crawl Planner can skip
   it. Candidate fix later: normalise `index.html` in `crawl.normalize_url`.
+
+### Postgres event sink (`core/db.py`)
+- **asyncpg** (approved). `create_pool` takes `statement_cache_size=DB_STATEMENT_CACHE_SIZE`,
+  which defaults to **0**: Supabase's transaction pooler (pgbouncer) can't keep prepared
+  statements across transactions. Use the pooler connection string as `DATABASE_URL`.
+- **The scans row is inserted first** (`create_scan`, with a random URL-safe `share_slug`),
+  because `scan_events.scan_id` is a foreign key. `finish_scan` sets status (completed, partial
+  or failed), tokens_used, cost_estimate_usd and finished_at.
+- **A failed event insert is logged and counted, never raised.** Losing one progress row must
+  not fail a good scan.
+- **The CLI uses Postgres only when `DATABASE_URL` is set** (stderr progress always, unless
+  `--quiet`); `fanout_sink` combines the two. The worker (Milestone 4) will reuse
+  `create_scan`, `PostgresEventSink` and `finish_scan`.
+- **Tests:** a compose `test-db` service (profile `db`, postgres:16-alpine, data on tmpfs) runs
+  the Supabase auth stub and all migrations at init. `pytest -m db` is skipped unless
+  `TEST_DATABASE_URL` is set.
