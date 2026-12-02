@@ -20,7 +20,7 @@ import os
 import sys
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from curbcut.core.config import Settings
+from curbcut.core.events import ScanEvent
 from curbcut.evaluation import ScanMetrics, load_expected, scan_metrics, summarize
 from curbcut.flows.run import run_scan
 from curbcut.llm.errors import CassetteMissError
@@ -49,7 +50,7 @@ class _Quiet(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def serve(directory: Path) -> Iterator[str]:
+def serve(directory: Path) -> Generator[str]:
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Quiet, directory=str(directory)))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -65,8 +66,12 @@ class _NoNetwork:
         raise AssertionError(f"smoke evals must not call a provider ({kw.get('metadata')})")
 
 
-async def _quiet_emit(*_: Any, **__: Any) -> None:
-    return None
+async def _quiet_emit(
+    scan_id: str, type: str, agent: str, payload: dict[str, Any] | None = None
+) -> ScanEvent:
+    return ScanEvent(
+        scan_id=scan_id, ts=datetime.now(UTC), type=type, agent=agent, payload=payload or {}
+    )
 
 
 def eval_settings(smoke: bool) -> Settings:
