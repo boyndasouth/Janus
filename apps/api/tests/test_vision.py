@@ -12,7 +12,7 @@ from playwright.async_api import Browser
 from curbcut.core.config import Settings
 from curbcut.models.vision import AltFlag, ImageCapture, ImageKind
 from curbcut.tools.browser import open_page
-from curbcut.tools.vision import alt_flags, capture_images, downscale_png, screenshot_element
+from curbcut.tools.vision import alt_flags, capture_images, fit_png, screenshot_element
 
 # ---- alt_flags (pure) ------------------------------------------------------------------
 
@@ -68,15 +68,33 @@ def test_alt_flags_edge_cases(tool_settings: Settings) -> None:
     assert _flags(s, alt=None, name="", kind="role_img") == ["missing"]
 
 
-def test_downscale_bounds_longest_side() -> None:
+def _png(w: int, h: int) -> bytes:
     buf = io.BytesIO()
-    Image.new("RGB", (2000, 500), (10, 20, 30)).save(buf, format="PNG")
-    png, w, h = downscale_png(buf.getvalue(), 768)
-    assert (w, h) == (768, 192)
+    Image.new("RGB", (w, h), (10, 20, 30)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _size(png: bytes) -> tuple[int, int]:
     with Image.open(io.BytesIO(png)) as img:
-        assert img.size == (768, 192)
-    small, w2, h2 = downscale_png(png, 1000)
-    assert small == png and (w2, h2) == (768, 192)
+        return img.size
+
+
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [
+        ((2000, 500), (768, 192)),  # downscaled
+        ((100, 60), (100, 60)),  # untouched
+        ((20, 20), (32, 32)),  # small icon upscaled
+        ((16, 8), (64, 32)),  # upscaled, aspect kept
+        ((2000, 10), (768, 32)),  # extreme ratio: downscaled then padded
+    ],
+)
+def test_fit_png_bounds(size: tuple[int, int], expected: tuple[int, int]) -> None:
+    original = _png(*size)
+    png, w, h = fit_png(original, 768, 32)
+    assert (w, h) == expected == _size(png)
+    if size == expected:
+        assert png == original
 
 
 # ---- fixture 04 ------------------------------------------------------------------------

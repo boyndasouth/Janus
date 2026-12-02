@@ -29,8 +29,14 @@ from pydantic import BaseModel, ValidationError
 from curbcut.core.config import Settings
 from curbcut.core.events import ScanEvent, emit_event
 from curbcut.llm.cassette import Cassette
-from curbcut.llm.errors import CassetteMissError, LLMUnavailableError, OutputValidationError
+from curbcut.llm.errors import (
+    CassetteMissError,
+    LLMUnavailableError,
+    OutputValidationError,
+    QuotaExhaustedError,
+)
 from curbcut.llm.ledger import TokenLedger
+from curbcut.llm.quota import QuotaWatcher, install_watcher, is_daily_quota_error
 from curbcut.llm.router import Family, chains, group_name, provider_of
 
 EmitFn = Callable[[str, str, str, dict[str, Any] | None], Awaitable[ScanEvent]]
@@ -114,8 +120,10 @@ class RoutedLLM:
         scan_id: str,
         cassette: Cassette | None = None,
         emit: EmitFn = emit_event,
+        watcher: QuotaWatcher | None = None,
     ) -> None:
         self._router = router
+        self._watcher = watcher or install_watcher()
         self._chains = chains(settings)
         self._ledger = ledger
         self._scan_id = scan_id
@@ -167,6 +175,12 @@ class RoutedLLM:
             )
         raise AssertionError("unreachable")  # pragma: no cover
 
+    def _raise_if_quota_exhausted(self, agent: str) -> None:
+        configured = {m for chain in self._chains.values() for m in chain}
+        hit = {m: why for m, why in self._watcher.exhausted().items() if m in configured}
+        if hit:
+            raise QuotaExhaustedError(agent, hit)
+
     async def _call(
         self, agent: str, family: Family, messages: Messages, response_model: type[BaseModel]
     ) -> _Reply:
@@ -197,8 +211,10 @@ class RoutedLLM:
             if cassette.mode == "replay":
                 raise CassetteMissError(agent, key, str(cassette.path(agent, key)))
 
+        self._raise_if_quota_exhausted(agent)
         primary = self._chains[family][0]
         failure: str | None = None
+        daily = False
         response: Any = None
         async with self._semaphore:
             try:
@@ -211,6 +227,12 @@ class RoutedLLM:
                 )
             except _PROVIDER_ERRORS as exc:
                 failure = f"{type(exc).__name__}: {str(exc).splitlines()[0][:200]}"
+                daily = is_daily_quota_error(exc)
+                if daily:
+                    self._watcher.record(primary, exc)
+        if failure is not None and daily:
+            self._ledger.record_failure(agent=agent)
+            self._raise_if_quota_exhausted(agent)
         if failure is not None:
             self._ledger.record_failure(agent=agent)
             await self._emit(

@@ -46,6 +46,8 @@ def render_scan(state: ScanState) -> str:
             "AI analysis unavailable - showing automated checks."
             + (f" ({state.ai_unavailable_reason})" if state.ai_unavailable_reason else "")
         )
+    for model, message in sorted(state.quota_exhausted.items()):
+        notices.append(f"Daily quota exhausted: {model} ({message}). LLM use stopped.")
     if state.partial_reason:
         notices.append(f"Partial results: {state.partial_reason}.")
     for failure in state.agent_failures:

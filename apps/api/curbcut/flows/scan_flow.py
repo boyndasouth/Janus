@@ -39,6 +39,7 @@ from curbcut.llm.errors import (
     LLMError,
     LLMUnavailableError,
     OutputValidationError,
+    QuotaExhaustedError,
 )
 from curbcut.llm.ledger import TokenLedger
 from curbcut.models.agents import CrawlPlan, PageTarget, SpecialistReview, TriageDraft, VisionReview
@@ -111,6 +112,8 @@ class ScanFlow(Flow[ScanState]):
         """Record why an agent produced nothing; switch the scan to deterministic if needed."""
         if isinstance(exc, CassetteMissError):
             raise exc  # replay mode: a missing recording is a test failure, not a degradation
+        if isinstance(exc, QuotaExhaustedError):
+            self.state.quota_exhausted.update(exc.exhausted)
         if isinstance(exc, LLMUnavailableError):
             if not self.state.ai_unavailable:
                 self.state.ai_unavailable = True

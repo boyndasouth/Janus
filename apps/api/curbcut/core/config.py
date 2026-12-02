@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     max_vision_images_per_page: int = 3
     vision_max_image_px: int = 768
     """Longest side of an image sent to the vision model (bounds tokens per image)."""
+    vision_min_image_px: int = 32
+    """Shortest side; smaller crops are upscaled/padded (Groq rejects images under 32 px)."""
     generic_alt_texts: Annotated[list[str], NoDecode] = [
         "image",
         "img",
@@ -123,6 +125,11 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [part.strip() for part in value.split(",") if part.strip()]
         return value
+
+    @field_validator("llm_primary_model", "llm_vision_model", mode="before")
+    @classmethod
+    def _strip(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator(
         "ssrf_dev_allow_hosts", "generic_link_texts", "generic_alt_texts", mode="after"

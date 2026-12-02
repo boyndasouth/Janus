@@ -2,6 +2,7 @@
 
     python -m curbcut.cli raw <url> [--json] [--max-tabs N]
     python -m curbcut.cli scan <url> [--pages N] [--json] [--no-llm]
+    python -m curbcut.cli llm-check [--only TEXT]
 
 `raw` runs the deterministic tools (SSRF validation, axe, aria snapshot, keyboard walk) on one
 page and prints the raw findings. No LLMs.
@@ -24,6 +25,7 @@ from curbcut.core.db import PostgresEventSink, create_pool, create_scan, finish_
 from curbcut.core.events import EventSink, ScanEvent, emit_event, fanout_sink, set_event_sink
 from curbcut.core.ssrf import UrlRejectedError
 from curbcut.flows.run import run_scan, scan_status
+from curbcut.llm.smoke import check_models, render_checks
 from curbcut.models.aria import AriaSnapshotResult
 from curbcut.models.axe import AxeResult
 from curbcut.models.keyboard import KeyboardWalkResult
@@ -199,7 +201,14 @@ def main(argv: list[str] | None = None) -> int:
     scan.add_argument("--json", action="store_true", help="Print the full scan state as JSON.")
     scan.add_argument("--no-llm", action="store_true", help="Deterministic checks only.")
     scan.add_argument("--quiet", action="store_true", help="Do not print progress events.")
+    check = sub.add_parser("llm-check", help="1-token smoke test of every configured model.")
+    check.add_argument("--only", help="Check only models whose name contains this text.")
     args = parser.parse_args(argv)
+
+    if args.command == "llm-check":
+        checks = asyncio.run(check_models(settings, only=args.only))
+        print(render_checks(checks))
+        return 0 if all(c.ok for c in checks) else 1
 
     if args.command == "scan" and not 1 <= args.pages <= settings.page_budget_auth:
         parser.error(f"--pages must be between 1 and {settings.page_budget_auth}")
@@ -224,6 +233,14 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             print(state.model_dump_json(indent=2) if args.json else render_scan(state))
+            if state.quota_exhausted:
+                print(
+                    "STOPPED: daily LLM quota exhausted for "
+                    + ", ".join(sorted(state.quota_exhausted))
+                    + ". No further LLM calls were made in this scan.",
+                    file=sys.stderr,
+                )
+                return 3
     except UrlRejectedError as exc:
         print(f"error: {exc.code}: {exc.message}", file=sys.stderr)
         return 2

@@ -18,6 +18,15 @@ class LLMUnavailableError(LLMError):
         self.reason = reason
 
 
+class QuotaExhaustedError(LLMUnavailableError):
+    """A configured model hit a *daily* quota: stop using LLMs for this scan (no retries)."""
+
+    def __init__(self, agent: str, exhausted: dict[str, str]) -> None:
+        models = ", ".join(sorted(exhausted))
+        super().__init__(agent, f"daily quota exhausted for {models}")
+        self.exhausted = dict(exhausted)
+
+
 class BudgetExceededError(LLMError):
     """The scan hit MAX_TOKENS_PER_SCAN or MAX_SCAN_SECONDS before this call."""
 

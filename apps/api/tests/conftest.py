@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import threading
 from collections.abc import AsyncIterator, Generator, Iterator
 from contextlib import contextmanager
@@ -16,6 +17,12 @@ from playwright.async_api import Browser
 from curbcut.core.config import Settings
 from curbcut.tools.browser import launch_browser
 from tests.expected import fixtures_dir
+
+# Compose injects the developer's .env into the container. Tests must not depend on it, and
+# must never see real API keys: drop every Settings variable and *_API_KEY before tests run.
+for _name in list(os.environ):
+    if _name.lower() in Settings.model_fields or _name.endswith("_API_KEY"):
+        del os.environ[_name]
 
 
 class _QuietHandler(SimpleHTTPRequestHandler):
@@ -73,3 +80,13 @@ def tool_settings() -> Settings:
 async def browser() -> AsyncIterator[Browser]:
     async with launch_browser() as b:
         yield b
+
+
+@pytest.fixture(autouse=True)
+def _reset_quota_watcher() -> Iterator[None]:
+    """The daily-quota watcher is process-wide; keep tests independent."""
+    from curbcut.llm.quota import WATCHER
+
+    WATCHER.clear()
+    yield
+    WATCHER.clear()

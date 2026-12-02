@@ -142,17 +142,30 @@ async def list_images(page: Page, *, settings: Settings) -> list[ImageInfo]:
     return images
 
 
-def downscale_png(png: bytes, max_px: int) -> tuple[bytes, int, int]:
+def fit_png(png: bytes, max_px: int, min_px: int) -> tuple[bytes, int, int]:
+    """Bound an image for vision models: longest side <= max_px, both sides >= min_px.
+
+    Small images are upscaled (keeps icons legible; some providers reject tiny images), and
+    extreme aspect ratios are padded with white instead of breaking the max bound.
+    """
     with Image.open(io.BytesIO(png)) as img:
         width, height = img.size
-        if max(width, height) <= max_px:
+        scale = 1.0
+        if max(width, height) > max_px:
+            scale = max_px / max(width, height)
+        elif min(width, height) < min_px:
+            scale = min(min_px / min(width, height), max_px / max(width, height))
+        if scale == 1.0 and min(width, height) >= min_px:
             return png, width, height
-        scale = max_px / max(width, height)
         size = (max(1, round(width * scale)), max(1, round(height * scale)))
-        small = img.convert("RGB").resize(size, Image.Resampling.LANCZOS)
+        out = img.convert("RGB").resize(size, Image.Resampling.LANCZOS)
+        if min(size) < min_px:
+            canvas = Image.new("RGB", (max(size[0], min_px), max(size[1], min_px)), "white")
+            canvas.paste(out, ((canvas.width - size[0]) // 2, (canvas.height - size[1]) // 2))
+            out = canvas
         buf = io.BytesIO()
-        small.save(buf, format="PNG", optimize=True)
-        return buf.getvalue(), size[0], size[1]
+        out.save(buf, format="PNG", optimize=True)
+        return buf.getvalue(), out.width, out.height
 
 
 async def screenshot_element(
@@ -168,7 +181,7 @@ async def screenshot_element(
         )
     except PlaywrightError:
         return None
-    return downscale_png(png, settings.vision_max_image_px)
+    return fit_png(png, settings.vision_max_image_px, settings.vision_min_image_px)
 
 
 def _priority(info: ImageInfo) -> int:

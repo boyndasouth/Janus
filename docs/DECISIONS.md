@@ -272,3 +272,27 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **Tests:** a compose `test-db` service (profile `db`, postgres:16-alpine, data on tmpfs) runs
   the Supabase auth stub and all migrations at init. `pytest -m db` is skipped unless
   `TEST_DATABASE_URL` is set.
+
+### Pre-run safeguards (before the first real LLM runs)
+- **`cli llm-check [--only TEXT]`** sends a 1-token request to each configured model (text and
+  vision) directly: no Router, no retries, no fallbacks. It reports OK/fail, the served model,
+  tokens, and whether the pinned LiteLLM catalog knows the model. Unknown models still work;
+  only vision detection and cost lookups depend on the catalog.
+- **Daily quotas:** `llm/quota.py` classifies daily-quota errors (RPD/TPD, "per day",
+  OpenRouter `free-models-per-day`). A process-wide LiteLLM callback (`QuotaWatcher`) sees
+  every failed deployment attempt, including a primary's failure that a fallback hid. Once any
+  configured model is out of daily quota, `RoutedLLM` raises `QuotaExhaustedError` (a kind of
+  `LLMUnavailableError`) before sending anything else. The scan finishes deterministically,
+  and `cli scan` exits with code 3 and a STOPPED message. LiteLLM keeps one callback per class,
+  so the watcher is a module singleton.
+- **Vision crops are at least 32 px per side** (`VISION_MIN_IMAGE_PX`), via upscaling or white
+  padding. Groq rejects images under 32 px, so a small icon would have failed every vision call.
+- **Model settings are whitespace-stripped** (a leading space in `.env` broke the vision model).
+- **Tests scrub the environment:** compose injects the developer's `.env`, so `conftest.py`
+  deletes every Settings variable and `*_API_KEY` before tests run. Tests never see real keys
+  or the real model list.
+- **First smoke results (2026-12-02):** gemini-3.8-flash returned 503 "high demand" on text
+  (vision passed earlier); groq gpt-oss-120b and qwen3.8-27b (vision) passed;
+  openrouter nemotron-3.5-super-vl:free passed for text and vision. It isn't in LiteLLM's
+  catalog, so it is listed explicitly in `LLM_VISION_FALLBACK_MODELS`. Gemini 3.x rejects
+  sampling params, but we never send temperature/top_p/top_k, so no change was needed.
