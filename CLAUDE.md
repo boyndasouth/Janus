@@ -10,27 +10,22 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
 `SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
  
 ## Current status
-<!-- Update this section at the end of every session -->
-- Milestone: **1 — Skeleton + tools — DONE** (DoD met 2026-12-01: pytest green, `cli raw` prints axe/keyboard/aria findings)
-- Done:
-  - Monorepo scaffold, Docker image (Playwright 1.65.2 noble + uv 0.11.33), compose (`api`, `fixtures`, `migrations-check`)
-  - Tools with tests: `ssrf.validate_url` + `safe_get`, hardened `open_page` (SSRF route guard incl. redirect hops), `run_axe` (axe-core 4.14.1 vendored), `aria_snapshot`, `keyboard_walk`, `crawl` (+ RFC 9309 robots, sitemap, links)
-  - Fixtures 01–05 + `fixtures/site/` mini-site + `fixtures/expected.yaml`
-  - `emit_event` interface (stderr sink in CLI), `supabase/migrations/0001_init.sql` + RLS check
-- In progress: **Milestone 2** (branch `milestone-2`): Flow + detection crews, `cli scan`.
-  - Commit 1 done: `crewai[litellm]==1.15.47` (litellm 1.105.3), `asyncpg`; spike findings in docs/DECISIONS.md.
-  - Commit 2 done: vision tools (`list_images`, `screenshot_element`, `capture_images`) + shared `dom_js.SELECTOR_JS`.
-  - Commit 3 done: `curbcut/llm/` — router (text/vision fallback chains), `RoutedLLM` (validate + retry once), `TokenLedger` (per agent/provider/model, budgets), cassettes (off/replay/record/record_missing).
-  - Commit 4 done: evidence (`models/evidence.py`, `agents/evidence.py`), agent output models with context validators (`models/agents.py`), clustering/triage + deterministic baseline (`agents/clustering.py`).
-  - Commit 7 done: Postgres sink (`core/db.py`: asyncpg pool, statement cache 0, `create_scan`/`finish_scan`, `PostgresEventSink`); `cli scan` persists when `DATABASE_URL` is set; compose `test-db` (profile db).
-  - Commit 6 done: `ScanFlow` (plan → detect → cluster → triage, degradation, events), `flows/run.py` `run_scan`, `cli scan`, compose `fixtures-site` (:8081).
-  - Commit 5 done: agent prompts (`agents/agents.yaml`, `tasks.yaml`) + runners (`agents/crews.py`: plan_crawl, review_keyboard, review_screen_reader, inspect_images, audit, triage).
-  - Decision: agents call `RoutedLLM` directly (CrewAI's agent loop uses sync `call()` in threads); CrewAI Flow orchestrates.
-  - Next: commit 8 — real recording run on fixtures (cassettes), fallback proof, unrecorded W3C BAD run; then mark Milestone 2 DONE.
-- Blockers / open questions:
-  - Keys available: Gemini (primary), Groq + OpenRouter (fallbacks; Cerebras dropped). Applying the migration needs a Supabase project.
-  - Dev disk is nearly full (C: ~2 GB free); the api image is ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
-  - Free-tier limits still to be recorded in docs/DECISIONS.md at account setup.
+- Milestone: **2 — Flow + detection crews — DONE** (DoD met 2026-12-02: `cli scan <url>` runs end-to-end through triage and prints ranked clusters; branch `milestone-2`, not yet merged)
+- Done (Milestone 1): tools (`ssrf`, hardened `open_page`, `run_axe`, `aria_snapshot`, `keyboard_walk`, `crawl`), fixtures 01–05 + mini-site, `cli raw`, migration + RLS check.
+- Done (Milestone 2):
+  - CrewAI 1.15.47 Flow (`flows/scan_flow.py`: plan → detect → cluster → triage) with graceful degradation; agents call `RoutedLLM` directly (spike decision, docs/DECISIONS.md).
+  - LLM layer (`llm/`): LiteLLM Router with text/vision fallback chains, validate + retry once, token/time budgets, per agent/provider/model ledger, cassettes, daily-quota stop, `cli llm-check`.
+  - Agents (`agents/`): YAML prompts, evidence with stable ids, context validators, deterministic clustering/triage baseline. Vision tools (`tools/vision.py`).
+  - Postgres sink (`core/db.py`, asyncpg, statement cache 0); `cli scan` persists when `DATABASE_URL` is set.
+  - 21 real cassettes in `evals/cassettes` (secret-scanned) + replay tests.
+- Next: **Milestone 3** — run `scripts/loop_test.py` first (see below), then Fix Author, Verifier (`apply_and_retest`), retry router, Reporter, Honesty Critic.
+- Known issues / open questions:
+  - `keyboard_walk` stops at the first element that blurs itself on focus (W3C BAD page) → false "never reached" candidates. Fix proposed in docs/DECISIONS.md; not applied.
+  - `open_page` uses `wait_until="load"` (20 s); slow subresources can time out a collector. Day 7 hardening candidate.
+  - Gemini (primary) returned 503 "high demand" all of 2026-12-02; recordings were served by Groq fallbacks.
+  - Screen Reader Simulator (gpt-oss-120b) missed the seeded `placeholder_as_label` on fixture 01 (eval note).
+  - Applying the migration needs a Supabase project; free-tier limits still to be recorded in docs/DECISIONS.md.
+  - Dev disk is nearly full (C: ~5 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)
 - **Frontend:** `apps/web`
   - Next.js (App Router), TypeScript, Tailwind, shadcn/ui
@@ -63,6 +58,13 @@ uv run arq curbcut.worker.WorkerSettings     # worker (Milestone 4)
 
 # Dependencies: lock inside a container (host uv hits TLS resets on this machine)
 docker run --rm -v "${PWD}/apps/api:/app" -w /app ghcr.io/astral-sh/uv:0.11.33-python3.12-trixie-slim uv lock
+
+# 1-token smoke test of every configured model (text + vision); --only filters by name
+uv run python -m curbcut.cli llm-check [--only gemini]
+
+# Record / replay LLM cassettes (evals/cassettes); scan cassettes for secrets before committing
+#   docker compose run --rm -e LLM_CASSETTE_MODE=record_missing api uv run python -m curbcut.cli scan http://fixtures:8080/04-div-button-images.html --pages 1
+docker compose run --rm --no-deps -v "${PWD}/scripts:/scripts:ro" api uv run python /scripts/check_cassettes.py
 
 # CrewAI/LiteLLM API spike (offline, no keys)
 docker compose run --rm --no-deps -v "${PWD}/scripts:/scripts:ro" api uv run python /scripts/crewai_spike.py

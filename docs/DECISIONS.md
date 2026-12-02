@@ -326,3 +326,23 @@ fallback, because those are the keys available. The provider list stays env-driv
 - `tests/test_cassette_replay.py` replays all four recordings through the full ScanFlow, with a
   router that fails the test if called. A prompt change shows up as a `CassetteMissError` naming
   the agent; re-record with `record_missing`.
+
+### Unrecorded real run: W3C BAD "before" home page (2026-12-02, `--pages 1`)
+- Completed (exit 0, 147 s wall). 4 LLM requests, 17,708 tokens:
+  - Groq `gpt-oss-120b`: 3 requests (Crawl Planner, Keyboard Navigator, Auditor)
+  - OpenRouter `nemotron-3.5-super-vl:free`: 1 request (Triage Lead; Groq had been cooled down)
+  - Gemini was unavailable all session.
+- **Two collectors timed out** (`Page.goto` 20 s, `wait_until="load"`): axe+aria and images. So
+  there was no axe, ARIA or image evidence, and the Screen Reader Simulator and Vision Inspector
+  didn't run. A later `cli raw` run loaded the page fine, so this was transient.
+  **Candidate hardening (Day 7):** `goto(wait_until="domcontentloaded")`, then a bounded,
+  best-effort wait for `load`, plus one retry per collector.
+- **keyboard_walk bug (Milestone 1 tool):** the page puts `onFocus="blur();"` on 14 links (a
+  deliberate keyboard failure). The walk treats the first time focus lands on `<body>` as
+  "wrapped" and stops (14 stops). Every interactive element after that point is then reported
+  as "never reached by Tab" (42 candidates). Those blur links are genuine failures, but most of
+  the remaining candidates are false positives.
+  **Fix (proposed, not applied):** when focus lands on `<body>` mid-walk, record a
+  `focus_removed` finding for the element that blurred itself, keep pressing Tab (Chromium keeps
+  the sequential-focus starting point), and declare `wrapped` only on returning to the first
+  stop or after two consecutive `<body>` states.
