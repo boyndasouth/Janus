@@ -1,0 +1,12 @@
+{
+  "key": "e5c3623f3284df42e8ca83953ccae98460a5645d6c44b791f025de5503bd1d76",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"clusters\":[{\"title\":\"Buttons lack accessible name\",\"root_cause\":\"Button element has no discernible text or aria-label, so screen readers cannot identify it\",\"evidence_ids\":[\"axe:p0:button-name\",\"aria:p0:2\"]},{\"title\":\"Form fields missing labels or accessible names\",\"root_cause\":\"Input, select, or combobox elements are not associated with a label or aria-label, leaving them unnamed for assistive technology\",\"evidence_ids\":[\"axe:p0:label\",\"axe:p0:select-name\",\"aria:p0:0\",\"aria:p0:1\"]},{\"title\":\"Placeholder used as label\",\"root_cause\":\"Input relies only on placeholder text, which disappears on focus and is not a reliable label for assistive technology\",\"evidence_ids\":[\"aria:p0:3\"]},{\"title\":\"Visible label not reflected in accessible name\",\"root_cause\":\"Element's visible text is not included in its accessible name, creating a mismatch between what is seen and what screen readers announce\",\"evidence_ids\":[\"axe:p0:label-content-name-mismatch:review\"]}]}",
+  "prompt_tokens": 954,
+  "completion_tokens": 945,
+  "recorded_at": "2026-12-02T05:53:42.449513Z",
+  "request_preview": "Site: <origin>/01-form-labels.html\nPages audited:\npage 0: <origin>/01-form-labels.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:button-name] axe/button-name | violation | critical | SC 4.1.2 | page 0 | 1x | targets: #send | Buttons must have discernible text\n[axe:p0:label] axe/label "
+}

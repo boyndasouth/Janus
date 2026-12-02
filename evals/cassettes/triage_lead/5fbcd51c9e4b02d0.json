@@ -1,0 +1,12 @@
+{
+  "key": "5fbcd51c9e4b02d0f02c57063a611a2622839a63b6a77420d7aa54c8e4df5c1f",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":5,\"fix_effort\":\"low\",\"rationale\":\"Add a discernible text or aria-label to the button so screen readers can announce its purpose, a one‑line change.\"},{\"cluster_id\":\"c2\",\"user_impact\":5,\"fix_effort\":\"medium\",\"rationale\":\"Associate each input, select or combobox with a <label> or aria-label, requiring markup updates across the form.\"},{\"cluster_id\":\"c3\",\"user_impact\":4,\"fix_effort\":\"medium\",\"rationale\":\"Replace placeholder‑only labeling with a proper <label> element, which fixes the loss of context when the field receives focus.\"},{\"cluster_id\":\"c4\",\"user_impact\":4,\"fix_effort\":\"low\",\"rationale\":\"Synchronize the visible label with the accessible name (e.g., via aria-labelledby or matching text) to eliminate the mismatch.\"}],\"merges\":[]}",
+  "prompt_tokens": 1126,
+  "completion_tokens": 915,
+  "recorded_at": "2026-12-02T05:53:44.765556Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Buttons lack accessible name | impact critical | violation | SC 4.1.2 | reach 1 | sources axe,aria | evidence axe:p0:button-name,aria:p0:2 | root cause: Button element has no discernible text or aria-label"
+}
