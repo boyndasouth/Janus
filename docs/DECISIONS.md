@@ -579,6 +579,7 @@ loop inside one `remediate` step.
   honesty_violations 0, expectation_match 1.0, 47 requests replayed.
 - The verified rate is below the SPEC's 0.70 target by design: alt-text and judgment fixes count
   as attempted but always end as `needs_human`.
+- `fix_verified_rate_verifiable` (smoke 0.833, target 0.70) excludes both alt-text and specialist-judgment issues (`human_by_design`); the 0.70 target applies to this rate.
 
 ### Deferred
 - Persisting clusters, proposals, verifications, the report and scores to Postgres →
