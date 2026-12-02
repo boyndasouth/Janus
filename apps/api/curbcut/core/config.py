@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     crawl_max_sitemap_urls: int = 500
     crawl_max_bytes: int = 2_000_000
     max_tabs: int = 60
+    max_concurrent_pages: int = 1
+    """Pages audited at the same time within one scan."""
+    page_collection_parallelism: int = 1
+    """Collectors (axe+aria / keyboard / images) run at once per page, each in its own browser
+    context. 1 = one after another."""
 
     # Detection
     axe_path: Path = _PACKAGE_DIR / "vendor" / "axe.min.js"

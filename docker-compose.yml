@@ -14,7 +14,7 @@ services:
         required: false
     environment:
       # Dev only: lets the CLI reach the fixtures container. Never set in production.
-      SSRF_DEV_ALLOW_HOSTS: "fixtures"
+      SSRF_DEV_ALLOW_HOSTS: "fixtures,fixtures-site"
       # CrewAI's anonymous telemetry off. Not OTEL_SDK_DISABLED: Langfuse (Day 6) uses OTel.
       CREWAI_DISABLE_TELEMETRY: "true"
       # Use LiteLLM's bundled model/cost map instead of fetching it from GitHub at import.
@@ -26,6 +26,7 @@ services:
     shm_size: "1gb"
     depends_on:
       - fixtures
+      - fixtures-site
 
   fixtures:
     image: curbcut-api:dev
@@ -34,6 +35,16 @@ services:
       - ./fixtures:/fixtures:ro
     ports:
       - "8080:8080"
+
+  # The crawl mini-site served from its own root (its links, robots.txt and sitemap assume /).
+  #   cli scan http://fixtures-site:8081/index.html
+  fixtures-site:
+    image: curbcut-api:dev
+    command: ["python3", "-m", "http.server", "8081", "--directory", "/fixtures/site"]
+    volumes:
+      - ./fixtures:/fixtures:ro
+    ports:
+      - "8081:8081"
 
   # One-off: validate supabase/migrations against a throwaway Postgres + RLS assertions.
   #   docker compose --profile tools run --rm migrations-check

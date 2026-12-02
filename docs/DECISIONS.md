@@ -224,3 +224,35 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **Inputs are capped per agent** by `AGENT_MAX_INPUT_CHARS` (default 12,000), with an explicit
   "truncated" marker.
 - **`inspect_images` makes no model call when no images were captured.**
+
+### ScanFlow + `cli scan` (`flows/scan_flow.py`, `flows/run.py`, `render.py`)
+- **Steps:** `plan → detect → cluster → triage` (SPEC §6 through triage). The Auditor is its
+  own `cluster` step, because clustering is cross-page.
+- **Wiring:** CrewAI's `Flow` is a Pydantic model, so runtime dependencies (browser, agents,
+  ledger, emit) are a `PrivateAttr` set with `bind()`. Only plain inputs go through
+  `kickoff_async(inputs=...)`. `suppress_flow_events=True` silences CrewAI's console panels.
+- **detect, per page:**
+  - Three collectors run in separate guarded browser contexts: axe+aria, keyboard and images.
+    They are limited by `PAGE_COLLECTION_PARALLELISM`, and pages by `MAX_CONCURRENT_PAGES`.
+    Both default to 1 (production); tests use 2 and 3.
+  - Then the three specialists run concurrently through `asyncio.gather`.
+  - A failed tool records `tool_errors` and the page continues. A specialist failure keeps
+    that page's deterministic evidence.
+- **Degradation:**
+  - `LLMUnavailableError` sets `ai_unavailable` and emits `ai.unavailable` once.
+  - `BudgetExceededError` sets `partial_reason`; pages not started before the wall-clock budget
+    ran out are listed in `skipped_pages`.
+  - `OutputValidationError` records an agent failure.
+  - In every case later steps use the deterministic answer (plan, baseline clusters, baseline
+    triage).
+  - `CassetteMissError` is re-raised: in replay mode it's a test failure.
+- **Crawl Planner** is called only when there is more than one candidate. Otherwise the
+  deterministic plan (one page per URL pattern) is used.
+- **CLI:** `scan <url> [--pages N=2] [--json] [--no-llm] [--quiet]`. It prints ranked clusters,
+  notices (AI unavailable, partial, rejected agent output), LLM requests and tokens per
+  provider and per agent, and the disclaimer. `--pages` is limited to 1..PAGE_BUDGET_AUTH.
+- **Fixtures:** compose gains `fixtures-site` (port 8081), which serves `fixtures/site` from its
+  own root, because the mini-site's links, robots.txt and sitemap assume `/`.
+- **Known crawl quirk (Milestone 1 tool):** `/index.html` and `/` count as different URLs, so a
+  deterministic plan can spend a page on a duplicate. With an LLM, the Crawl Planner can skip
+  it. Candidate fix later: normalise `index.html` in `crawl.normalize_url`.

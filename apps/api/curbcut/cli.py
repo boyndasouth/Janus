@@ -1,9 +1,12 @@
 """CurbCut CLI.
 
     python -m curbcut.cli raw <url> [--json] [--max-tabs N]
+    python -m curbcut.cli scan <url> [--pages N] [--json] [--no-llm]
 
 `raw` runs the deterministic tools (SSRF validation, axe, aria snapshot, keyboard walk) on one
-page and prints the raw findings. No LLMs. `scan` (full agent pipeline) arrives in Milestone 2.
+page and prints the raw findings. No LLMs.
+`scan` runs the ScanFlow (crawl plan, detection, specialists, clustering, triage) and prints the
+ranked issue clusters plus LLM usage per provider and per agent.
 """
 
 from __future__ import annotations
@@ -19,19 +22,17 @@ from pydantic import BaseModel, ConfigDict
 from curbcut.core.config import Settings, get_settings
 from curbcut.core.events import EventSink, ScanEvent, emit_event, set_event_sink
 from curbcut.core.ssrf import UrlRejectedError
+from curbcut.flows.run import run_scan
 from curbcut.models.aria import AriaSnapshotResult
 from curbcut.models.axe import AxeResult
 from curbcut.models.keyboard import KeyboardWalkResult
+from curbcut.render import DISCLAIMER, render_scan
 from curbcut.tools.aria import aria_snapshot
 from curbcut.tools.axe import run_axe
 from curbcut.tools.browser import launch_browser, open_page
 from curbcut.tools.keyboard import keyboard_walk
 
-DISCLAIMER = (
-    "Automated checks find only part of accessibility problems. These results are not a "
-    "conformance claim; manual review (screen readers, captions, cognitive load, meaningful "
-    "sequence, and more) is still required."
-)
+__all__ = ["DISCLAIMER", "main", "raw_audit", "render"]
 
 
 class RawReport(BaseModel):
@@ -134,6 +135,7 @@ def _stderr_sink(stream: TextIO) -> EventSink:
 
 
 def main(argv: list[str] | None = None) -> int:
+    settings = get_settings()
     parser = argparse.ArgumentParser(prog="curbcut")
     sub = parser.add_subparsers(dest="command", required=True)
     raw = sub.add_parser("raw", help="Run deterministic checks on one page (no LLM).")
@@ -141,25 +143,46 @@ def main(argv: list[str] | None = None) -> int:
     raw.add_argument("--json", action="store_true", help="Print the full RawReport as JSON.")
     raw.add_argument("--max-tabs", type=int, default=None)
     raw.add_argument("--quiet", action="store_true", help="Do not print progress events.")
+    scan = sub.add_parser("scan", help="Run the agent pipeline through triage.")
+    scan.add_argument("url")
+    scan.add_argument(
+        "--pages",
+        type=int,
+        default=2,
+        help=f"Page budget, 1-{settings.page_budget_auth} (default 2).",
+    )
+    scan.add_argument("--json", action="store_true", help="Print the full scan state as JSON.")
+    scan.add_argument("--no-llm", action="store_true", help="Deterministic checks only.")
+    scan.add_argument("--quiet", action="store_true", help="Do not print progress events.")
     args = parser.parse_args(argv)
 
+    if args.command == "scan" and not 1 <= args.pages <= settings.page_budget_auth:
+        parser.error(f"--pages must be between 1 and {settings.page_budget_auth}")
     if not args.quiet:
         set_event_sink(_stderr_sink(sys.stderr))
+    scan_id = str(uuid.uuid4())
     try:
-        report = asyncio.run(
-            raw_audit(
-                args.url,
-                settings=get_settings(),
-                scan_id=str(uuid.uuid4()),
-                max_tabs=args.max_tabs,
+        if args.command == "raw":
+            report = asyncio.run(
+                raw_audit(args.url, settings=settings, scan_id=scan_id, max_tabs=args.max_tabs)
             )
-        )
+            print(report.model_dump_json(indent=2) if args.json else render(report))
+        else:
+            state = asyncio.run(
+                run_scan(
+                    args.url,
+                    settings=settings,
+                    page_budget=args.pages,
+                    scan_id=scan_id,
+                    use_llm=not args.no_llm,
+                )
+            )
+            print(state.model_dump_json(indent=2) if args.json else render_scan(state))
     except UrlRejectedError as exc:
         print(f"error: {exc.code}: {exc.message}", file=sys.stderr)
         return 2
     finally:
         set_event_sink(None)
-    print(report.model_dump_json(indent=2) if args.json else render(report))
     return 0
 
 
