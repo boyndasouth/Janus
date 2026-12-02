@@ -46,6 +46,23 @@ class Settings(BaseSettings):
         "this",
     ]
 
+    # Vision (image capture for the Vision Inspector)
+    max_vision_images_per_page: int = 3
+    vision_max_image_px: int = 768
+    """Longest side of an image sent to the vision model (bounds tokens per image)."""
+    generic_alt_texts: Annotated[list[str], NoDecode] = [
+        "image",
+        "img",
+        "photo",
+        "picture",
+        "graphic",
+        "icon",
+        "spacer",
+        "untitled",
+        "placeholder",
+    ]
+    alt_max_chars: int = 150
+
     # SSRF
     ssrf_allowed_ports: Annotated[list[int], NoDecode] = [80, 443]
     ssrf_dev_allow_hosts: Annotated[list[str], NoDecode] = []
@@ -53,6 +70,7 @@ class Settings(BaseSettings):
     @field_validator(
         "axe_tags",
         "generic_link_texts",
+        "generic_alt_texts",
         "ssrf_allowed_ports",
         "ssrf_dev_allow_hosts",
         mode="before",
@@ -63,7 +81,9 @@ class Settings(BaseSettings):
             return [part.strip() for part in value.split(",") if part.strip()]
         return value
 
-    @field_validator("ssrf_dev_allow_hosts", "generic_link_texts", mode="after")
+    @field_validator(
+        "ssrf_dev_allow_hosts", "generic_link_texts", "generic_alt_texts", mode="after"
+    )
     @classmethod
     def _lower(cls, value: list[str]) -> list[str]:
         return [v.lower() for v in value]

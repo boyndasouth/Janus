@@ -140,3 +140,18 @@ typed state, router loop in Milestone 3). Agent role, goal and backstory still l
 ### Providers
 Cerebras is replaced by **OpenRouter** (`openrouter/<model>`, `OPENROUTER_API_KEY`) as the second
 fallback, because those are the keys available. The provider list stays env-driven.
+
+### Vision tools (`tools/vision.py`)
+- **Images listed:** `img`, `input[type=image]`, `[role=img]`, and inline `<svg>` only when it
+  has `role="img"` or an accessible name (unnamed icon SVGs are noise). CSS background images
+  and `<canvas>` are not listed; this is a known limit, stated in the module docstring.
+- **`alt_flags`** (missing, filename, generic, too_long, empty_but_linked) are deterministic
+  *prioritisation hints*, not findings. Missing alt is axe's `image-alt`; whether alt text is
+  accurate is the Vision Inspector's judgment.
+- **Capture order:** flagged → plausible alt → decorative, each in document order. Capped by
+  `MAX_VISION_IMAGES_PER_PAGE` (default 3). Images smaller than 8 px, or hidden, are never
+  captured.
+- **Crop size:** crops are downscaled to `VISION_MAX_IMAGE_PX` (default 768) on the longest
+  side, to bound vision tokens per image.
+- **Shared selector JS:** `tools/dom_js.py` (`SELECTOR_JS`) is shared with `keyboard_walk`, so
+  both tools produce identical selectors.
