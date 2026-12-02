@@ -152,7 +152,8 @@ def summary_claims(state: ScanState, f: Facts) -> list[Claim]:
     if f.needs_human:
         claims.append(
             Claim(
-                text=f"{_plural(len(f.needs_human), 'issue')} need a person to fix or confirm.",
+                text=f"{_plural(len(f.needs_human), 'issue')} "
+                f"{'needs' if len(f.needs_human) == 1 else 'need'} a person to fix or confirm.",
                 refs=f.needs_human[:5],
             )
         )

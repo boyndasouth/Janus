@@ -640,7 +640,7 @@ class ScanFlow(Flow[ScanState]):
         ]  # fmt: skip
         if not todo:
             return
-        state.fix_rounds += 1
+        counted = False
         size = max(1, settings.fix_batch_size)
         batches = [todo[n : n + size] for n in range(0, len(todo), size)]
         for b, batch in enumerate(batches):
@@ -653,6 +653,9 @@ class ScanFlow(Flow[ScanState]):
             if agents is None:  # _fix_blocker already refused this; keeps the type checker happy
                 return
             requests = [self._fix_request(i) for i in batch]
+            if not counted:
+                state.fix_rounds += 1
+                counted = True
             try:
                 out = await agents.author_fixes(requests)
             except LLMError as exc:
@@ -890,9 +893,7 @@ class ScanFlow(Flow[ScanState]):
         blocker = self._report_blocker()
         agents = self.deps.agents
         if blocker is not None or agents is None:
-            state.report = base.model_copy(
-                update={"origin_note": f"written from templates: {blocker}"}
-            )
+            state.report = base.model_copy(update={"origin_note": blocker})
             await self._event(
                 "report.drafted",
                 "compliance_reporter",
@@ -909,8 +910,8 @@ class ScanFlow(Flow[ScanState]):
         except LLMError as exc:
             await self._on_llm_error(exc, "compliance_reporter")
             state.report = base.model_copy(
-                update={"origin_note": "written from templates: the Compliance Reporter's "
-                        f"output could not be used ({type(exc).__name__})"}
+                update={"origin_note": "the Compliance Reporter's output could not be "
+                        f"used ({type(exc).__name__})"}
             )  # fmt: skip
             await self._event("report.drafted", "compliance_reporter", {"origin": "deterministic"})
             return

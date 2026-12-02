@@ -332,8 +332,17 @@ async def test_fixture04_through_triage(
 
     text = render_scan(state)
     assert "Issue clusters" in text and "by agent:" in text and "vision_inspector" in text
-    for banned in ("compliant", "fully accessible", "ADA certified"):
+    for banned in ("compliant", "fully accessible", "ada certified"):
         assert banned not in text.lower()
+    assert "Remediation (" in text and f"VERIFIED [{button.cluster_id}]" in text
+    assert "      --- before (page 0, #fake-button)" in text
+    assert '      -<div id="fake-button"' in text and '      +<button type="button"' in text
+    assert "keyboard:unreachable_interactive 1 → 0" in text
+    assert "NEEDS HUMAN" in text and "accurately" in text
+    assert f"Score (automated checks only): {state.score_before} → {state.score_after}" in text
+    assert "Report (AI-written; Honesty Critic: passed):" in text
+    assert "What automated testing can't tell you:" in text
+    assert "Whether alt text describes each image accurately (because: images found)" in text
 
 
 @pytest.mark.browser
@@ -452,6 +461,27 @@ def test_cli_scan_no_llm(
     assert "Issue clusters" in out and "Keyboard focus gets trapped" in out
     assert "not a conformance claim" in out
     assert "[flow] scan.finished" in err  # progress events on stderr
+    assert "Report (from templates: AI unavailable (AI analysis disabled" in out
+    assert "! AI analysis unavailable - showing automated checks." in out
+    assert "NEEDS HUMAN" in out and "decided without an AI call" in out  # the focus trap
+    assert "Score (automated checks only):" in out
+
+
+def test_cli_scan_no_fix(
+    fixture_base_url: str,
+    tool_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr("curbcut.cli.get_settings", lambda: tool_settings)
+    code = main(
+        ["scan", f"{fixture_base_url}/01-form-labels.html", "--pages", "1", "--no-llm",
+         "--no-fix", "--quiet"]
+    )  # fmt: skip
+    out, _ = capsys.readouterr()
+    assert code == 0
+    assert "Remediation: turned off for this scan (--no-fix)." in out
+    assert "Report (from templates" in out and "VERIFIED" not in out
 
 
 def test_cli_scan_rejects_bad_page_count(capsys: pytest.CaptureFixture[str]) -> None:

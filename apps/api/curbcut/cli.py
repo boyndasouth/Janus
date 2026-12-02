@@ -146,13 +146,19 @@ async def scan_command(
     scan_id: str,
     use_llm: bool,
     progress: EventSink | None,
+    fix: bool = True,
 ) -> ScanState:
     """run_scan, plus the scans row and scan_events rows when DATABASE_URL is set."""
     sinks = [progress] if progress else []
     if not settings.database_url:
         set_event_sink(fanout_sink(*sinks) if sinks else None)
         return await run_scan(
-            url, settings=settings, page_budget=page_budget, scan_id=scan_id, use_llm=use_llm
+            url,
+            settings=settings,
+            page_budget=page_budget,
+            scan_id=scan_id,
+            use_llm=use_llm,
+            fix=fix,
         )
     pool = await create_pool(settings)
     try:
@@ -160,7 +166,12 @@ async def scan_command(
         set_event_sink(fanout_sink(*sinks, PostgresEventSink(pool)))
         try:
             state = await run_scan(
-                url, settings=settings, page_budget=page_budget, scan_id=scan_id, use_llm=use_llm
+                url,
+                settings=settings,
+                page_budget=page_budget,
+                scan_id=scan_id,
+                use_llm=use_llm,
+                fix=fix,
             )
         except Exception as exc:
             await finish_scan(
@@ -190,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     raw.add_argument("--json", action="store_true", help="Print the full RawReport as JSON.")
     raw.add_argument("--max-tabs", type=int, default=None)
     raw.add_argument("--quiet", action="store_true", help="Do not print progress events.")
-    scan = sub.add_parser("scan", help="Run the agent pipeline through triage.")
+    scan = sub.add_parser("scan", help="Audit, fix, verify and report.")
     scan.add_argument("url")
     scan.add_argument(
         "--pages",
@@ -200,6 +211,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     scan.add_argument("--json", action="store_true", help="Print the full scan state as JSON.")
     scan.add_argument("--no-llm", action="store_true", help="Deterministic checks only.")
+    scan.add_argument(
+        "--no-fix", action="store_true", help="Stop after triage (no fixes; template report)."
+    )
     scan.add_argument("--quiet", action="store_true", help="Do not print progress events.")
     check = sub.add_parser("llm-check", help="1-token smoke test of every configured model.")
     check.add_argument("--only", help="Check only models whose name contains this text.")
@@ -230,9 +244,14 @@ def main(argv: list[str] | None = None) -> int:
                     scan_id=scan_id,
                     use_llm=not args.no_llm,
                     progress=progress,
+                    fix=not args.no_fix,
                 )
             )
-            print(state.model_dump_json(indent=2) if args.json else render_scan(state))
+            print(
+                state.model_dump_json(indent=2)
+                if args.json
+                else render_scan(state, max_attempts=1 + settings.fix_max_retries)
+            )
             if state.quota_exhausted:
                 print(
                     "STOPPED: every model in an LLM chain is out of daily quota (providers: "

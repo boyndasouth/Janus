@@ -116,7 +116,7 @@ def scan_state(**over: Any) -> ScanState:
 )
 def test_deterministic_report_passes_the_honesty_gate(over: dict[str, Any]) -> None:
     state = scan_state(**over)
-    report = deterministic_report(state, note="written from templates: AI unavailable")
+    report = deterministic_report(state, note="AI unavailable")
     assert_report_honest(report)
     assert report.disclaimer == DISCLAIMER
     assert [n.url for n in report.pages_not_audited] == ["https://example.gov/1"]
