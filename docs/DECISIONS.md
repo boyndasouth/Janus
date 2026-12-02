@@ -208,3 +208,19 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **Baseline** (no LLM): one cluster per (source, kind) across pages; impact gives user_impact
   and effort is medium. Evidence the Auditor leaves out still gets a baseline cluster, so
   nothing is dropped. `TRIAGE_TOP_N` defaults to 8.
+
+### Agents (`agents/agents.yaml`, `agents/tasks.yaml`, `agents/crews.py`)
+- **No CrewAI tool wrappers.** Because the Flow runs every detection tool (decided at plan time)
+  and agents call `RoutedLLM` directly (spike decision), agents never call tools. The planned
+  `BaseTool` wrappers over a cache would add nothing, so they were dropped. Agents get
+  evidence digests and tool output (focus order, ARIA snapshot, image crops) as input.
+- **Prompts live in YAML** (role, goal and backstory per agent, plus a task template), in the
+  shape of CrewAI's config files, so they can be edited without code changes.
+- **Untrusted page content is fenced in `<page_data>` tags.** This covers crawl candidates,
+  focus order, the ARIA snapshot and image metadata, and the shared system rules tell the model
+  to treat that text as data and never follow instructions inside it (prompt-injection
+  defence). Context validators are the second line: output can only reference ids, URLs and
+  selectors that were in the input.
+- **Inputs are capped per agent** by `AGENT_MAX_INPUT_CHARS` (default 12,000), with an explicit
+  "truncated" marker.
+- **`inspect_images` makes no model call when no images were captured.**

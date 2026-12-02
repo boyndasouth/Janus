@@ -5,16 +5,13 @@ No network: a scripted fake router, or LiteLLM's own `mock_response`.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from litellm import ModelResponse
 from pydantic import BaseModel, ValidationInfo, field_validator
 
 from curbcut.core.config import Settings
-from curbcut.core.events import ScanEvent
 from curbcut.llm.cassette import Cassette, CassetteMode
 from curbcut.llm.client import RETRY_PROMPT, RoutedLLM, json_instructions, parse_output
 from curbcut.llm.errors import (
@@ -25,6 +22,7 @@ from curbcut.llm.errors import (
 )
 from curbcut.llm.ledger import TokenLedger
 from curbcut.llm.router import LLMConfigError, build_router, chains, group_name
+from tests.llm_fakes import Events, FakeRouter, model_response
 
 
 class Verdict(BaseModel):
@@ -51,54 +49,6 @@ def _settings(**overrides: Any) -> Settings:
         "llm_max_concurrency": 2,
     }
     return Settings(_env_file=None, **(base | overrides))  # pyright: ignore[reportCallIssue]
-
-
-def _response(
-    content: str, model: str = "gemini/primary", tokens: tuple[int, int] = (10, 5)
-) -> Any:
-    resp = ModelResponse(
-        model=model.partition("/")[2],
-        choices=[{"message": {"role": "assistant", "content": content}}],
-        usage={
-            "prompt_tokens": tokens[0],
-            "completion_tokens": tokens[1],
-            "total_tokens": sum(tokens),
-        },
-    )
-    hidden = {"litellm_model_name": model, "custom_llm_provider": model.partition("/")[0]}
-    setattr(resp, "_hidden_params", hidden)  # noqa: B010 - LiteLLM sets this attribute the same way
-    return resp
-
-
-class FakeRouter:
-    """Returns scripted replies in order; records every request."""
-
-    def __init__(self, *replies: Any) -> None:
-        self.replies = list(replies)
-        self.calls: list[dict[str, Any]] = []
-
-    async def acompletion(self, *, model: str, messages: list[dict[str, Any]], **kw: Any) -> Any:
-        self.calls.append({"model": model, "messages": messages, **kw})
-        reply = self.replies.pop(0)
-        if isinstance(reply, Exception):
-            raise reply
-        return reply
-
-
-class Events:
-    def __init__(self) -> None:
-        self.items: list[tuple[str, str, dict[str, Any]]] = []
-
-    async def __call__(
-        self, scan_id: str, type: str, agent: str, payload: dict[str, Any] | None = None
-    ) -> ScanEvent:
-        self.items.append((type, agent, payload or {}))
-        return ScanEvent(
-            scan_id=scan_id, ts=datetime.now(UTC), type=type, agent=agent, payload=payload or {}
-        )
-
-    def types(self) -> list[str]:
-        return [t for t, _, _ in self.items]
 
 
 def _llm(
@@ -217,7 +167,7 @@ async def test_all_providers_failing_raises_unavailable() -> None:
 
 
 async def test_request_shape() -> None:
-    router = FakeRouter(_response(GOOD))
+    router = FakeRouter(model_response(GOOD))
     await _llm(router).complete(agent="judge", messages=MSGS, response_model=Verdict)
     call = router.calls[0]
     assert call["model"] == "text|gemini/primary"
@@ -227,7 +177,7 @@ async def test_request_shape() -> None:
 
 
 async def test_vision_family_uses_vision_group() -> None:
-    router = FakeRouter(_response(GOOD))
+    router = FakeRouter(model_response(GOOD))
     await _llm(router).complete(
         agent="vision", messages=MSGS, response_model=Verdict, family="vision"
     )
@@ -235,7 +185,7 @@ async def test_vision_family_uses_vision_group() -> None:
 
 
 async def test_invalid_output_retries_once_with_error() -> None:
-    router = FakeRouter(_response('{"label": "ok"}'), _response(GOOD))
+    router = FakeRouter(model_response('{"label": "ok"}'), model_response(GOOD))
     events = Events()
     llm = _llm(router, events=events)
     result = await llm.complete(agent="judge", messages=MSGS, response_model=Verdict)
@@ -249,14 +199,14 @@ async def test_invalid_output_retries_once_with_error() -> None:
 
 
 async def test_invalid_twice_raises() -> None:
-    router = FakeRouter(_response("not json"), _response('{"label": 1}'))
+    router = FakeRouter(model_response("not json"), model_response('{"label": 1}'))
     with pytest.raises(OutputValidationError):
         await _llm(router).complete(agent="judge", messages=MSGS, response_model=Verdict)
     assert len(router.calls) == 2
 
 
 async def test_validation_context_is_applied() -> None:
-    router = FakeRouter(_response('{"label": "made-up", "score": 1}'), _response(GOOD))
+    router = FakeRouter(model_response('{"label": "made-up", "score": 1}'), model_response(GOOD))
     result = await _llm(router).complete(
         agent="judge", messages=MSGS, response_model=Verdict, context={"allowed": {"ok"}}
     )
@@ -280,7 +230,7 @@ def test_json_instructions_embed_schema() -> None:
 
 
 async def test_token_budget_blocks_next_call() -> None:
-    router = FakeRouter(_response(GOOD, tokens=(20, 10)), _response(GOOD))
+    router = FakeRouter(model_response(GOOD, tokens=(20, 10)), model_response(GOOD))
     llm = _llm(router, ledger=TokenLedger(max_tokens=25, max_seconds=None))
     await llm.complete(agent="judge", messages=MSGS, response_model=Verdict)
     with pytest.raises(BudgetExceededError) as info:
@@ -340,7 +290,8 @@ class NoRouter:
 
 async def test_record_then_replay(tmp_path: Path) -> None:
     recorder = _llm(
-        FakeRouter(_response(GOOD, tokens=(7, 3))), cassette=_cassette(tmp_path, "record_missing")
+        FakeRouter(model_response(GOOD, tokens=(7, 3))),
+        cassette=_cassette(tmp_path, "record_missing"),
     )
     first = await recorder.complete(agent="judge", messages=MSGS, response_model=Verdict)
     assert not first.replayed
@@ -355,7 +306,7 @@ async def test_record_then_replay(tmp_path: Path) -> None:
 
 
 async def test_record_missing_only_calls_on_miss(tmp_path: Path) -> None:
-    router = FakeRouter(_response(GOOD))
+    router = FakeRouter(model_response(GOOD))
     cassette = _cassette(tmp_path, "record_missing")
     llm = _llm(router, cassette=cassette)
     await llm.complete(agent="judge", messages=MSGS, response_model=Verdict)
@@ -372,7 +323,7 @@ async def test_replay_miss_names_agent_and_key(tmp_path: Path) -> None:
 
 
 async def test_record_mode_overwrites(tmp_path: Path) -> None:
-    router = FakeRouter(_response(GOOD), _response('{"label": "new", "score": 9}'))
+    router = FakeRouter(model_response(GOOD), model_response('{"label": "new", "score": 9}'))
     cassette = _cassette(tmp_path, "record")
     llm = _llm(router, cassette=cassette)
     await llm.complete(agent="judge", messages=MSGS, response_model=Verdict)

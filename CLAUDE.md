@@ -22,8 +22,9 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
   - Commit 2 done: vision tools (`list_images`, `screenshot_element`, `capture_images`) + shared `dom_js.SELECTOR_JS`.
   - Commit 3 done: `curbcut/llm/` — router (text/vision fallback chains), `RoutedLLM` (validate + retry once), `TokenLedger` (per agent/provider/model, budgets), cassettes (off/replay/record/record_missing).
   - Commit 4 done: evidence (`models/evidence.py`, `agents/evidence.py`), agent output models with context validators (`models/agents.py`), clustering/triage + deterministic baseline (`agents/clustering.py`).
+  - Commit 5 done: agent prompts (`agents/agents.yaml`, `tasks.yaml`) + runners (`agents/crews.py`: plan_crawl, review_keyboard, review_screen_reader, inspect_images, audit, triage).
   - Decision: agents call `RoutedLLM` directly (CrewAI's agent loop uses sync `call()` in threads); CrewAI Flow orchestrates.
-  - Next: crews → ScanFlow + `cli scan` → Postgres sink.
+  - Next: ScanFlow + `cli scan` → Postgres sink.
 - Blockers / open questions:
   - Keys available: Gemini (primary), Groq + OpenRouter (fallbacks; Cerebras dropped). Applying the migration needs a Supabase project.
   - Dev disk is nearly full (C: ~2 GB free); the api image is ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.

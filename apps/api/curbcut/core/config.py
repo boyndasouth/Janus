@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     llm_cassette_mode: Literal["off", "replay", "record", "record_missing"] = "off"
     llm_cassette_dir: Path = _REPO_DIR / "evals" / "cassettes"
 
+    agent_max_input_chars: int = 12_000
+    """Cap on each large prompt input (aria snapshot, focus order, candidates)."""
+
     # Triage
     triage_top_n: int = 8
     """Clusters selected for remediation (SPEC §6, Triage Lead)."""
