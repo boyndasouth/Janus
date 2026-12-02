@@ -17,6 +17,9 @@ class PageResult(BaseModel):
     page_index: int
     url: str
     template_guess: str = ""
+    status: Literal["audited", "not_audited"] = "audited"
+    not_audited_reason: str | None = None
+    """Why nothing was checked on this page (it never loaded, or the time budget ran out)."""
     evidence: list[EvidenceItem] = []
     """After specialist dismissals; includes vision and judgment evidence."""
     dismissed: list[str] = []
@@ -41,7 +44,8 @@ class ScanState(BaseModel):
 
     pages: list[PageResult] = []
     skipped_pages: list[str] = []
-    """Planned pages not audited because the wall-clock budget ran out."""
+    """Planned pages not audited because the wall-clock budget ran out (also marked
+    not_audited on the page)."""
     clusters: list[IssueCluster] = []
     triaged: list[TriagedIssue] = []
 

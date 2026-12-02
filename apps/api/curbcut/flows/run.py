@@ -21,7 +21,8 @@ from curbcut.tools.browser import launch_browser
 
 
 def scan_status(state: ScanState) -> str:
-    return "partial" if state.partial_reason or state.skipped_pages else "completed"
+    not_audited = any(p.status == "not_audited" for p in state.pages)
+    return "partial" if state.partial_reason or not_audited else "completed"
 
 
 async def run_scan(

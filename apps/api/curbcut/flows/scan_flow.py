@@ -241,6 +241,7 @@ class ScanFlow(Flow[ScanState]):
             async with semaphore:
                 if self.deps.ledger.elapsed_s >= settings.max_scan_seconds:
                     self.state.skipped_pages.append(page.url)
+                    await self._not_audited(page, "scan time budget exceeded before this page")
                     if self.state.partial_reason is None:
                         self.state.partial_reason = "scan time budget exceeded"
                         await self._event("budget.exceeded", "flow", {"kind": "time"})
@@ -252,6 +253,8 @@ class ScanFlow(Flow[ScanState]):
     async def _collect(self, page: PageResult) -> _Collected:
         deps = self.deps
         out = _Collected()
+        loaded: list[str] = []
+        """Collectors whose browser context loaded the page."""
         limit = asyncio.Semaphore(max(1, deps.settings.page_collection_parallelism))
 
         def opened() -> Any:
@@ -263,6 +266,7 @@ class ScanFlow(Flow[ScanState]):
             async with limit:
                 try:
                     async with opened() as session:
+                        loaded.append("ok")
                         out.axe = await self._tool(
                             page,
                             "auditor",
@@ -282,6 +286,7 @@ class ScanFlow(Flow[ScanState]):
             async with limit:
                 try:
                     async with opened() as session:
+                        loaded.append("ok")
                         out.keyboard = await self._tool(
                             page,
                             "keyboard_navigator",
@@ -295,6 +300,7 @@ class ScanFlow(Flow[ScanState]):
             async with limit:
                 try:
                     async with opened() as session:
+                        loaded.append("ok")
                         out.images = await self._tool(
                             page,
                             "vision_inspector",
@@ -305,7 +311,17 @@ class ScanFlow(Flow[ScanState]):
                     await self._page_failed(page, "open_page:images", exc)
 
         await asyncio.gather(axe_and_aria(), keyboard(), images())
+        if not loaded:
+            errors = [v for k, v in sorted(page.tool_errors.items()) if k.startswith("open_page:")]
+            await self._not_audited(
+                page, f"page could not be loaded: {errors[0] if errors else 'unknown error'}"
+            )
         return out
+
+    async def _not_audited(self, page: PageResult, reason: str) -> None:
+        page.status = "not_audited"
+        page.not_audited_reason = reason
+        await self._event("page.not_audited", "flow", {"page": page.url, "reason": reason})
 
     async def _page_failed(self, page: PageResult, what: str, exc: Exception) -> None:
         message = f"{type(exc).__name__}: {str(exc).splitlines()[0][:200] if str(exc) else ''}"
@@ -314,6 +330,8 @@ class ScanFlow(Flow[ScanState]):
 
     async def _detect_page(self, page: PageResult) -> None:
         got = await self._collect(page)
+        if page.status == "not_audited":
+            return
         n = page.page_index
         kb_items = from_keyboard(n, got.keyboard) if got.keyboard else []
         aria_items = from_aria(n, got.aria) if got.aria else []
@@ -394,7 +412,7 @@ class ScanFlow(Flow[ScanState]):
             try:
                 audit = await agents.audit(
                     self.state.crawl.final_url if self.state.crawl else self.state.start_url,
-                    [p.url for p in self.state.pages],
+                    [p.url for p in self.state.pages if p.status == "audited"],
                     evidence,
                 )
                 clusters = finalize_clusters(audit.clusters, evidence)

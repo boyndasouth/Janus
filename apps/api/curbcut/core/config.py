@@ -19,6 +19,14 @@ class Settings(BaseSettings):
     # Crawler / browser
     user_agent: str = "CurbCutBot/0.1 (+https://curbcut.example/bot)"
     nav_timeout_ms: int = 20_000
+    nav_wait_until: Literal["commit", "domcontentloaded", "load", "networkidle"] = (
+        "domcontentloaded"
+    )
+    """Navigation is done when this fires; slow subresources then get only the settle time."""
+    nav_settle_ms: int = 1_500
+    """After navigation, wait up to this long for the load event (returns early if it fires)."""
+    nav_retries: int = 1
+    """Extra navigation attempts after a timeout."""
     http_timeout_s: float = 10.0
     max_redirects: int = 5
     viewport_width: int = 1280

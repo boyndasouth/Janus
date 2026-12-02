@@ -13,11 +13,12 @@ from typing import Any, cast
 import httpx
 import openai
 import pytest
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from curbcut.cli import main
 from curbcut.core.config import Settings
 from curbcut.core.ssrf import UrlRejectedError
-from curbcut.flows.run import run_scan
+from curbcut.flows.run import run_scan, scan_status
 from curbcut.models.scan import ScanState
 from curbcut.render import render_scan
 from tests.llm_fakes import Events, model_response
@@ -308,3 +309,54 @@ def test_cli_scan_rejects_bad_page_count(capsys: pytest.CaptureFixture[str]) -> 
 
 def test_state_defaults() -> None:
     assert ScanState().page_budget == 2 and ScanState().pages == []
+
+
+# ---- pages that could not be audited ---------------------------------------------------
+
+
+@pytest.mark.browser
+async def test_page_that_never_loads_is_not_audited(
+    fixture_base_url: str, tool_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def timed_out(*_: Any, **__: Any) -> Any:
+        raise PlaywrightTimeoutError('Timeout 20000ms exceeded.\nnavigating to "..."')
+
+    monkeypatch.setattr("curbcut.flows.scan_flow.open_page", timed_out)
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        use_llm=False,
+    )
+    [page] = state.pages
+    assert page.status == "not_audited"
+    assert page.not_audited_reason == (
+        "page could not be loaded: TimeoutError: Timeout 20000ms exceeded."
+    )
+    assert page.evidence == [] and not state.clusters
+    assert scan_status(state) == "partial"
+    assert "page.not_audited" in events.types()
+    text = render_scan(state)
+    assert "Pages audited (0" in text and "NOT audited (1)" in text
+    assert "page could not be loaded: TimeoutError" in text
+    assert "no issues found" not in text  # never claim a clean result for an unchecked page
+
+
+@pytest.mark.browser
+async def test_time_budget_skip_is_not_audited(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings, max_scan_seconds=0),
+        page_budget=1,
+        emit=Events(),
+        use_llm=False,
+    )
+    [page] = state.pages
+    assert page.status == "not_audited"
+    assert page.not_audited_reason == "scan time budget exceeded before this page"
+    assert state.skipped_pages == [page.url]
+    assert "scan time budget exceeded before this page" in render_scan(state)

@@ -6,6 +6,10 @@ Safety (SPEC §10):
   requested; Playwright would otherwise not re-route redirect hops
 - service workers blocked (they bypass routing), WebSockets closed, downloads refused
 - media autoplay disabled, navigation timeout from settings
+
+Loading: navigation ends at `nav_wait_until` (DOMContentLoaded by default), then waits up to
+`nav_settle_ms` for the load event, so a slow image or ad cannot time out the audit. A navigation
+timeout is retried `nav_retries` times before it is raised.
 - a response listener audits server_addr() as defense in depth
 """
 
@@ -19,6 +23,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from playwright.async_api import (
     Browser,
+    BrowserContext,
     Page,
     Response,
     Route,
@@ -26,6 +31,7 @@ from playwright.async_api import (
     async_playwright,
 )
 from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from curbcut.core.config import Settings
 from curbcut.core.ssrf import (
@@ -62,6 +68,10 @@ class PageSession:
     status_code: int | None
     blocked_requests: list[str] = field(default_factory=list[str])
     """Requests the SSRF guard refused (URL + reason)."""
+    nav_attempts: int = 1
+    """Navigations needed (more than 1 after a timeout was retried)."""
+    load_settled: bool = True
+    """False when the load event had not fired by the end of the settle time."""
 
 
 class _SsrfGuard:
@@ -172,14 +182,42 @@ async def open_page(
     context.set_default_navigation_timeout(settings.nav_timeout_ms)
     context.set_default_timeout(settings.nav_timeout_ms)
     try:
-        page = await context.new_page()
-        page.on("response", guard.audit_response)
-        response = await page.goto(pre.final.url, wait_until="load")
+        page, response, attempts = await _navigate(context, guard, pre.final.url, settings)
         yield PageSession(
             page=page,
             start=pre.final,
             status_code=response.status if response else None,
             blocked_requests=guard.blocked,
+            nav_attempts=attempts,
+            load_settled=await _settle(page, settings),
         )
     finally:
         await context.close()
+
+
+async def _navigate(
+    context: BrowserContext, guard: _SsrfGuard, url: str, settings: Settings
+) -> tuple[Page, Response | None, int]:
+    """Navigate, retrying a timeout on a fresh page: the timed-out attempt's request is still
+    pending in the route guard, and its late abort would cancel a retry on the same page."""
+    attempts = max(0, settings.nav_retries) + 1
+    for attempt in range(1, attempts + 1):
+        page = await context.new_page()
+        page.on("response", guard.audit_response)
+        try:
+            return page, await page.goto(url, wait_until=settings.nav_wait_until), attempt
+        except PlaywrightTimeoutError:
+            await page.close()
+            if attempt == attempts:
+                raise
+    raise AssertionError("unreachable")
+
+
+async def _settle(page: Page, settings: Settings) -> bool:
+    if settings.nav_wait_until in ("load", "networkidle") or settings.nav_settle_ms <= 0:
+        return True
+    try:
+        await page.wait_for_load_state("load", timeout=settings.nav_settle_ms)
+    except PlaywrightTimeoutError:
+        return False
+    return True

@@ -30,15 +30,21 @@ def render_scan(state: ScanState) -> str:
     lines = [f"CurbCut scan of {state.start_url}  [{scan_status(state)}]", ""]
 
     planner = "Crawl Planner" if state.plan_origin == "crawl_planner" else "deterministic plan"
-    lines.append(f"Pages audited ({len(state.pages)}, chosen by {planner}):")
-    for p in state.pages:
+    audited = [p for p in state.pages if p.status == "audited"]
+    not_audited = [p for p in state.pages if p.status == "not_audited"]
+    lines.append(f"Pages audited ({len(audited)}, chosen by {planner}):")
+    for p in audited:
         errors = f"  tool errors: {', '.join(sorted(p.tool_errors))}" if p.tool_errors else ""
         guess = f" ({p.template_guess})" if p.template_guess else ""
         lines.append(f"  {p.page_index}. {p.url}{guess} - {len(p.evidence)} finding(s){errors}")
     if not state.pages:
         lines.append("  (none: the start page could not be audited, e.g. disallowed by robots.txt)")
-    for url in state.skipped_pages:
-        lines.append(f"  skipped (time budget): {url}")
+    elif not audited:
+        lines.append("  (none)")
+    if not_audited:
+        lines += ["", f"NOT audited ({len(not_audited)}) - nothing was checked on these pages:"]
+        for p in not_audited:
+            lines.append(f"  {p.page_index}. {p.url} - {p.not_audited_reason}")
 
     notices: list[str] = []
     if state.ai_unavailable:
@@ -58,7 +64,11 @@ def render_scan(state: ScanState) -> str:
     by_id = {c.id: c for c in state.clusters}
     lines += ["", "Issue clusters (ranked by triage; * = selected for remediation):"]
     if not state.triaged:
-        lines.append("  (no issues found by automated checks)")
+        lines.append(
+            "  (no issues found by automated checks on the audited pages)"
+            if audited
+            else "  (no page could be audited, so no results)"
+        )
     for t in state.triaged:
         c = by_id[t.cluster_id]
         mark = "*" if t.selected else " "

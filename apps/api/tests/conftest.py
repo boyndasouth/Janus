@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import os
 import threading
+import time
+from collections import Counter
 from collections.abc import AsyncIterator, Generator, Iterator
 from contextlib import contextmanager
 from functools import partial
@@ -25,11 +27,38 @@ for _name in list(os.environ):
         del os.environ[_name]
 
 
+_STALL_COUNTS: Counter[str] = Counter()
+_STALL_LOCK = threading.Lock()
+
+
 class _QuietHandler(SimpleHTTPRequestHandler):
-    """Static fixture server plus `/__redirect?to=<url>` (302) for SSRF redirect tests."""
+    """Static fixture server plus test endpoints:
+    - `/__redirect?to=<url>`: 302, for SSRF redirect tests
+    - `/__stall?key=<k>&stall=2,3&ms=<n>`: a small HTML page; the listed request numbers for
+      key k (counted from 1) wait n ms first, for navigation-timeout tests
+    - `/__slow-image?key=<k>&ms=<n>`: a page whose only image takes n ms (load event late)
+    """
 
     def do_GET(self) -> None:
         parts = urlsplit(self.path)
+        query = parse_qs(parts.query)
+        if parts.path == "/__stall":
+            key = query.get("key", [""])[0]
+            with _STALL_LOCK:
+                _STALL_COUNTS[key] += 1
+                n = _STALL_COUNTS[key]
+            stalled = {int(x) for x in query.get("stall", [""])[0].split(",") if x}
+            if n in stalled:
+                time.sleep(int(query.get("ms", ["0"])[0]) / 1000)
+            self._html(f"<title>Stall page</title><main><h1>Request {n}</h1></main>")
+            return
+        if parts.path == "/__slow-image":
+            key, ms = query.get("key", [""])[0], query.get("ms", ["0"])[0]
+            self._html(
+                "<title>Slow image</title><main><h1>Slow image</h1>"
+                f'<img src="/__stall?key={key}&stall=1&ms={ms}" alt="Slow"></main>'
+            )
+            return
         if parts.path == "/__redirect":
             target = parse_qs(parts.query).get("to", ["/"])[0]
             self.send_response(302)
@@ -38,6 +67,17 @@ class _QuietHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
         super().do_GET()
+
+    def _html(self, body: str) -> None:
+        data = f'<!doctype html><html lang="en">{body}</html>'.encode()
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the browser gave up on a stalled request
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         pass

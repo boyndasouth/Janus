@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import uuid
 from urllib.parse import quote
 
 import pytest
 from playwright.async_api import Browser
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from curbcut.core.config import Settings
 from curbcut.core.ssrf import UrlRejectedError
@@ -117,4 +119,41 @@ async def test_loopback_blocked_without_dev_allowlist(
     prod_like = Settings(_env_file=None, ssrf_dev_allow_hosts=[])  # pyright: ignore[reportCallIssue]
     with pytest.raises(UrlRejectedError):
         async with open_page(f"{fixture_base_url}/{PAGE}", browser=browser, settings=prod_like):
+            pass
+
+
+# ---- loading: DOMContentLoaded + settle, one retry on a navigation timeout ----------------
+
+
+def _fast(tool_settings: Settings) -> Settings:
+    return tool_settings.model_copy(update={"nav_timeout_ms": 1_500, "nav_settle_ms": 300})
+
+
+async def test_slow_subresource_does_not_fail_the_load(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    """W3C BAD regression: a slow image used to time out wait_until="load"."""
+    url = f"{fixture_base_url}/__slow-image?key={uuid.uuid4().hex}&ms=5000"
+    async with open_page(url, browser=browser, settings=_fast(tool_settings)) as session:
+        assert await session.page.title() == "Slow image"
+        assert session.nav_attempts == 1
+        assert session.load_settled is False  # the settle wait gave up, the audit goes on
+
+
+async def test_navigation_timeout_is_retried_once(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    # request 1 is the SSRF pre-check, 2 the first navigation (stalls), 3 the retry
+    url = f"{fixture_base_url}/__stall?key={uuid.uuid4().hex}&stall=2&ms=4000"
+    async with open_page(url, browser=browser, settings=_fast(tool_settings)) as session:
+        assert session.nav_attempts == 2
+        assert await session.page.inner_text("h1") == "Request 3"
+
+
+async def test_second_navigation_timeout_is_raised(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    url = f"{fixture_base_url}/__stall?key={uuid.uuid4().hex}&stall=2,3&ms=4000"
+    with pytest.raises(PlaywrightTimeoutError):
+        async with open_page(url, browser=browser, settings=_fast(tool_settings)):
             pass

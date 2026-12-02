@@ -360,3 +360,18 @@ fallback, because those are the keys available. The provider list stays env-driv
   - **Fixture:** `fixtures/06-focus-removed.html` reproduces the W3C BAD pattern.
     `must_not_flag` asserts that elements after the blurring links aren't reported as
     "never reached".
+- **Page loads: DOMContentLoaded + settle, one retry, `not_audited`.**
+  - **Load strategy:** `open_page` now navigates with `wait_until=NAV_WAIT_UNTIL`
+    (default `domcontentloaded`). It then waits up to `NAV_SETTLE_MS` (1.5 s) for the load event,
+    returning early when it fires. Before this, a slow subresource could time out the whole
+    collector on `load`; on W3C BAD, axe and images both failed this way.
+    `PageSession.load_settled` records whether the load event fired in time.
+  - **Retry:** a navigation timeout is retried `NAV_RETRIES` times (default 1), each time on a
+    fresh page in the same guarded context. Retrying on the same page failed with
+    `net::ERR_ABORTED`: the timed-out request was still pending in the SSRF route guard, and its
+    late abort cancelled the retry.
+  - **`not_audited`:** a page that no collector could open, or that the time budget skipped, is
+    marked `not_audited` with a reason. The CLI lists it under "NOT audited", and the scan
+    status becomes `partial`. The output never says "no issues found" for a page that wasn't
+    checked. If only some collectors fail, the page is still audited and the failures are
+    listed under `tool_errors`.
