@@ -698,7 +698,7 @@ async def test_rejected_fix_is_retried_with_the_reason(
     assert first.verification is not None and first.verification.status == "rejected"
     assert "axe:label still fails" in first.verification.reason
     assert second.proposal.attempt == 2 and second.proposal.patch_type == "html"
-    retry_prompt = router.fix_prompts[1]
+    retry_prompt = next(p for p in router.fix_prompts if "Previous attempt" in p)
     assert "Previous attempt 1 (attr) was rejected" in retry_prompt
     assert "axe:label still fails" in retry_prompt
     assert "fix.retry" in events.types()
@@ -782,6 +782,32 @@ async def test_critic_flag_triggers_one_revision(
     assert len(router.prompts["honesty_critic"]) == 1  # max one critic loop
     assert "summary[0] (overclaim): Claims too much." in router.prompts["compliance_reporter"][1]
     assert "report.revised" in events.types()
+
+
+@pytest.mark.browser
+async def test_report_failing_the_gate_is_withheld(
+    fixture_base_url: str, tool_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import curbcut.flows.scan_flow as scan_flow
+
+    real = scan_flow.assemble
+
+    def leaky(*args: Any, **kw: Any) -> Any:  # simulate a bug that lets wording through
+        return real(*args, **kw).model_copy(update={"origin_note": "now fully accessible"})
+
+    monkeypatch.setattr(scan_flow, "assemble", leaky)
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        router=AgentScriptRouter(),
+    )
+    report = state.report
+    assert report is not None and report.origin == "deterministic"
+    assert "withheld" in (report.origin_note or "")
+    assert "report.withheld" in events.types() and "report.final" in events.types()
 
 
 @pytest.mark.browser

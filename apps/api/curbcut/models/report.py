@@ -10,11 +10,17 @@ The Report is built by code (`curbcut/agents/report.py`); the Compliance Reporte
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
-from curbcut.core.honesty import DEFAULT_BANNED, find_banned, unsupported_numbers
+from curbcut.core.honesty import (
+    DEFAULT_BANNED,
+    find_banned,
+    neutralize,
+    unsupported_numbers,
+)
 from curbcut.models.agents import _clean_id, _clean_ids  # pyright: ignore[reportPrivateUsage]
 from curbcut.models.remediation import ClusterAfter
 
@@ -109,11 +115,30 @@ class ReportDraft(BaseModel):
 CriticRule = Literal["overclaim", "unsupported", "score_mismatch", "legal_advice", "other"]
 
 
+_CLAIM_ID = re.compile(r"^\s*\[?(summary\[\d+\]|issue:[\w-]+|next\[\d+\])")
+
+
+def _claim_id(value: object) -> object:
+    """Models sometimes copy the whole claim line ("summary[1]: Fix ..."); keep the id."""
+    if isinstance(value, str) and (m := _CLAIM_ID.match(value)):
+        return m.group(1)
+    return value
+
+
 class CriticViolation(BaseModel):
     claim: str
     """The claim id, e.g. summary[0], issue:c3, next[1]."""
     rule: CriticRule
     explanation: str = Field(max_length=300)
+    """The critic may quote the wording it objects to; banned phrases are replaced, so the
+    report never carries them, even inside a quotation."""
+
+    _id = field_validator("claim", mode="before")(_claim_id)
+
+    @field_validator("explanation", mode="after")
+    @classmethod
+    def _neutral(cls, value: str) -> str:
+        return neutralize(value)
 
 
 class CriticReview(BaseModel):

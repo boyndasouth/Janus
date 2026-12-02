@@ -94,6 +94,7 @@ async def test_wrapping_label_is_verified(
     assert v.new_violations == []
     [applied] = v.applied
     assert applied.after_html.startswith("<label>Email <input")
+    assert applied.before_html == '<input id="email" type="email">'  # not axe's leftovers
     assert len(v.evidence) == 2 and all(n > 0 for n in _sizes(v.evidence))
 
 

@@ -47,6 +47,7 @@ from curbcut.agents.report import (
 )
 from curbcut.agents.scoring import site_score
 from curbcut.core.config import Settings
+from curbcut.core.honesty import HonestyError
 from curbcut.core.ssrf import Resolver, UrlRejectedError, system_resolver
 from curbcut.flows.remediate import alt_values, cluster_counts, fix_on_page, fix_pages, with_merged
 from curbcut.llm.client import EmitFn
@@ -968,7 +969,22 @@ class ScanFlow(Flow[ScanState]):
                     await self._on_llm_error(exc, "compliance_reporter")
             drop = flagged_unchanged(draft, revised, flagged)
             final = assemble(base, revised or draft, critic, drop)
-        assert_report_honest(final, list(self.deps.settings.honesty_banned_phrases))
+        banned = list(self.deps.settings.honesty_banned_phrases)
+        try:
+            assert_report_honest(final, banned)
+        except HonestyError as exc:
+            # never publish it; the template report is checked the same way below
+            await self._event("report.withheld", "honesty_critic", {"error": str(exc)[:300]})
+            final = base.model_copy(
+                update={
+                    "origin_note": "the AI-written report was withheld because it failed the "
+                    "honesty check",
+                    "critic": critic.model_copy(
+                        update={"note": "AI-written text withheld: it failed the honesty check"}
+                    ),
+                }
+            )
+            assert_report_honest(final, banned)
         state.report = final
         state.critic_passes = final.critic.passes
         await self._event(

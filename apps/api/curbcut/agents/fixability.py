@@ -38,6 +38,7 @@ AXE_FIXES: dict[str, tuple[PatchType, ...]] = {
     "aria-toggle-field-name": _HA,
     "aria-command-name": _HA,
     "aria-tooltip-name": _HA,
+    "label-content-name-mismatch": _HA,
     "frame-title": _ATTR,
     # language
     "html-has-lang": _ATTR,

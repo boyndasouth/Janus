@@ -336,8 +336,8 @@ def render_facts(state: ScanState, f: Facts) -> str:
         f"Issues found: {len(f.clusters)}; selected for fixing: {len(f.remediation)}; "
         f"fix verified in a browser: {len(f.verified)}; need a person: {len(f.needs_human)}; "
         f"not attempted: {len(f.not_attempted)}",
-        f"Automated-check score: as found {f.score_before}; with verified fixes "
-        f"{f.score_after if f.score_after is not None else '(not measured)'}",
+        f"Automated-check score as found: {f.score_before}. With the verified fixes applied: "
+        + (f"{f.score_after}." if f.score_after is not None else "not measured."),
     ]
     not_audited = [p for p in state.pages if p.status == "not_audited"]
     if not_audited:

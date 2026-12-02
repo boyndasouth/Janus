@@ -68,7 +68,8 @@ def neutralize(text: str, phrases: Sequence[str] = DEFAULT_BANNED) -> str:
 _WCAG_VERSION = re.compile(r"(?<![\d.])2\.[0-2](?!\d|\.\d)")
 _SC_ID = re.compile(r"(?<![\d.])\d\.\d{1,2}\.\d{1,2}(?!\d|\.\d)")
 _REFS = re.compile(
-    r"\[[^\]]*\]"  # [c3], [axe:p0:label]
+    r"https?://\S+"  # page URLs are scan data
+    r"|\[[^\]]*\]"  # [c3], [axe:p0:label]
     r"|`[^`]*`"  # code spans
     r"|\b[a-z]+:p\d+:[\w:.-]+"  # evidence ids
     r"|\bc\d+(?:-a\d+)?\b"  # cluster / fix ids

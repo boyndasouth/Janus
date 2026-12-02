@@ -69,6 +69,9 @@ _MARK_JS = """
     try { return document.querySelector(s); } catch (e) { return null; }
   });
   window[after] = [...window[key]];
+  // markup before any check runs (axe can leave e.g. an empty style attribute behind)
+  window.__curbcutOriginal = new Map(
+    window[key].filter((n) => n).map((n) => [n, n.outerHTML]));
   return window[key].map((n) => n !== null);
 }
 """
@@ -97,7 +100,8 @@ _APPLY_JS = (
       continue;
     }
     const el = nodes[0];
-    const beforeHtml = clip(el, el.outerHTML);
+    const original = window.__curbcutOriginal && window.__curbcutOriginal.get(el);
+    const beforeHtml = clip(el, original || el.outerHTML);
     let node = el;
     if (e.kind === 'html') {
       const t = document.createElement('template');

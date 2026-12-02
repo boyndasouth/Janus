@@ -93,6 +93,7 @@ ALLOWED = allowed_numbers([3, 8, 2, 54, 81, 1], ["axe: 2.81:1 contrast"])
         "Level A and AA failures remain.",
         "Labels are required by SC 3.3.2.",
         "This follows WCAG 2.2.",
+        "The page http://fixtures:8080/01-form-labels.html was audited.",
     ],
 )
 def test_supported_numbers(text: str) -> None:

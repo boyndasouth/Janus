@@ -279,12 +279,25 @@ def test_claim_lines_and_critic_ids() -> None:
         )
 
 
+def test_critic_violation_cleanup() -> None:
+    v = CriticViolation.model_validate(
+        {
+            "claim": "summary[1]: Fix [c1-a1] was applied and the score reached 100.",
+            "rule": "overclaim",
+            "explanation": "A score of 100 implies the page is fully accessible.",
+        }
+    )
+    assert v.claim == "summary[1]"
+    assert v.explanation == "A score of 100 implies the page is [wording removed]."
+    assert CriticViolation(claim="[issue:c3]", rule="other", explanation="x").claim == "issue:c3"
+
+
 def test_prompt_inputs() -> None:
     state = scan_state()
     f = facts(state)
     rendered = render_facts(state, f)
     assert "fix verified in a browser: 1" in rendered
-    assert "as found 54; with verified fixes 81" in rendered
+    assert "score as found: 54. With the verified fixes applied: 81." in rendered
     assert "NOT audited: https://example.gov/1" in rendered
     issues = render_issues(deterministic_report(state))
     assert "status fixed_verified" in issues and "re-audit: 2 → 0" in issues
