@@ -25,6 +25,7 @@ KIND_IMPACT: dict[str, Impact] = {
     "unreachable_interactive": "serious",
     "invisible_focus": "serious",
     "positive_tabindex": "moderate",
+    "focus_removed": "serious",
     "unnamed_button": "serious",
     "unnamed_link": "serious",
     "unnamed_form_control": "serious",

@@ -13,6 +13,7 @@ KeyboardIssueKind = Literal[
     "unreachable_interactive",
     "invisible_focus",
     "positive_tabindex",
+    "focus_removed",
 ]
 
 # Fixed mapping: LLMs never pick the SC for deterministic findings.
@@ -21,6 +22,8 @@ KEYBOARD_SC: dict[KeyboardIssueKind, list[str]] = {
     "unreachable_interactive": ["2.1.1"],
     "invisible_focus": ["2.4.7"],
     "positive_tabindex": ["2.4.3"],
+    # WCAG failure F55: script removes focus when focus is received.
+    "focus_removed": ["2.1.1", "2.4.7", "3.2.1"],
 }
 
 

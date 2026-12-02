@@ -346,3 +346,17 @@ fallback, because those are the keys available. The provider list stays env-driv
   `focus_removed` finding for the element that blurred itself, keep pressing Tab (Chromium keeps
   the sequential-focus starting point), and declare `wrapped` only on returning to the first
   stop or after two consecutive `<body>` states.
+
+### Pre-Milestone-3 fixes (on milestone-2)
+- **keyboard_walk: focus removed by script.**
+  - **Detection:** a capture-phase `focus` listener on `document` runs before the element's
+    own `onfocus` handler. When a Tab leaves focus on `<body>` although a focus event fired,
+    the element that received focus is recorded as `focus_removed`, and the walk continues
+    (Chromium keeps the sequential-focus starting point there).
+  - **Mapping:** WCAG failure F55, SC 2.1.1, 2.4.7 and 3.2.1, confidence violation, impact
+    serious.
+  - **End of walk:** `<body>` with no focus event means the walk passed the end of the page. It
+    is `wrapped` when focus returns to the first stop, or after two empty Tabs as a safety stop.
+  - **Fixture:** `fixtures/06-focus-removed.html` reproduces the W3C BAD pattern.
+    `must_not_flag` asserts that elements after the blurring links aren't reported as
+    "never reached".

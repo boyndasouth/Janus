@@ -36,6 +36,7 @@ KIND_TITLES: dict[str, str] = {
     "unreachable_interactive": "Interactive elements can't be reached by keyboard",
     "invisible_focus": "Keyboard focus is not visible",
     "positive_tabindex": "Positive tabindex changes the focus order",
+    "focus_removed": "Scripts remove keyboard focus from controls",
     "unnamed_button": "Buttons without an accessible name",
     "unnamed_link": "Links without an accessible name",
     "unnamed_form_control": "Form fields without an accessible name",

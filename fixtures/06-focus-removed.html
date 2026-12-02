@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 06 — Script removes focus</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    a { color: #1a4fa0; }
+  </style>
+</head>
+<body>
+  <!-- Reproduces the W3C BAD "before" pattern: links that drop focus as soon as they get it. -->
+  <header>
+    <nav aria-label="Main">
+      <a id="nav-start" href="#start">Start</a>
+      <!-- SEEDED f06-focus-removed-news: onFocus="blur()" throws keyboard focus away (F55) -->
+      <a id="nav-news" href="javascript:location.href='#news';" onFocus="blur();">News</a>
+      <a id="nav-events" href="#events">Events</a>
+      <!-- SEEDED f06-focus-removed-tickets -->
+      <a id="nav-tickets" href="javascript:location.href='#tickets';" ONFOCUS="blur();">Tickets</a>
+    </nav>
+  </header>
+  <main>
+    <h1>City news</h1>
+    <!-- controls: everything after the blurring links must still be reached by Tab -->
+    <p><a id="story-link" href="#story">Read the heat wave story</a></p>
+    <label for="q">Search</label> <input id="q" type="search">
+    <button id="go" type="button">Search</button>
+  </main>
+</body>
+</html>

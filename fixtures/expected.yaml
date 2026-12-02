@@ -178,3 +178,23 @@ pages:
     must_not_flag:
       - { detector: aria, rule: skipped_heading_level, name: "Opening hours", reason: "h2 to h3 is correct" }
       - { detector: aria, rule: generic_link_text, name: "park opening hours", reason: "descriptive link" }
+
+  06-focus-removed.html:
+    description: Links that remove focus when they receive it (W3C BAD "before" pattern)
+    issues:
+      - id: f06-focus-removed-news
+        detector: keyboard
+        rule: focus_removed
+        selector: "#nav-news"
+        wcag_sc: ["2.1.1", "2.4.7", "3.2.1"]
+      - id: f06-focus-removed-tickets
+        detector: keyboard
+        rule: focus_removed
+        selector: "#nav-tickets"
+        wcag_sc: ["2.1.1", "2.4.7", "3.2.1"]
+    must_not_flag:
+      - { detector: keyboard, rule: unreachable_interactive, selector: "#nav-events", reason: "reached after a blurring link" }
+      - { detector: keyboard, rule: unreachable_interactive, selector: "#story-link", reason: "reached after a blurring link" }
+      - { detector: keyboard, rule: unreachable_interactive, selector: "#q", reason: "reached after a blurring link" }
+      - { detector: keyboard, rule: unreachable_interactive, selector: "#go", reason: "reached after a blurring link" }
+      - { detector: keyboard, rule: unreachable_interactive, selector: "#nav-news", reason: "reached; focus removed is its own finding" }

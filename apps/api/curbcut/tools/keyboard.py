@@ -101,6 +101,24 @@ _STATIC_JS = (
 }"""
 )
 
+# Capture-phase listener on document: runs before the element's own onfocus handler, so an
+# element that immediately blurs itself (onFocus="blur()") is still recorded.
+_TRACK_JS = (
+    "() => {"
+    + _HELPERS
+    + """
+  if (window.__ccFocus) return;
+  window.__ccFocus = { n: 0, info: null };
+  document.addEventListener('focus', (e) => {
+    const t = e.target;
+    if (t && t.nodeType === 1) { window.__ccFocus.n += 1; window.__ccFocus.info = describe(t); }
+  }, true);
+}"""
+)
+
+_FOCUS_SEQ_JS = "() => window.__ccFocus ? window.__ccFocus.n : 0"
+_LAST_FOCUS_JS = "() => window.__ccFocus ? window.__ccFocus.info : null"
+
 _BLUR_JS = """
 () => {
   const a = document.activeElement;
@@ -170,19 +188,38 @@ async def keyboard_walk(
     await page.evaluate(_BLUR_JS)
     await page.evaluate("() => window.scrollTo(0, 0)")
 
+    await page.evaluate(_TRACK_JS)
+
     stops: list[FocusStop] = []
     index_of: dict[str, int] = {}
+    removed: dict[str, dict[str, Any]] = {}
     issues: list[KeyboardIssue] = []
     ended_by: str = "max_tabs"
+    past_end = 0  # consecutive Tabs that left focus on <body> with no element focused
 
     for i in range(limit):
+        seq_before = cast(int, await page.evaluate(_FOCUS_SEQ_JS))
         await page.keyboard.press("Tab")
         info = cast(dict[str, Any] | None, await page.evaluate(_ACTIVE_JS))
         if info is None:
-            ended_by = "wrapped"
-            break
+            seq_after = cast(int, await page.evaluate(_FOCUS_SEQ_JS))
+            last = cast(dict[str, Any] | None, await page.evaluate(_LAST_FOCUS_JS))
+            if seq_after > seq_before and last is not None:
+                # Something received focus and a script removed it at once. Chromium keeps
+                # the sequential-focus starting point there, so the next Tab moves on.
+                removed.setdefault(str(last["selector"]), last)
+                past_end = 0
+                continue
+            past_end += 1  # past the last focusable element (browser UI / document)
+            if past_end >= 2 or not stops:
+                ended_by = "wrapped"
+                break
+            continue
         selector = str(info["selector"])
         if selector in index_of:
+            if past_end and index_of[selector] == 0:
+                ended_by = "wrapped"  # came back around to the first stop
+                break
             cycle = [s.selector for s in stops[index_of[selector] :]]
             if await _escape_releases(page, set(cycle)):
                 ended_by = "cycle_escapable"
@@ -201,6 +238,7 @@ async def keyboard_walk(
                     )
                 )
             break
+        past_end = 0
         visible, diff = await _focus_visibility(page, info, settings)
         index_of[selector] = len(stops)
         stops.append(
@@ -213,6 +251,20 @@ async def keyboard_walk(
                 bbox=BBox(**info["bbox"]),
                 focus_visible=visible,
                 changed_pixels=diff,
+            )
+        )
+
+    for sel, info in removed.items():
+        issues.append(
+            KeyboardIssue(
+                kind="focus_removed",
+                selectors=[sel],
+                wcag_sc=KEYBOARD_SC["focus_removed"],
+                confidence="violation",
+                detail=(
+                    f"'{info.get('name') or info.get('tag')}' loses keyboard focus as soon as it "
+                    "receives it (a script calls blur()), so keyboard users can't see or use it."
+                ),
             )
         )
 
@@ -231,7 +283,7 @@ async def keyboard_walk(
                 )
             )
 
-    visited = set(index_of)
+    visited = set(index_of) | set(removed)
     for cand in static["candidates"]:
         sel = str(cand["selector"])
         if not cand["focusable"]:
