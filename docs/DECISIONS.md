@@ -426,3 +426,160 @@ reports : 1
 runs again after each re-run of the step it listens to; `"report"` fires once. A second fresh
 instance gives the same trace. **Decision: the router-loop design from SPEC §6**, not a retry
 loop inside one `remediate` step.
+
+### Fix Author (`agents/fix_author.py`, `agents/fix_rules.py`, `agents/fixability.py`)
+- **Code decides what can be fixed, before any LLM call** (`FIX_PLAN`: finding kind → allowed
+  patch types, and the deterministic check that proves it). With no AI call:
+  - focus traps, focus order, images of text, `<head>` rules and media captions go to
+    `needs_human`
+  - images the Vision Inspector didn't describe go to `needs_human`
+  - accessibility-tree findings with no selector that axe reports per element (`unnamed_*`,
+    skipped heading, missing main) are `not_attempted`, with a reason that names the axe rule
+  - unknown rules are `not_attempted`
+- **What the model writes:** only `FixAuthorOutput`, with html / attr / css edits. Code fills in
+  the WCAG SC, the before-HTML (from `element_snapshots`, taken on a fresh load before any
+  check runs) and the applied after-HTML. `FIX_BATCH_SIZE` (4) issues go in one call.
+- **Rules enforced as validators** (retry once with the error, then `needs_human`):
+  - targets are only (page, selector) pairs the model was shown; an html edit replaces only an
+    element shown in full
+  - `after_html` is exactly one element. Labels are written as a wrapping
+    `<label>Text <input…></label>` or `aria-labelledby` to existing text; the prompt says so and
+    a sibling label fails validation.
+  - no added aria-hidden, role=presentation/none, hidden, inert, tabindex=-1 on controls, or
+    hiding CSS; no removed images or controls
+  - no added role that has a native element (role=img on svg is allowed)
+  - changed characters ≤ `FIX_MAX_DIFF_CHARS`, CSS ≤ `FIX_MAX_CSS_CHARS`
+  - alt text and image names must equal the Vision Inspector's suggestion
+  - no added script/style/iframe, `on*` handlers or `javascript:` URLs; CSS is plain rules on
+    shown selectors
+  - Counts are compared with the before-HTML, so fixture 06's existing `onFocus` and
+    `javascript:` links don't count against a fix.
+- **Wording:** new name text not found on the page is recorded in `wording_review`. The report's
+  checklist then asks a person to confirm it.
+
+### Verifier (`tools/verify.py`)
+- **Per page:** a fresh guarded load. Run the checks (the fair "before" for that load), patch the
+  live DOM, then re-run the same checks.
+- **Matching:** findings are matched to targets by DOM element identity (marked before the patch,
+  then re-pointed at replacements), not by selector strings, which change when an element is
+  replaced.
+- **Keyboard checks** apply the patch on a *second* fresh load. A walk that tabbed past the end
+  of the page leaves focus outside the document, so a second walk on the same page finds no
+  stops.
+- **Rejected** when:
+  - the targeted finding remains
+  - the targeted rule starts failing on *other* elements (the problem moved; fixture 07's
+    heading renumber)
+  - any new violation-confidence finding appears (diffed per rule/kind)
+  - the patch can't be applied
+- **New best-practice or candidate findings** are warnings only.
+- **`needs_human`** when:
+  - a check is undetermined (axe "needs review", focus visibility unknown)
+  - the finding didn't reproduce on the fresh load
+  - the fix sets alt text (an axe alt rule or a Vision verdict): axe can see alt text exists,
+    not whether it's accurate
+  - the issue was a specialist judgment with no re-check
+- **Combined re-audit (`final_audit`):** all verified fixes are applied together on fresh loads,
+  then axe, aria and the keyboard walk run again. A fix that fails, moves a problem, or comes
+  with new violations is downgraded to `needs_human` (`combined_ok=False`). This is what the
+  false-verify rate counts. A second pass runs without the downgraded fixes. `score_after`
+  comes from this re-audit.
+- **Evidence:** PNGs of the targets before and after, in `EVIDENCE_DIR/<scan_id>/`
+  (git-ignored; Supabase Storage in Milestone 4).
+
+### Remediation loop (ScanFlow)
+- `triage → prepare_fixes → author_fixes ⇄ verify_fixes (router: "retry" | "report") →
+  final_audit → write_report → honesty_check`.
+- **Retries:** at most 1 + `FIX_MAX_RETRIES` (2) attempts. The rejection reason (capped at
+  `FIX_FEEDBACK_CHARS`, inside `<page_data>`) goes back to the Fix Author. A safety limit on
+  rounds guarantees the loop ends.
+- **Before every Fix Author call:**
+  - AI usable
+  - `ledger.check()`
+  - `MAX_LLM_REQUESTS_PER_SCAN`
+  - enough time left for a fix round plus the report (`FIX_ROUND_RESERVE_S` +
+    `REPORT_RESERVE_S`)
+
+  A budget stop sets `remediation_stopped`, so the scan status is `partial`. AI being
+  unavailable is not partial: fixes are simply not attempted, and the report says why.
+- **Request budget:** the ledger counts every logical call, including validation retries.
+  LiteLLM's internal HTTP retries aren't visible to it, so real runs use `LLM_NUM_RETRIES=0`.
+
+### Reporting (`agents/report.py`, `core/honesty.py`, `agents/checklist.py`)
+- **Built by code:** the report itself, the scores, page lists, statuses, verified fixes and the
+  "what automated testing can't tell you" checklist (`manual_checklist.yaml`). The LLM writes
+  only claims (`ReportDraft`), and each claim must cite evidence, cluster or fix ids (or "scan").
+- **Code validators on the draft:**
+  - **Banned phrases:** a case-, space- and hyphen-insensitive substring match, so
+    `non-compliant` and `ADA-certified` are caught.
+  - **Unknown refs** are rejected.
+  - **Numbers must come from the scan data.** Always allowed: WCAG 2.0/2.1/2.2, SC ids, the
+    score scale 100, numbers inside page URLs, and finding/cluster ids.
+- **Honesty Critic:** one review. Any flag triggers one revision. Flagged claims that the
+  revision left word for word, or every flagged claim when no revision was possible, fall back
+  to the template text.
+- **Neutralized quotations:** banned phrases quoted in Critic explanations or in third-party
+  text (axe help, cluster titles) are replaced with "[wording removed]". The gate still scans
+  every string.
+- **Final gate:** `assert_report_honest` runs over every string in the report, code-written
+  text included. If an AI-written report fails it, the template report is published instead
+  (`report.withheld` event). The template report is checked the same way, and a failure there is
+  a bug.
+- **Template report:** always available. It is used with no AI, on budget stops, with
+  `--no-fix`, or when the Reporter's output can't be used. It carries the SPEC §10 banner when
+  AI is unavailable.
+- **Score (`agents/scoring.py`):** per audited page, 100 minus weights for each distinct
+  deterministic (source, rule) found: critical 15, serious 8, moderate 4, minor 1; ×0.5 for
+  candidates, ×0.25 for best practices. Vision and judgment findings aren't scored, so the
+  before and after scores measure the same things.
+
+### Real runs (2026-12-02, Gemini 3.5 Flash-Lite primary; overrides `LLM_NUM_RETRIES=0`, `LLM_RATE_LIMIT_RETRIES=1`, `MAX_SCAN_SECONDS=600`)
+- **61 new requests in total, all served by Gemini Flash-Lite.** No fallbacks, no 503s, no
+  daily-quota errors. Groq and OpenRouter served 0 new requests; the Milestone 2 detection
+  cassettes, recorded on Groq, were replayed.
+- **Requests per run:**
+  - `llm-check --only gemini`: 2
+  - fixture 01: 4 + 3 + 2 (re-recorded twice after prompt changes)
+  - fixture 02: 9 (the run hit the honesty-gate bug below) + 1
+  - fixture 03: 3
+  - fixture 04: 4 + 1
+  - fixture 06: 7
+  - fixture 07: 10
+  - mini-site, 2 pages: 3
+  - W3C BAD, unrecorded: 12
+- **Findings fixed during the runs:**
+  - The Honesty Critic's explanation quoted "fully accessible", and the gate failed the scan.
+    Now critic quotes are neutralized, and a gate failure withholds the AI text instead of
+    failing the scan.
+  - Numbers in page URLs were rejected as unsupported.
+  - axe left `style=""` in the diff's before-HTML.
+  - The Critic copied whole claim lines as ids.
+  - "out of 100" was rejected.
+  - `label-content-name-mismatch` had no fix plan.
+- **Cassettes:** 57, secret-scanned (0 findings). Unused recordings from superseded runs were
+  pruned (including the old auditor validation-retry cassette).
+- **W3C BAD "before" home, `--pages 1`, unrecorded:** exit 0, 12 requests, 64k tokens.
+  - 39 evidence items in 9 clusters, 8 selected.
+  - Verified: `html-has-lang` and `select-name`. Score 18 → 49.
+  - Needs a human:
+    - alt text (Vision accuracy)
+    - link names: axe 7 → 0, but the cluster includes a link-text judgment
+    - contrast: 4 → 2, and axe needs review on the rest
+    - focus removal (the Fix Author declined; see known issues)
+    - two landmark clusters (template change)
+  - Honesty Critic passed; no banned phrases.
+
+### Evals (`curbcut/evaluation.py`, `evals/run_evals.py`)
+- `fixtures/expected.yaml` gives every seeded issue a `fix.expect` (verified / needs_human /
+  not_attempted) with a reason. Fixture 07 adds two fix traps (a heading renumber that moves the
+  problem; an icon link where aria-hidden is tempting).
+- **Smoke (CI, cassettes; fixtures 01, 03, 04):** fix_verified_rate 0.625, false_verify_rate 0.0,
+  honesty_violations 0, expectation_match 1.0, detection_recall 1.0.
+- **All six recorded fixtures (replay):** fix_verified_rate 0.667 (8/12), false_verify_rate 0.0,
+  honesty_violations 0, expectation_match 1.0, 47 requests replayed.
+- The verified rate is below the SPEC's 0.70 target by design: alt-text and judgment fixes count
+  as attempted but always end as `needs_human`.
+
+### Deferred
+- Persisting clusters, proposals, verifications, the report and scores to Postgres →
+  Milestone 4 (the tables already exist).

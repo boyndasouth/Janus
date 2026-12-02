@@ -10,27 +10,25 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
 `SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
  
 ## Current status
-- Milestone: **2 — Flow + detection crews — DONE** (DoD met 2026-12-02: `cli scan <url>` runs end-to-end through triage and prints ranked clusters). Branch `milestone-2` merged into `main`, including the pre-Milestone-3 fixes.
-- Done (Milestone 1): tools (`ssrf`, hardened `open_page`, `run_axe`, `aria_snapshot`, `keyboard_walk`, `crawl`), fixtures 01–05 + mini-site, `cli raw`, migration + RLS check.
-- Done (Milestone 2):
-  - CrewAI 1.15.47 Flow (`flows/scan_flow.py`: plan → detect → cluster → triage) with graceful degradation; agents call `RoutedLLM` directly (spike decision, docs/DECISIONS.md).
-  - LLM layer (`llm/`): LiteLLM Router with text/vision fallback chains, validate + retry once, token/time budgets, ledger by agent/provider/model, cassettes, `cli llm-check`.
-  - Agents (`agents/`): YAML prompts, evidence with stable ids, context validators, deterministic clustering/triage baseline. Vision tools (`tools/vision.py`).
-  - Postgres sink (`core/db.py`, asyncpg, statement cache 0); `cli scan` persists when `DATABASE_URL` is set.
-  - 21 real cassettes in `evals/cassettes` (secret-scanned) + replay tests.
-- Done (pre-Milestone-3 fixes, details in docs/DECISIONS.md):
-  - `keyboard_walk` continues past `onfocus="blur()"`: `focus_removed` finding (F55); fixture 06.
-  - Deterministic placeholder-only-label check in `aria_snapshot` (SC 3.3.2); fixture 01's seed is found without an LLM.
-  - Page loads: `domcontentloaded` + settle (`NAV_SETTLE_MS`), one retry on navigation timeout (`NAV_RETRIES`); a page that can't be loaded is marked `not_audited` with a reason.
-  - Daily quotas are tracked per provider until the provider's reset (`LLM_QUOTA_RESET_ZONES`); `provider.exhausted` event; calls continue on live models. The scan stops (exit 3) only when a whole text or vision chain is exhausted.
-  - Provider errors are kept in full, redacted and capped (`LLM_ERROR_MAX_CHARS`).
-  - W3C BAD home (`--pages 1`, no Gemini): 10 clusters from 38 findings. Before: 1 false keyboard cluster, and axe/images timed out.
-- Next: **Milestone 3**: run `scripts/loop_test.py` first (see below), then Fix Author, Verifier (`apply_and_retest`), retry router, Reporter, Honesty Critic.
+- Milestone: **3 — Remediation loop + reporting — DONE on branch `milestone-3`** (DoD met 2026-12-02: fixture 01 scan → 3 fixes verified in a browser with before/after counts, score 31 → 96, AI report with 0 banned phrases). Not merged: awaiting review.
+- Done (Milestones 1–2 + pre-Milestone-3 fixes): tools, fixtures 01–06 + mini-site, `cli raw`, migration + RLS check; CrewAI 1.15.47 ScanFlow through triage, LiteLLM layer (fallback chains, budgets, ledger, per-provider daily quotas, cassettes, `cli llm-check`), YAML agents with context validators, Postgres event sink. Details in docs/DECISIONS.md.
+- Done (Milestone 3, details in docs/DECISIONS.md):
+  - Retry design: router loop (`scripts/loop_test.py`, crewai 1.15.47). Flow: `triage → prepare_fixes → author_fixes ⇄ verify_fixes → final_audit → write_report → honesty_check`.
+  - Fix Author (`agents/fix_author.py`, `fix_rules.py`, `fixability.py`): code routes unfixable issues without an AI call; validators enforce shown selectors only, one element per html edit (wrapping labels), no hiding, native over ARIA, minimal diffs, Vision-only alt text, safe output. `tools/dom.py: element_snapshots`.
+  - Verifier (`tools/verify.py: apply_and_retest`): fresh guarded loads, DOM-identity matching, per-kind re-checks (axe / keyboard walk / aria / placeholder), new-violation and moved-problem rejection, needs_human for undetermined checks, alt text and judgments; before/after screenshots in `EVIDENCE_DIR`. Combined re-audit of all verified fixes (`reaudit_page`) gives `score_after` and catches false verifies.
+  - Reporting (`agents/report.py`, `core/honesty.py`, `agents/scoring.py`, `agents/manual_checklist.yaml`): code-built Report, AI claims validated for refs, numbers and banned phrases; Honesty Critic (1 review + 1 revision); gate over every string, AI text withheld if it fails; template report always available.
+  - Budgets: `MAX_LLM_REQUESTS_PER_SCAN` (40), fix-round/report time reserves; budget stops give `partial` with a report.
+  - CLI: per-fix diffs, verification, score before → after, report summary; `--no-fix`.
+  - Evals: `curbcut/evaluation.py`, `evals/run_evals.py` (`--smoke` from cassettes), fix expectations in `fixtures/expected.yaml`, fixture 07 (fix traps). 57 cassettes (secret-scanned).
+  - Metrics: smoke fix_verified_rate 0.625, false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0; all 6 recorded fixtures 0.667 / 0.0 / 0 / 1.0.
+- Next: **Milestone 4** (API + queue + safety, SPEC §13 Day 4). Also carry over: persist clusters, proposals, verifications, the report and scores to Postgres (tables exist; deferred from Milestone 3), upload evidence screenshots to Supabase Storage.
 - Known issues / open questions:
-  - Gemini (primary) returned 503 "high demand" all of 2026-12-02, then hit its daily quota. Recent recordings and the W3C run used Groq/OpenRouter, with Gemini removed via env overrides (`LLM_PRIMARY_MODEL`, `LLM_FALLBACK_MODELS`, `LLM_VISION_MODEL`, `LLM_VISION_FALLBACK_MODELS`).
+  - fix_verified_rate is below the SPEC target (0.70) by design: alt-text and judgment fixes are attempted but always `needs_human`. Decide in Milestone 6 whether the metric should exclude them.
+  - Flash-Lite as Fix Author sometimes declines fixable work (W3C BAD: removing 14 `onfocus="blur()"` handlers, which fixture 06 shows it can do). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
+  - The honesty gate scans page URLs too: a URL containing a banned word would make even the template report fail (scan error). Not seen yet.
+  - The request budget counts logical calls (including validation retries) but not LiteLLM's internal HTTP retries; real runs use `LLM_NUM_RETRIES=0`.
+  - Fixture 05 has fix expectations but no recorded cassettes.
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
-  - On W3C BAD, the Screen Reader Simulator's first reply (OpenRouter fallback) had no JSON; the retry, served by Groq, was valid. The vision call fell back from Groq qwen to OpenRouter; LiteLLM doesn't surface the reason.
-  - `auditor/69ba8ac610fe74b2.json` is a validation-retry cassette that has been unused since bracketed ids were accepted; it can be pruned.
   - Applying the migration needs a Supabase project; free-tier limits still to be recorded in docs/DECISIONS.md.
   - Dev disk is nearly full (C: ~5 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)
@@ -59,8 +57,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run pyright
 uv run python -m curbcut.cli raw <url>       # deterministic tools on one page (Milestone 1)
 #   e.g. docker compose run --rm api uv run python -m curbcut.cli raw http://fixtures:8080/03-focus-trap-modal.html
-uv run python -m curbcut.cli scan <url> [--pages N] [--no-llm] [--json]   # ScanFlow through triage (Milestone 2)
-#   e.g. docker compose run --rm api uv run python -m curbcut.cli scan http://fixtures-site:8081/index.html --pages 2
+uv run python -m curbcut.cli scan <url> [--pages N] [--no-llm] [--no-fix] [--json]   # audit, fix, verify, report
+#   e.g. docker compose run --rm api uv run python -m curbcut.cli scan http://fixtures:8080/01-form-labels.html --pages 1
+#   real runs: add -e LLM_NUM_RETRIES=0 -e LLM_RATE_LIMIT_RETRIES=1 (the request budget can't see HTTP retries)
 uv run arq curbcut.worker.WorkerSettings     # worker (Milestone 4)
 
 # Dependencies: lock inside a container (host uv hits TLS resets on this machine)
@@ -75,6 +74,9 @@ docker compose run --rm --no-deps -v "${PWD}/scripts:/scripts:ro" api uv run pyt
 
 # CrewAI/LiteLLM API spike (offline, no keys)
 docker compose run --rm --no-deps -v "${PWD}/scripts:/scripts:ro" api uv run python /scripts/crewai_spike.py
+
+# Router-loop check for the remediation retry design (offline, no keys)
+docker compose run --rm --no-deps -v "${PWD}/scripts:/scripts:ro" api uv run python /scripts/loop_test.py
 
 # Vendored axe-core (re-run to upgrade; sha512-verified against npm)
 python scripts/vendor_axe.py [VERSION]
@@ -93,9 +95,10 @@ npm run dev
 npm run lint && npm run typecheck && npm test
 npm run gen:api        # regenerate TS types from the FastAPI OpenAPI schema
  
-# Evals
-uv run python evals/run_evals.py --smoke     # cassettes, no LLM cost
-uv run python evals/run_evals.py --full      # real LLM calls, run sparingly
+# Evals (in the container; results in evals/results/latest.json)
+uv run python /evals/run_evals.py --smoke     # fixtures 01/03/04 from cassettes, no LLM cost
+uv run python /evals/run_evals.py --full      # every fixture, real LLM calls (run sparingly)
+#   free full replay of recorded fixtures: -e LLM_CASSETTE_MODE=replay ... --full --pages <recorded pages>
 ```
 If a command above doesn't exist yet, create it as part of the current milestone. Keep this list accurate.
  
