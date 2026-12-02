@@ -16,6 +16,8 @@ from typing import Any
 import litellm
 from litellm.integrations.custom_logger import CustomLogger
 
+from curbcut.llm.redact import clean_error
+
 _DAILY = re.compile(
     r"per[ _-]?day|perday|\bRPD\b|\bTPD\b|daily (?:limit|quota|request)|free-models-per-day",
     re.IGNORECASE,
@@ -34,11 +36,13 @@ class QuotaWatcher(CustomLogger):
         super().__init__()  # pyright: ignore[reportUnknownMemberType]
         self._lock = threading.Lock()
         self._exhausted: dict[str, str] = {}
+        self.max_chars = 1_000
+        """Cap on the stored provider message (set from LLM_ERROR_MAX_CHARS)."""
 
     def record(self, model: str, error: BaseException | str) -> None:
         if is_daily_quota_error(error):
             with self._lock:
-                self._exhausted.setdefault(model, str(error).splitlines()[0][:300])
+                self._exhausted.setdefault(model, clean_error(error, self.max_chars))
 
     def exhausted(self) -> dict[str, str]:
         with self._lock:
@@ -72,8 +76,10 @@ class QuotaWatcher(CustomLogger):
 WATCHER = QuotaWatcher()
 
 
-def install_watcher() -> QuotaWatcher:
+def install_watcher(*, max_chars: int | None = None) -> QuotaWatcher:
     """Register the process-wide watcher with LiteLLM (idempotent)."""
+    if max_chars is not None:
+        WATCHER.max_chars = max_chars
     callbacks: list[Any] = litellm.callbacks  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
     if WATCHER not in callbacks:
         callbacks.append(WATCHER)

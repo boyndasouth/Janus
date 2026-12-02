@@ -37,6 +37,7 @@ from curbcut.llm.errors import (
 )
 from curbcut.llm.ledger import TokenLedger
 from curbcut.llm.quota import QuotaWatcher, install_watcher, is_daily_quota_error
+from curbcut.llm.redact import clean_error
 from curbcut.llm.router import Family, chains, group_name, provider_of
 
 EmitFn = Callable[[str, str, str, dict[str, Any] | None], Awaitable[ScanEvent]]
@@ -123,7 +124,8 @@ class RoutedLLM:
         watcher: QuotaWatcher | None = None,
     ) -> None:
         self._router = router
-        self._watcher = watcher or install_watcher()
+        self._watcher = watcher or install_watcher(max_chars=settings.llm_error_max_chars)
+        self._error_chars = settings.llm_error_max_chars
         self._chains = chains(settings)
         self._ledger = ledger
         self._scan_id = scan_id
@@ -226,7 +228,7 @@ class RoutedLLM:
                     metadata={"scan_id": self._scan_id, "agent": agent},
                 )
             except _PROVIDER_ERRORS as exc:
-                failure = f"{type(exc).__name__}: {str(exc).splitlines()[0][:200]}"
+                failure = clean_error(exc, self._error_chars)
                 daily = is_daily_quota_error(exc)
                 if daily:
                     self._watcher.record(primary, exc)

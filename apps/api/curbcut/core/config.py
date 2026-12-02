@@ -93,6 +93,8 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 60.0
     llm_max_concurrency: int = 2
     llm_max_output_tokens: int = 4096
+    llm_error_max_chars: int = 1_000
+    """Provider error text kept in events, notices and quota stops (redacted, then capped)."""
     llm_cassette_mode: Literal["off", "replay", "record", "record_missing"] = "off"
     llm_cassette_dir: Path = _REPO_DIR / "evals" / "cassettes"
 

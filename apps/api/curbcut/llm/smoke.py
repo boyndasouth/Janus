@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from curbcut.core.config import Settings
 from curbcut.llm.quota import is_daily_quota_error
+from curbcut.llm.redact import clean_error
 from curbcut.llm.router import Family, chains, provider_of
 
 Completion = Callable[..., Awaitable[Any]]
@@ -87,7 +88,7 @@ async def check_models(
                     drop_params=True,
                 )
             except Exception as exc:  # report every provider error, never raise  # noqa: BLE001
-                check.error = f"{type(exc).__name__}: {' '.join(str(exc).split())[:400]}"
+                check.error = clean_error(exc, settings.llm_error_max_chars)
                 check.daily_quota = is_daily_quota_error(exc)
             else:
                 hidden: dict[str, Any] = getattr(response, "_hidden_params", None) or {}
