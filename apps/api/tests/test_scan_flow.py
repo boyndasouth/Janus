@@ -6,8 +6,10 @@ prompt itself, so concurrent agents can run in any order.
 
 from __future__ import annotations
 
+import ast
 import json
 import re
+from collections.abc import Callable
 from typing import Any, cast
 
 import httpx
@@ -39,6 +41,8 @@ def _user_text(messages: list[dict[str, Any]]) -> str:
 
 
 def _reply_for(agent: str, prompt: str) -> dict[str, Any]:
+    if agent == "fix_author":
+        return _fix_reply(prompt, smart_fix, {})
     if agent == "crawl_planner":
         budget = int(re.search(r"Page budget: (\d+)", prompt).group(1))  # type: ignore[union-attr]
         required = re.search(r"must be included: (.*)", prompt).group(1).split(", ")  # type: ignore[union-attr]
@@ -108,9 +112,67 @@ def _reply_for(agent: str, prompt: str) -> dict[str, Any]:
     raise AssertionError(f"unexpected agent {agent}")
 
 
+_ISSUE = re.compile(r"^### Issue \[(c\d+)\]", re.M)
+_SNAP = re.compile(r"^page (\d+) \| (\S+) \| full element\n  html: (.*)$", re.M)
+_VISION = re.compile(r"^vision \| page (\d+) \| (\S+) \| .* \| alt to use: (.*)$", re.M)
+
+FixScript = Callable[[str, str, int], dict[str, Any] | None]
+"""(cluster id, the issue's prompt section, attempt) -> a fix draft, or None for cannot_fix."""
+
+
+def smart_fix(cid: str, section: str, attempt: int) -> dict[str, Any] | None:
+    """A plausible Fix Author: vision alt text, native buttons, wrapping labels."""
+    allowed = re.search(r"Allowed patch_type: (.*)", section).group(1)  # type: ignore[union-attr]
+    alts = _VISION.findall(section)
+    if alts and "attr" in allowed:
+        edits = [
+            {"page_index": int(n), "selector": sel,
+             "set": {"alt": "" if alt.startswith("(empty") else ast.literal_eval(alt)}}
+            for n, sel, alt in alts
+        ]  # fmt: skip
+        return {"cluster_id": cid, "patch_type": "attr", "rationale": "vision", "attr_edits": edits}
+    edits: list[dict[str, Any]] = []
+    for n, sel, html in _SNAP.findall(section):
+        if "html" not in allowed:
+            break
+        if html.startswith("<div") and "onclick" in html:
+            after = '<button type="button"' + html[4:].rsplit("</div>", 1)[0] + "</button>"
+        elif html.startswith("<input") and "label" in section:
+            after = f"<label>Field {html}</label>"
+        else:
+            continue
+        edits.append({"page_index": int(n), "selector": sel, "after_html": after})
+    if edits:
+        return {"cluster_id": cid, "patch_type": "html", "rationale": "native", "html_edits": edits}
+    return None
+
+
+def _fix_reply(prompt: str, script: FixScript, attempts: dict[str, int]) -> dict[str, Any]:
+    sections = re.split(r"(?=^### Issue \[)", prompt, flags=re.M)
+    fixes: list[dict[str, Any]] = []
+    cannot: list[dict[str, str]] = []
+    for section in sections:
+        match = _ISSUE.match(section)
+        if not match:
+            continue
+        cid = match.group(1)
+        attempts[cid] = attempts.get(cid, 0) + 1
+        draft = script(cid, section, attempts[cid])
+        if draft is None:
+            cannot.append({"cluster_id": cid, "reason": "Scripted: needs a script change."})
+        else:
+            fixes.append(draft)
+    return {"fixes": fixes, "cannot_fix": cannot}
+
+
 class AgentScriptRouter:
-    def __init__(self, fail_with: Exception | None = None) -> None:
+    def __init__(
+        self, fail_with: Exception | None = None, fix_script: FixScript = smart_fix
+    ) -> None:
         self.fail_with = fail_with
+        self.fix_script = fix_script
+        self.fix_attempts: dict[str, int] = {}
+        self.fix_prompts: list[str] = []
         self.agents: list[str] = []
 
     async def acompletion(self, *, model: str, messages: list[dict[str, Any]], **kw: Any) -> Any:
@@ -121,7 +183,15 @@ class AgentScriptRouter:
         vision = isinstance(messages[-1]["content"], list)
         assert vision == (agent == "vision_inspector"), agent
         assert model.startswith("vision|" if vision else "text|")
-        return model_response(json.dumps(_reply_for(agent, _user_text(messages))))
+        prompt = _user_text(messages)
+        if agent == "fix_author":
+            if messages[-1]["role"] == "user" and "### Issue" not in prompt:
+                prompt = _user_text(messages[:2])  # a validation retry: answer the same issues
+            self.fix_prompts.append(prompt)
+            reply = _fix_reply(prompt, self.fix_script, self.fix_attempts)
+        else:
+            reply = _reply_for(agent, prompt)
+        return model_response(json.dumps(reply))
 
 
 def _settings(tool_settings: Settings, **over: Any) -> Settings:
@@ -180,13 +250,32 @@ async def test_fixture04_through_triage(
         "vision_inspector",
         "auditor",
         "triage_lead",
+        "fix_author",
     }
     assert set(state.usage.by_provider) == {"gemini"}
 
     types = events.types()
     assert types[0] == "scan.started" and types[-1] == "scan.finished"
     steps = [p["step"] for t, _, p in events.items if t == "step.started"]
-    assert steps == ["plan", "detect", "cluster", "triage"]
+    assert steps[:6] == ["plan", "detect", "cluster", "triage", "prepare_fixes", "author_fixes"]
+    assert steps[6] == "verify_fixes" and steps[-1] == "final_audit"
+
+    # remediation: the clickable div becomes a native button and verifies; alt text from the
+    # Vision Inspector is applied but needs a human to confirm accuracy
+    by_kind = {k: item for item in state.remediation.values() for k in item.kinds}
+    button = by_kind["unreachable_interactive"]
+    assert button.status == "verified", button.reason
+    assert button.combined_ok is True
+    [attempt] = button.attempts
+    assert attempt.verification is not None
+    assert attempt.verification.applied[0].after_html.startswith('<button type="button"')
+    for kind in ("image-alt", "alt_not_descriptive"):
+        assert by_kind[kind].status == "needs_human", by_kind[kind].reason
+        assert "accurately" in (by_kind[kind].reason or "")
+    assert state.final_audit is not None and state.final_audit.ran
+    assert state.score_before is not None and state.score_after is not None
+    assert state.score_after > state.score_before
+    assert "verify.finished" in types and "audit.final" in types
     assert "page.detected" in types and "triage.selected" in types
     assert "Flow Started" not in capsys.readouterr().out  # CrewAI console panels suppressed
 
@@ -236,6 +325,13 @@ async def test_no_llm_gives_deterministic_results(
     assert state.usage is not None and state.usage.total.requests == 0
     assert "ai.unavailable" in events.types()
     assert "AI analysis unavailable - showing automated checks." in render_scan(state)
+    # fixes are written by AI: nothing attempted, and the scan is not "partial" because of it
+    assert state.remediation
+    assert all(i.status in ("not_attempted", "needs_human") for i in state.remediation.values())
+    assert any("AI unavailable" in (i.reason or "") for i in state.remediation.values())
+    assert state.remediation_stopped is None and scan_status(state) == "completed"
+    assert state.final_audit is not None and not state.final_audit.ran
+    assert state.score_before is not None and state.score_after is None
 
 
 @pytest.mark.browser
@@ -469,3 +565,105 @@ def test_every_provider_exhausted_stops_with_exit_3(
     # no provider got a second request after reporting its daily quota
     sent = [provider_of(g.partition("|")[2]) for g in router.sent]
     assert sorted(set(sent)) == sorted(sent)
+
+
+# ---- remediation loop ------------------------------------------------------------------
+
+
+def _ineffective(cid: str, section: str, attempt: int) -> dict[str, Any] | None:
+    match = _SNAP.search(section)
+    if match is None:
+        return None
+    n, sel, _ = match.groups()
+    return {
+        "cluster_id": cid,
+        "patch_type": "attr",
+        "rationale": "does not help",
+        "attr_edits": [{"page_index": int(n), "selector": sel, "set": {"class": "x"}}],
+    }
+
+
+def _label_cluster(state: ScanState) -> Any:
+    return next(i for i in state.remediation.values() if i.kinds == ["label"])
+
+
+@pytest.mark.browser
+async def test_rejected_fix_is_retried_with_the_reason(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    def script(cid: str, section: str, attempt: int) -> dict[str, Any] | None:
+        return (
+            _ineffective(cid, section, attempt)
+            if attempt == 1
+            else smart_fix(cid, section, attempt)
+        )
+
+    router = AgentScriptRouter(fix_script=script)
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/01-form-labels.html",
+        settings=_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        router=router,
+    )
+    label = _label_cluster(state)
+    assert label.status == "verified", label.reason
+    first, second = label.attempts
+    assert first.verification is not None and first.verification.status == "rejected"
+    assert "axe:label still fails" in first.verification.reason
+    assert second.proposal.attempt == 2 and second.proposal.patch_type == "html"
+    retry_prompt = router.fix_prompts[1]
+    assert "Previous attempt 1 (attr) was rejected" in retry_prompt
+    assert "axe:label still fails" in retry_prompt
+    assert "fix.retry" in events.types()
+    assert state.fix_rounds == 2
+    assert state.score_after is not None and state.score_before is not None
+    assert state.score_after > state.score_before
+
+
+@pytest.mark.browser
+async def test_three_rejections_need_a_human(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    router = AgentScriptRouter(fix_script=_ineffective)
+    state = await run_scan(
+        f"{fixture_base_url}/01-form-labels.html",
+        settings=_settings(tool_settings),
+        page_budget=1,
+        emit=Events(),
+        router=router,
+    )
+    label = _label_cluster(state)
+    assert label.status == "needs_human"
+    assert len(label.attempts) == 3  # first attempt + FIX_MAX_RETRIES (2)
+    assert (label.reason or "").startswith("fix rejected 3 times; last: axe:label still fails")
+    assert state.fix_rounds == 3
+    assert state.score_after is None  # nothing verified, nothing re-audited
+
+
+@pytest.mark.browser
+async def test_request_budget_stops_remediation(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    url = f"{fixture_base_url}/01-form-labels.html"
+    probe = await run_scan(
+        url, settings=_settings(tool_settings), page_budget=1, emit=Events(),
+        router=AgentScriptRouter(), fix=False,
+    )  # fmt: skip
+    assert probe.usage is not None and not probe.remediation
+    detection = probe.usage.total.requests
+    events = Events()
+    state = await run_scan(
+        url,
+        settings=_settings(tool_settings, max_llm_requests_per_scan=detection),
+        page_budget=1,
+        emit=events,
+        router=AgentScriptRouter(),
+    )
+    assert state.usage is not None and state.usage.total.requests == detection
+    assert state.remediation_stopped == "the LLM request budget for this scan is used up"
+    pending = [i for i in state.remediation.values() if not i.routed_without_ai]
+    assert pending and all(i.status == "not_attempted" for i in pending)
+    assert scan_status(state) == "partial"
+    assert "remediation.stopped" in events.types()

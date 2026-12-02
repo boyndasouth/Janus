@@ -8,9 +8,11 @@ from typing import Literal
 from pydantic import BaseModel
 
 from curbcut.llm.ledger import LedgerSnapshot
-from curbcut.models.agents import CrawlPlan, IssueCluster, TriagedIssue
+from curbcut.models.agents import CrawlPlan, ImageJudgment, IssueCluster, TriagedIssue
 from curbcut.models.crawl import CrawlResult
+from curbcut.models.dom import ElementSnapshot
 from curbcut.models.evidence import EvidenceItem
+from curbcut.models.remediation import FinalAudit, RemediationItem
 
 
 class PageResult(BaseModel):
@@ -29,6 +31,8 @@ class PageResult(BaseModel):
     agents_failed: list[str] = []
     images_found: int = 0
     images_reviewed: int = 0
+    image_judgments: list[ImageJudgment] = []
+    """The Vision Inspector's verdicts (the only source of alt text a fix may use)."""
     notes: list[str] = []
     """Specialists' plain-language findings, passed to the Triage Lead."""
 
@@ -48,6 +52,18 @@ class ScanState(BaseModel):
     not_audited on the page)."""
     clusters: list[IssueCluster] = []
     triaged: list[TriagedIssue] = []
+
+    fix_enabled: bool = True
+    element_snapshots: list[ElementSnapshot] = []
+    """What the Fix Author was shown about each target element."""
+    remediation: dict[str, RemediationItem] = {}
+    """Selected clusters (by id) and what happened to their fixes."""
+    fix_rounds: int = 0
+    remediation_stopped: str | None = None
+    """Set when a budget stopped remediation before every selected issue was settled."""
+    final_audit: FinalAudit | None = None
+    score_before: int | None = None
+    score_after: int | None = None
 
     tokens_used: int = 0
     usage: LedgerSnapshot | None = None

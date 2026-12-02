@@ -12,6 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from curbcut.models.agents import _clean_id  # pyright: ignore[reportPrivateUsage]
+from curbcut.models.evidence import EvidenceItem
 
 PatchType = Literal["html", "css", "attr"]
 
@@ -200,3 +201,29 @@ class RemediationItem(BaseModel):
     @property
     def last(self) -> Attempt | None:
         return self.attempts[-1] if self.attempts else None
+
+
+# ---- Final combined re-audit -----------------------------------------------------------
+
+
+class ClusterAfter(BaseModel):
+    """A cluster's findings on the re-audited pages: at detection vs with all fixes applied."""
+
+    before: int
+    after: int
+
+
+class FinalAudit(BaseModel):
+    """All verified fixes applied together on fresh loads, then axe + aria + keyboard again.
+    Stricter than per-fix verification: fixes that conflict are downgraded."""
+
+    ran: bool
+    skipped_reason: str | None = None
+    pages: list[int] = []
+    """Pages re-audited (those with at least one verified fix)."""
+    evidence: dict[int, list[EvidenceItem]] = {}
+    """Deterministic evidence per re-audited page, with every verified fix applied."""
+    downgraded: dict[str, str] = {}
+    """cluster id -> why its verified fix failed the combined re-audit."""
+    clusters: dict[str, ClusterAfter] = {}
+    errors: list[str] = []

@@ -22,7 +22,8 @@ from curbcut.tools.browser import launch_browser
 
 def scan_status(state: ScanState) -> str:
     not_audited = any(p.status == "not_audited" for p in state.pages)
-    return "partial" if state.partial_reason or not_audited else "completed"
+    stopped = state.partial_reason or state.remediation_stopped
+    return "partial" if stopped or not_audited else "completed"
 
 
 async def run_scan(
@@ -33,10 +34,12 @@ async def run_scan(
     scan_id: str | None = None,
     emit: EmitFn = emit_event,
     use_llm: bool = True,
+    fix: bool = True,
     router: CompletionRouter | None = None,
     resolver: Resolver = system_resolver,
 ) -> ScanState:
-    """Audit `url` (up to `page_budget` pages) through triage. Raises UrlRejectedError."""
+    """Audit `url` (up to `page_budget` pages), fix and verify the selected issues (unless
+    `fix` is False), and report. Raises UrlRejectedError."""
     scan_id = scan_id or str(uuid.uuid4())
     await validate_url(url, settings=settings, resolver=resolver)
     ledger = TokenLedger(
@@ -94,6 +97,7 @@ async def run_scan(
                     "page_budget": page_budget,
                     "ai_unavailable": no_llm_reason is not None,
                     "ai_unavailable_reason": no_llm_reason,
+                    "fix_enabled": fix,
                 }
             )
     except Exception as exc:
@@ -111,6 +115,9 @@ async def run_scan(
             "pages": len(state.pages),
             "clusters": len(state.clusters),
             "selected": sum(t.selected for t in state.triaged),
+            "verified": sum(i.status == "verified" for i in state.remediation.values()),
+            "score_before": state.score_before,
+            "score_after": state.score_after,
             "tokens": state.tokens_used,
             "seconds": round(time.monotonic() - started, 1),
         },

@@ -30,7 +30,7 @@ import httpx
 from playwright.async_api import Browser, FloatRect, Page
 from playwright.async_api import Error as PlaywrightError
 
-from curbcut.agents.fixability import check_for
+from curbcut.agents.fixability import AXE_ALT_RULES, check_for
 from curbcut.core.config import Settings
 from curbcut.core.ssrf import Resolver, UrlRejectedError, system_resolver
 from curbcut.models.aria import AriaSnapshotResult, Confidence
@@ -64,10 +64,11 @@ _PAD = 8
 _CLIP_HTML = 300
 
 _MARK_JS = """
-({ selectors, key }) => {
+({ selectors, key, after }) => {
   window[key] = selectors.map((s) => {
     try { return document.querySelector(s); } catch (e) { return null; }
   });
+  window[after] = [...window[key]];
   return window[key].map((n) => n !== null);
 }
 """
@@ -117,15 +118,17 @@ _APPLY_JS = (
     out.push({ selector: e.selector, new_selector: sel(node), before_html: beforeHtml,
                after_html: clip(node, node.outerHTML) });
   }
-  window[after] = (window[before] || []).map((n) => (n && replaced.get(n)) || n);
+  // cumulative: several apply calls (the combined re-audit) keep re-pointing targets
+  window[after] = (window[after] || window[before] || []).map((n) => (n && replaced.get(n)) || n);
   return out;
 }
 """
 )
 
 _MATCH_JS = """
-({ selectors, key }) => {
-  const targets = (window[key] || []).filter((n) => n && n.isConnected);
+({ selectors, key, indexes }) => {
+  const all = window[key] || [];
+  const targets = (indexes ? indexes.map((i) => all[i]) : all).filter((n) => n && n.isConnected);
   return selectors.map((s) => {
     let el;
     try { el = document.querySelector(s); } catch (e) { return false; }
@@ -194,12 +197,18 @@ async def collect(page: Page, *, settings: Settings, keyboard: bool) -> PageFind
     return PageFindings(axe=axe, aria=aria, keyboard=walk)
 
 
-async def matches(page: Page, selectors: list[str], key: str) -> dict[str, bool]:
-    """selector -> does it resolve to a marked target (or something inside one)?"""
+async def matches(
+    page: Page, selectors: list[str], key: str, indexes: list[int] | None = None
+) -> dict[str, bool]:
+    """selector -> does it resolve to a marked target (or something inside one)? `indexes`
+    limits the targets to those positions of the marked list."""
     unique = list(dict.fromkeys(selectors))
     if not unique:
         return {}
-    hits = cast(list[bool], await page.evaluate(_MATCH_JS, {"selectors": unique, "key": key}))
+    hits = cast(
+        list[bool],
+        await page.evaluate(_MATCH_JS, {"selectors": unique, "key": key, "indexes": indexes}),
+    )
     return dict(zip(unique, hits, strict=True))
 
 
@@ -223,9 +232,9 @@ class Count:
 
 
 async def count_targeted(
-    page: Page, found: list[Found], checks: set[str], key: str
+    page: Page, found: list[Found], checks: set[str], key: str, indexes: list[int] | None = None
 ) -> dict[str, Count]:
-    hit = await matches(page, [i.selector for i in found if i.selector], key)
+    hit = await matches(page, [i.selector for i in found if i.selector], key, indexes)
     counts = {c: Count() for c in checks}
     for inst in found:
         if not (inst.selector and hit.get(inst.selector)):
@@ -275,7 +284,12 @@ class Applied:
 
 
 async def mark_targets(page: Page, selectors: list[str], key: str = BEFORE) -> list[bool]:
-    return cast(list[bool], await page.evaluate(_MARK_JS, {"selectors": selectors, "key": key}))
+    """Remember the elements behind `selectors` (under BEFORE, with a copy under AFTER that
+    apply_patches re-points at replacements)."""
+    return cast(
+        list[bool],
+        await page.evaluate(_MARK_JS, {"selectors": selectors, "key": key, "after": AFTER}),
+    )
 
 
 async def apply_patches(
@@ -374,9 +388,12 @@ async def retest_page(
     """Steps 1-5 on an already loaded page. When keyboard checks run and `fresh` is given, the
     patch is applied on a second fresh load: a keyboard walk that tabbed past the end of the
     page leaves focus outside the document, so a second walk on the same page finds nothing."""
-    wanted = {check_for(e) for e in targeted if e.page_index == page_index}
+    mine = [e for e in targeted if e.page_index == page_index]
+    wanted = {check_for(e) for e in mine}
     soft = wanted & {"vision", "judgment"}
     checks = wanted - soft
+    if any(e.source == "axe" and e.kind in AXE_ALT_RULES for e in mine):
+        soft.add("vision")  # axe sees that alt text exists, not whether it is accurate
     keyboard = any(c.startswith("keyboard:") for c in checks)
     selectors = [t.selector for t in targets if t.page_index == page_index]
     edits = [e for e in proposal.edits if e.page_index == page_index]
@@ -600,3 +617,65 @@ async def apply_and_retest(
 
     verdicts = await asyncio.gather(*(one(p) for p in pages))
     return combine(list(verdicts), pages)
+
+
+# ---- combined re-audit (all verified fixes together) -------------------------------------
+
+
+@dataclass
+class FixOnPage:
+    cluster_id: str
+    edits: list[PatchEdit]
+    css: str | None
+    checks: set[str]
+    selectors: list[str]
+
+
+@dataclass
+class Reaudit:
+    after: PageFindings
+    failed: dict[str, str] = field(default_factory=dict[str, str])
+    """cluster id -> why its fix did not hold up with the others applied."""
+    new: list[Found] = field(default_factory=list[Found])
+
+
+async def reaudit_page(
+    load: Callable[[], AbstractAsyncContextManager[PageSession]],
+    fixes: list[FixOnPage],
+    *,
+    page_index: int,
+    settings: Settings,
+) -> Reaudit:
+    """Load the page fresh twice: once as it is, once with every fix applied in order; run
+    axe, the aria snapshot and the keyboard walk on both."""
+    async with load() as first:
+        found_before = instances(await collect(first.page, settings=settings, keyboard=True))
+    async with load() as second:
+        page = second.page
+        selectors: list[str] = []
+        spans: list[list[int]] = []
+        for fix in fixes:
+            spans.append(list(range(len(selectors), len(selectors) + len(fix.selectors))))
+            selectors += fix.selectors
+        await mark_targets(page, selectors, BEFORE)
+        failed: dict[str, str] = {}
+        for fix in fixes:
+            applied = await apply_patches(page, page_index, fix.edits, [fix.css] if fix.css else [])
+            if applied.errors:
+                failed[fix.cluster_id] = (
+                    f"could not be applied together with the other fixes: {applied.errors[0]}"
+                )
+        after = await collect(page, settings=settings, keyboard=True)
+        found_after = instances(after)
+        for fix, span in zip(fixes, spans, strict=True):
+            if fix.cluster_id in failed or not fix.checks:
+                continue
+            counts = await count_targeted(page, found_after, fix.checks, AFTER, span)
+            still = sorted(c for c, n in counts.items() if n.targeted)
+            if still:
+                failed[fix.cluster_id] = (
+                    f"with all fixes applied together, {', '.join(still)} fails again"
+                )
+    kinds = {check_kind(c) for f in fixes for c in f.checks}
+    new, _ = new_findings(found_before, found_after, kinds)
+    return Reaudit(after=after, failed=failed, new=new)

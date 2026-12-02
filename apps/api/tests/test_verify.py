@@ -312,3 +312,20 @@ async def test_unreachable_page_needs_human(browser: Browser, tool_settings: Set
     )
     assert v.status == "needs_human"
     assert "verification could not run" in v.reason
+
+
+async def test_axe_alt_fix_needs_human_even_when_axe_passes(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    fix = proposal(attr_edit("#no-alt", set={"alt": "Red kayak"}))
+    v = await run(
+        browser,
+        tool_settings,
+        fixture_base_url,
+        "04-div-button-images.html",
+        fix,
+        [ev("axe:p0:image-alt", "axe", "image-alt", ["#no-alt"])],
+    )
+    assert v.status == "needs_human"
+    assert [(c.check, c.before, c.after) for c in v.checks] == [("axe:image-alt", 1, 0)]
+    assert "accurately" in v.reason

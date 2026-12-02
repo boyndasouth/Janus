@@ -51,6 +51,7 @@ async def test_replay_fixture04_vision(fixture_base_url: str, tool_settings: Set
         page_budget=1,
         emit=Events(),
         router=NoNetworkRouter(),
+        fix=False,  # Milestone 2 recordings: detection only
     )
     _assert_replayed(state)
     vision = {e.selectors[0]: e.kind for e in state.pages[0].evidence if e.source == "vision"}
@@ -67,6 +68,7 @@ async def test_replay_site_crawl_planner(site_base_url: str, tool_settings: Sett
         page_budget=2,
         emit=Events(),
         router=NoNetworkRouter(),
+        fix=False,  # Milestone 2 recordings: detection only
     )
     _assert_replayed(state)
     assert state.plan_origin == "crawl_planner"
@@ -84,6 +86,7 @@ async def test_replay_fixture_pages(
         page_budget=1,
         emit=Events(),
         router=NoNetworkRouter(),
+        fix=False,  # Milestone 2 recordings: detection only
     )
     _assert_replayed(state)
     if page.startswith("03"):
