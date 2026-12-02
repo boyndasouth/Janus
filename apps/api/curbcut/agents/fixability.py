@@ -131,6 +131,15 @@ HUMAN_ONLY: dict[str, str] = {
 }
 ALT_NEEDS_VISION = "alt text needs someone who has seen the image (the Vision Inspector didn't)"
 NO_ELEMENT = "no single element to patch; this needs a template change"
+# Accessibility-tree findings carry no DOM selector; axe reports the same problem per element.
+COVERED_BY_AXE: dict[str, str] = {
+    "unnamed_button": "button-name",
+    "unnamed_link": "link-name",
+    "unnamed_form_control": "label / select-name",
+    "skipped_heading_level": "heading-order",
+    "no_main_landmark": "landmark-one-main",
+    "missing_h1": "page-has-heading-one",
+}
 
 
 def check_for(item: EvidenceItem) -> str:
@@ -187,6 +196,7 @@ def plan_cluster(
     targets: list[Target] = []
     targeted: list[str] = []
     unknown: list[str] = []
+    covered: list[str] = []
     pages: list[int] = []
 
     for eid in cluster.evidence_ids:
@@ -211,7 +221,10 @@ def plan_cluster(
                 continue
             selectors = list(item.selectors)
             if not selectors:
-                human[item.kind] = NO_ELEMENT
+                if item.kind in COVERED_BY_AXE:
+                    covered.append(item.kind)
+                else:
+                    human[item.kind] = NO_ELEMENT
                 continue
         patch_types: tuple[PatchType, ...] = allowed
         if item.page_index not in pages:
@@ -243,11 +256,16 @@ def plan_cluster(
         return item.model_copy(
             update={"status": "needs_human", "reason": reasons, "routed_without_ai": True}
         )
-    why = (
-        f"no automatic fix for: {', '.join(sorted(set(unknown)))}"
-        if unknown
-        else "no evidence to fix"
-    )
+    if covered:
+        rules = ", ".join(sorted({COVERED_BY_AXE[k] for k in covered}))
+        why = (
+            "the accessibility tree doesn't identify the element; the same problem is fixed "
+            f"through the axe finding ({rules}), and the final re-audit shows what remains"
+        )
+    elif unknown:
+        why = f"no automatic fix for: {', '.join(sorted(set(unknown)))}"
+    else:
+        why = "no evidence to fix"
     return item.model_copy(
         update={"status": "not_attempted", "reason": why, "routed_without_ai": True}
     )

@@ -391,6 +391,7 @@ def test_plan_routes_unfixable_without_ai() -> None:
             ev("axe:p0:image-alt", "axe", "image-alt", ["#no-alt"]),
             ev("axe:p0:blink", "axe", "blink", ["blink"]),
             ev("aria:p0:0", "aria", "no_main_landmark", []),
+            ev("aria:p0:1", "aria", "duplicate_landmark_unlabeled", []),
         ]
     }
     trap = plan_cluster(cluster(ids=("kb:p0:0",)), items, alt_values={}, max_pages=2)
@@ -400,7 +401,9 @@ def test_plan_routes_unfixable_without_ai() -> None:
     assert alt.status == "needs_human" and ALT_NEEDS_VISION in (alt.reason or "")
     unknown = plan_cluster(cluster(ids=("axe:p0:blink",)), items, alt_values={}, max_pages=2)
     assert unknown.status == "not_attempted" and "blink" in (unknown.reason or "")
-    nosel = plan_cluster(cluster(ids=("aria:p0:0",)), items, alt_values={}, max_pages=2)
+    covered = plan_cluster(cluster(ids=("aria:p0:0",)), items, alt_values={}, max_pages=2)
+    assert covered.status == "not_attempted" and "landmark-one-main" in (covered.reason or "")
+    nosel = plan_cluster(cluster(ids=("aria:p0:1",)), items, alt_values={}, max_pages=2)
     assert nosel.status == "needs_human" and NO_ELEMENT in (nosel.reason or "")
 
 
