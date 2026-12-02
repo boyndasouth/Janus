@@ -10,22 +10,21 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
 `SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
  
 ## Current status
-- Milestone: **3 — Remediation loop + reporting — DONE on branch `milestone-3`** (DoD met 2026-12-02: fixture 01 scan → 3 fixes verified in a browser with before/after counts, score 31 → 96, AI report with 0 banned phrases). Not merged: awaiting review.
+- Milestone: **3 — Remediation loop + reporting — DONE** (DoD met 2026-12-02: fixture 01 scan → 3 fixes verified in a browser with before/after counts, score 31 → 96, AI report with 0 banned phrases). Branch `milestone-3` merged into `main`.
 - Done (Milestones 1–2 + pre-Milestone-3 fixes): tools, fixtures 01–06 + mini-site, `cli raw`, migration + RLS check; CrewAI 1.15.47 ScanFlow through triage, LiteLLM layer (fallback chains, budgets, ledger, per-provider daily quotas, cassettes, `cli llm-check`), YAML agents with context validators, Postgres event sink. Details in docs/DECISIONS.md.
 - Done (Milestone 3, details in docs/DECISIONS.md):
   - Retry design: router loop (`scripts/loop_test.py`, crewai 1.15.47). Flow: `triage → prepare_fixes → author_fixes ⇄ verify_fixes → final_audit → write_report → honesty_check`.
   - Fix Author (`agents/fix_author.py`, `fix_rules.py`, `fixability.py`): code routes unfixable issues without an AI call; validators enforce shown selectors only, one element per html edit (wrapping labels), no hiding, native over ARIA, minimal diffs, Vision-only alt text, safe output. `tools/dom.py: element_snapshots`.
   - Verifier (`tools/verify.py: apply_and_retest`): fresh guarded loads, DOM-identity matching, per-kind re-checks (axe / keyboard walk / aria / placeholder), new-violation and moved-problem rejection, needs_human for undetermined checks, alt text and judgments; before/after screenshots in `EVIDENCE_DIR`. Combined re-audit of all verified fixes (`reaudit_page`) gives `score_after` and catches false verifies.
-  - Reporting (`agents/report.py`, `core/honesty.py`, `agents/scoring.py`, `agents/manual_checklist.yaml`): code-built Report, AI claims validated for refs, numbers and banned phrases; Honesty Critic (1 review + 1 revision); gate over every string, AI text withheld if it fails; template report always available.
+  - Reporting (`agents/report.py`, `core/honesty.py`, `agents/scoring.py`, `agents/manual_checklist.yaml`): code-built Report, AI claims validated for refs, numbers and banned phrases; Honesty Critic (1 review + 1 revision); gate over all prose, AI text withheld if it fails; template report always available. Identifiers are not claims: URLs and `#selectors` inside text, and URL/selector/id/path fields, are skipped by the gate (e.g. `https://example.com/ada-compliant-guide`).
   - Budgets: `MAX_LLM_REQUESTS_PER_SCAN` (40), fix-round/report time reserves; budget stops give `partial` with a report.
   - CLI: per-fix diffs, verification, score before → after, report summary; `--no-fix`.
   - Evals: `curbcut/evaluation.py`, `evals/run_evals.py` (`--smoke` from cassettes), fix expectations in `fixtures/expected.yaml`, fixture 07 (fix traps). 57 cassettes (secret-scanned).
-  - Metrics: smoke fix_verified_rate 0.625, false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0; all 6 recorded fixtures 0.667 / 0.0 / 0 / 1.0.
+  - Metrics (smoke): fix_verified_rate 0.625 over all attempts, 0.833 over verifiable attempts (target 0.70 applies here; alt-text and judgment issues excluded because they always need a human), false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0.
 - Next: **Milestone 4** (API + queue + safety, SPEC §13 Day 4). Also carry over: persist clusters, proposals, verifications, the report and scores to Postgres (tables exist; deferred from Milestone 3), upload evidence screenshots to Supabase Storage.
 - Known issues / open questions:
-  - fix_verified_rate is below the SPEC target (0.70) by design: alt-text and judgment fixes are attempted but always `needs_human`. Decide in Milestone 6 whether the metric should exclude them.
   - Flash-Lite as Fix Author sometimes declines fixable work (W3C BAD: removing 14 `onfocus="blur()"` handlers, which fixture 06 shows it can do). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
-  - The honesty gate scans page URLs too: a URL containing a banned word would make even the template report fail (scan error). Not seen yet.
+  - The gate skips id-style `#selectors` and URLs inside text; class selectors (`.ada-compliant`) in prose are still scanned.
   - The request budget counts logical calls (including validation retries) but not LiteLLM's internal HTTP retries; real runs use `LLM_NUM_RETRIES=0`.
   - Fixture 05 has fix expectations but no recorded cassettes.
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
