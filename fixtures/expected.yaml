@@ -46,11 +46,14 @@ pages:
         wcag_sc: ["4.1.2"]
         notes: "#email textbox and #topic combobox"
       - id: f01-phone-placeholder-only
-        detector: llm
+        detector: aria
         rule: placeholder_as_label
         selector: "#phone"
+        name: Phone number
         wcag_sc: ["3.3.2"]
-        notes: axe accepts a non-empty placeholder as a label; whether it is adequate is a judgment call
+        notes: >-
+          axe accepts a non-empty placeholder as a label. Detected deterministically (DOM check in
+          aria_snapshot) as a candidate; the Screen Reader Simulator may still judge context.
     must_not_flag:
       - { detector: axe, rule: label, selector: "#name", reason: "has <label for>" }
       - { detector: axe, rule: label, selector: "#message", reason: "has aria-label" }

@@ -398,3 +398,13 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **Provider error text** is kept in full, redacted (configured key values, key-like strings,
   `?key=` URL parameters) and capped at `LLM_ERROR_MAX_CHARS` (1000). Before this, only the first
   line (`geminiException - {`) was kept.
+- **Placeholder-only labels are detected deterministically.**
+  - **What:** `aria_snapshot` also runs a DOM check for input, textarea and select elements
+    that have a placeholder but no programmatic label: no `label[for]` or wrapping label (via
+    `el.labels`), no non-empty `aria-label`, and no `aria-labelledby` that resolves to text.
+  - **Excluded:** hidden, disabled, zero-size and aria-hidden elements, and button-like or
+    checkbox/radio/file/range/color inputs.
+  - **Evidence:** each hit is a `placeholder_as_label` candidate with its selector, mapped
+    through the existing `JUDGMENT_SC` lookup to SC 3.3.2.
+  - **Why:** the Screen Reader Simulator (gpt-oss-120b) missed fixture 01's seed. It is now found
+    without an LLM.

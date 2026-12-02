@@ -98,7 +98,7 @@ def from_aria(page_index: int, result: AriaSnapshotResult) -> list[EvidenceItem]
             wcag_sc=list(issue.wcag_sc),
             confidence=issue.confidence,
             impact=_impact(issue.kind, issue.confidence),
-            selectors=[],
+            selectors=[issue.selector] if issue.selector else [],
             instances=1,
             detail=issue.detail + (f' (name: "{issue.name}")' if issue.name else ""),
         )
