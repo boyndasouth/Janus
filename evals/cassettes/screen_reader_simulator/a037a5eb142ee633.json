@@ -1,0 +1,12 @@
+{
+  "key": "a037a5eb142ee6336dd1126bd6aacfbd9f0d45b4118531d682e65ca5d54d4d65",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[],\"judgments\":[{\"kind\":\"ambiguous_link_text\",\"quote\":\"Partner site\",\"title\":\"Link text is vague\",\"user_impact\":\"Screen reader announces \\\"Partner site\\\" without indicating the destination, leaving the user unsure what site will open.\",\"severity\":\"moderate\",\"selectors\":[\"html > body > main > nav > a:nth-of-type(10)\"]},{\"kind\":\"ambiguous_link_text\",\"quote\":\"Private\",\"title\":\"Link text is vague\",\"user_impact\":\"Screen reader announces \\\"Private\\\" with no context about what the link leads to, causing confusion for the user.\",\"severity\":\"moderate\",\"selectors\":[\"html > body > main > nav > a:nth-of-type(8)\"]}]}",
+  "prompt_tokens": 1367,
+  "completion_tokens": 632,
+  "recorded_at": "2026-12-02T03:53:29.942670Z",
+  "request_preview": "Page: <origin>/\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- main:\n  - heading \"Mini site home\" [level=1]\n  - navigation \"Main\":\n    - link \"Home\":\n      - /url: /\n    - link \"About\":\n      - /url: about.html\n    - lin"
+}

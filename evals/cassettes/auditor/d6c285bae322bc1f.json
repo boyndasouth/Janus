@@ -1,0 +1,12 @@
+{
+  "key": "d6c285bae322bc1fec9ba27e9c6ebb9a2a1b1b0bf6fa0487d3d647dbe0fe5569",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"clusters\":[{\"title\":\"Vague link text in navigation\",\"root_cause\":\"Link text such as \\\"Partner site\\\" and \\\"Private\\\" does not describe the link’s destination, causing ambiguity for screen reader users.\",\"evidence_ids\":[\"[aria:p0:j0]\",\"[aria:p0:j1]\"]}]}",
+  "prompt_tokens": 722,
+  "completion_tokens": 292,
+  "recorded_at": "2026-12-02T03:53:33.475671Z",
+  "request_preview": "Site: <origin>/index.html\nPages audited:\npage 0: <origin>/\npage 1: <origin>/contact.html\n\nAutomated findings across all pages (evidence):\n[aria:p0:j0] aria/ambiguous_link_text | candidate | moderate | SC 2.4.4 | page 0 | 1x | targets: html > body > main > nav > a:nth-of-type(10) | Link text is vague"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "ed5884eff0a4bf40e5e06b1ec265dd30351b29052b4c415e9d77098b3bc0068a",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"clusters\":[{\"title\":\"Modal focus trap prevents exiting\",\"root_cause\":\"Keyboard focus is confined to the modal dialog because the page does not move focus out on Tab or Escape.\",\"evidence_ids\":[\"kb:p0:0\"]},{\"title\":\"Navigation links lack visible focus indicator\",\"root_cause\":\"Focus styles are not applied to navigation links, so users cannot see which link has keyboard focus.\",\"evidence_ids\":[\"kb:p0:1\",\"kb:p0:2\"]},{\"title\":\"Link text 'archive' is ambiguous\",\"root_cause\":\"Link text does not provide context, making it unclear what the link leads to for screen reader users.\",\"evidence_ids\":[\"aria:p0:j0\"]}]}",
+  "prompt_tokens": 790,
+  "completion_tokens": 509,
+  "recorded_at": "2026-12-02T03:56:25.177433Z",
+  "request_preview": "Site: <origin>/03-focus-trap-modal.html\nPages audited:\npage 0: <origin>/03-focus-trap-modal.html\n\nAutomated findings across all pages (evidence):\n[kb:p0:0] keyboard/focus_trap | violation | critical | SC 2.1.2 | page 0 | 2x | targets: #dlg-yes, #dlg-no | Keyboard focus cycles among 2 element(s) and "
+}

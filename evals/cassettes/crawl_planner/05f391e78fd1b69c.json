@@ -1,0 +1,12 @@
+{
+  "key": "05f391e78fd1b69c49425f88800324daf3b317f348960f4ec72d58c3bfe69d23",
+  "agent": "crawl_planner",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"pages\":[{\"url\":\"<origin>/\",\"reason\":\"Required start page; represents the home page template.\",\"template_guess\":\"home\"},{\"url\":\"<origin>/contact.html\",\"reason\":\"Contact page includes a form for user messages; distinct from home and article templates.\",\"template_guess\":\"form\"}]}",
+  "prompt_tokens": 668,
+  "completion_tokens": 354,
+  "recorded_at": "2026-12-02T03:53:08.993162Z",
+  "request_preview": "Start URL: <origin>/index.html\nPage budget: 2 pages (you may choose fewer).\nThese pages are required and must be included: <origin>/\n\nCandidate pages, one per line as \"url | template pattern | where it was found\":\n<page_data>\n<origin>/ | / | start\n<origin>/about.html | /about.html | link\n<origin>/bl"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "e5815c9cad14474bd3d9ef5b4ceead3ee99bf0ab5e8106da77229342b2228ec6",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"Vague link text prevents screen reader users from knowing link destination, but can be fixed by giving each link a clear, descriptive label.\"}],\"merges\":[]}",
+  "prompt_tokens": 745,
+  "completion_tokens": 326,
+  "recorded_at": "2026-12-02T03:53:35.498256Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Vague link text in navigation | impact moderate | candidate | SC 2.4.4 | reach 1 | sources aria | evidence aria:p0:j0,aria:p0:j1 | root cause: Link text such as \"Partner site\" and \"Private\" does not descri"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "d49ab14a7b6f0785d992cb02fb4edf5ce65591664a75d8235e976bc2a1fe0e7b",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[],\"judgments\":[]}",
+  "prompt_tokens": 959,
+  "completion_tokens": 189,
+  "recorded_at": "2026-12-02T03:53:31.167316Z",
+  "request_preview": "Page: <origin>/contact.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- main:\n  - heading \"Contact\" [level=1]\n  - paragraph: Only listed in the sitemap.\n</page_data>\n\nFocusable elements, one per line as \"selector | ro"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "69ba8ac610fe74b22505edeff5b1599f536a0c16045a78af59add66558c8b010",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"clusters\":[{\"title\":\"Vague link text in navigation\",\"root_cause\":\"Link text such as \\\"Partner site\\\" and \\\"Private\\\" does not describe the link’s destination, causing ambiguity for screen reader users.\",\"evidence_ids\":[\"aria:p0:j0\",\"aria:p0:j1\"]}]}",
+  "prompt_tokens": 844,
+  "completion_tokens": 323,
+  "recorded_at": "2026-12-02T03:53:34.548472Z",
+  "request_preview": "Your previous reply did not match the required JSON schema.\nValidation error:\n- (root): Value error, unknown evidence_id: [aria:p0:j0]\n\nReply again with only the corrected JSON object. Do not add commentary."
+}

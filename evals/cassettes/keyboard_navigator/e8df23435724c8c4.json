@@ -1,0 +1,12 @@
+{
+  "key": "e8df23435724c8c428b3715f5e3beda67b575f65d3c14a888caa4475c2b8908d",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[],\"judgments\":[]}",
+  "prompt_tokens": 949,
+  "completion_tokens": 228,
+  "recorded_at": "2026-12-02T03:55:26.510410Z",
+  "request_preview": "Page: <origin>/01-form-labels.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #name | input | Full name | visible\n2 | #email | input |  | visible\n3 | #phon"
+}

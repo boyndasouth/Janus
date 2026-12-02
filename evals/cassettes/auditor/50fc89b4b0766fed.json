@@ -1,0 +1,12 @@
+{
+  "key": "50fc89b4b0766fed673c693d26dd9eea7f95a34a35921fd91c4040d95e273c96",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"clusters\":[{\"title\":\"Buttons without discernible text\",\"root_cause\":\"Button elements lack an accessible name (e.g., missing label or inner text)\",\"evidence_ids\":[\"axe:p0:button-name\",\"aria:p0:2\"]},{\"title\":\"Form controls without accessible names\",\"root_cause\":\"Input, select, and combobox elements are missing associated labels or name attributes, resulting in no accessible name\",\"evidence_ids\":[\"axe:p0:label\",\"aria:p0:0\",\"aria:p0:1\",\"axe:p0:select-name\"]},{\"title\":\"Label text not reflected in accessible name\",\"root_cause\":\"Visible label text does not match the element's accessible name, causing a mismatch\",\"evidence_ids\":[\"axe:p0:label-content-name-mismatch:review\"]}]}",
+  "prompt_tokens": 886,
+  "completion_tokens": 827,
+  "recorded_at": "2026-12-02T03:55:28.706485Z",
+  "request_preview": "Site: <origin>/01-form-labels.html\nPages audited:\npage 0: <origin>/01-form-labels.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:button-name] axe/button-name | violation | critical | SC 4.1.2 | page 0 | 1x | targets: #send | Buttons must have discernible text\n[axe:p0:label] axe/label "
+}

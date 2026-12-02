@@ -1,0 +1,12 @@
+{
+  "key": "8b61c3256918c48c6f6a7c375287c8a32e6452c3fe98114a43cbe57d35822ed2",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[],\"judgments\":[]}",
+  "prompt_tokens": 872,
+  "completion_tokens": 409,
+  "recorded_at": "2026-12-02T03:53:31.537953Z",
+  "request_preview": "Page: <origin>/contact.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n(no focusable elements reached)\n</page_data>\n\n1. For each finding worth reporting, write"
+}

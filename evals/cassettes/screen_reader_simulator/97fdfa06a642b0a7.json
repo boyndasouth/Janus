@@ -1,0 +1,12 @@
+{
+  "key": "97fdfa06a642b0a71b75d47fd2014173202243aca38e73c590f795b7e878850a",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[],\"judgments\":[{\"kind\":\"ambiguous_link_text\",\"quote\":\"link \\\"archive\\\"\",\"selectors\":[\"#ok-link\"],\"title\":\"Link text \\\"archive\\\" is ambiguous\",\"user_impact\":\"Screen reader users hear only \\\"archive\\\" and may not know what will be accessed.\",\"severity\":\"moderate\"}]}",
+  "prompt_tokens": 1095,
+  "completion_tokens": 661,
+  "recorded_at": "2026-12-02T03:55:55.307344Z",
+  "request_preview": "Page: <origin>/03-focus-trap-modal.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- banner:\n  - navigation \"Main\":\n    - link \"Home\":\n      - /url: \"#home\"\n    - link \"About\":\n      - /url: \"#about\"\n- main:\n  - headin"
+}

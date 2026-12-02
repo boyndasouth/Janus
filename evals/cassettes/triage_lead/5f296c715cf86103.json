@@ -1,0 +1,12 @@
+{
+  "key": "5f296c715cf8610343096f24699004e5446ec45d818df35618ac1004cf5b8528",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":5,\"fix_effort\":\"low\",\"rationale\":\"Missing accessible name prevents screen reader users from knowing what the button does; adding a label or aria-label is a one‑line fix.\"},{\"cluster_id\":\"c2\",\"user_impact\":5,\"fix_effort\":\"medium\",\"rationale\":\"Without accessible names, form fields are invisible to screen readers, stopping users from completing the form; adding proper labels/name attributes requires markup changes.\"},{\"cluster_id\":\"c3\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"Label text that doesn’t match the accessible name can confuse users; correcting the label or aria-label to match is a simple fix.\"}],\"merges\":[]}",
+  "prompt_tokens": 1004,
+  "completion_tokens": 848,
+  "recorded_at": "2026-12-02T03:55:37.387697Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Buttons without discernible text | impact critical | violation | SC 4.1.2 | reach 1 | sources axe,aria | evidence axe:p0:button-name,aria:p0:2 | root cause: Button elements lack an accessible name (e.g., m"
+}

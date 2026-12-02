@@ -1,0 +1,12 @@
+{
+  "key": "4b0dd5c2059489721a9c0e3d6bdc2ed1b005e61f0bb7dfc91c78c66a10ba4f3e",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[{\"evidence_ids\":[\"kb:p0:0\"],\"title\":\"Focus trap in modal dialog\",\"user_impact\":\"Keyboard users cannot leave the modal with Tab or Escape; focus cycles between the two buttons, preventing access to other page content.\",\"severity\":\"critical\"},{\"evidence_ids\":[\"kb:p0:1\"],\"title\":\"Missing visible focus indicator on Home link\",\"user_impact\":\"When tabbing, users cannot see which navigation link is currently focused, making navigation ambiguous.\",\"severity\":\"serious\"},{\"evidence_ids\":[\"kb:p0:2\"],\"title\":\"Missing visible focus indicator on About link\",\"user_impact\":\"When tabbing, users cannot see which navigation link is currently focused, making navigation ambiguous.\",\"severity\":\"serious\"}],\"judgments\":[]}",
+  "prompt_tokens": 1099,
+  "completion_tokens": 621,
+  "recorded_at": "2026-12-02T03:56:23.639348Z",
+  "request_preview": "Page: <origin>/03-focus-trap-modal.html\n\nAutomated keyboard findings (evidence):\n[kb:p0:0] keyboard/focus_trap | violation | critical | SC 2.1.2 | page 0 | 2x | targets: #dlg-yes, #dlg-no | Keyboard focus cycles among 2 element(s) and neither Tab nor Escape moves it out.\n[kb:p0:1] keyboard/invisible"
+}

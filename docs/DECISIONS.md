@@ -296,3 +296,33 @@ fallback, because those are the keys available. The provider list stays env-driv
   openrouter nemotron-3.5-super-vl:free passed for text and vision. It isn't in LiteLLM's
   catalog, so it is listed explicitly in `LLM_VISION_FALLBACK_MODELS`. Gemini 3.x rejects
   sampling params, but we never send temperature/top_p/top_k, so no change was needed.
+
+### First real runs and recorded cassettes (2026-12-02)
+- **Recording runs** used `LLM_CASSETTE_MODE=record_missing` on the compose fixtures: the
+  mini-site with 2 pages (Crawl Planner), and fixtures 04, 01 and 03 with 1 page each. They were
+  run with retry-limiting overrides (`LLM_NUM_RETRIES=0`, `LLM_RATE_LIMIT_RETRIES=1`,
+  `LLM_ALLOWED_FAILS=1`, `LLM_COOLDOWN_S=300`, `LLM_TIMEOUT_S=30`, `MAX_SCAN_SECONDS=600`).
+  Gemini (primary) returned 503 "high demand" and timeouts all session, so the router cooled
+  it down. Every recorded response was served by fallbacks: Groq `gpt-oss-120b` (text) and
+  Groq `qwen3.8-27b` (vision). That is also the real-key proof of the fallback path; a separate
+  bad-model run would have shown nothing more.
+- **21 cassettes** (`evals/cassettes/<agent>/<key16>.json`) were checked with
+  `scripts/check_cassettes.py`. It compares every configured API key value and key-like
+  pattern, and checks for exactly these fields: response text, token usage, served model and
+  provider, timestamp, and a 300-character preview of the (fixture) request. No findings.
+- **Replay bug found and fixed:** a recorded reply can contain absolute URLs (the Crawl
+  Planner's page list). On replay against another origin, they failed the candidate-URL
+  validator, and the retry then missed the cassette. Stored responses are now origin-masked
+  (`<origin>`) and unmasked on load. Existing cassettes were migrated (one file).
+- **Robustness fix from the run:** the Auditor cited `"[aria:p0:j0]"`, with the digest's
+  brackets. IDs are now stripped of surrounding brackets and whitespace before validation;
+  unknown IDs are still rejected.
+- **Quality notes for Milestone 6 evals:**
+  - Vision caught both seeded alt-text issues on fixture 04 (`not_descriptive`) and `#no-alt`.
+    It also suggested alt text partly from the file name, because the fixture SVGs are plain
+    rectangles.
+  - The Screen Reader Simulator (gpt-oss-120b) missed the seeded `placeholder_as_label` on
+    fixture 01, so that seed's recall is 0 for this model.
+- `tests/test_cassette_replay.py` replays all four recordings through the full ScanFlow, with a
+  router that fails the test if called. A prompt change shows up as a `CassetteMissError` naming
+  the agent; re-record with `record_missing`.
