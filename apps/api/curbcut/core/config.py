@@ -112,9 +112,41 @@ class Settings(BaseSettings):
     triage_top_n: int = 8
     """Clusters selected for remediation (SPEC §6, Triage Lead)."""
 
+    # Remediation (Fix Author + Verifier)
+    fix_batch_size: int = 4
+    """Clusters per Fix Author call (1 = one call per issue)."""
+    fix_max_retries: int = 2
+    """Retries after a rejected fix (SPEC §6: max 2); then the issue needs a human."""
+    fix_max_element_chars: int = 1_500
+    """Elements longer than this are shown as their opening tag only (attribute edits only)."""
+    fix_context_chars: int = 200
+    fix_max_diff_chars: int = 600
+    fix_max_css_chars: int = 800
+    fix_feedback_chars: int = 600
+    """Cap on the rejection reason fed back to the Fix Author."""
+    fix_round_reserve_s: float = 45.0
+    """Seconds a fix round (authoring + verification) needs; no new round starts without it."""
+    report_reserve_s: float = 30.0
+    """Seconds always kept for the final re-audit and the report."""
+    verify_max_pages_per_fix: int = 2
+    verify_parallelism: int = 2
+    evidence_dir: Path = Path("evidence")
+    """Before/after screenshots (local; Supabase Storage in Milestone 4)."""
+
+    # Reporting
+    honesty_banned_phrases: Annotated[list[str], NoDecode] = [
+        "compliant",
+        "fully accessible",
+        "ADA certified",
+        "ADA-certified",
+    ]
+    """Never allowed anywhere in a report (substring match, case-insensitive)."""
+
     # Budgets (per scan)
     max_tokens_per_scan: int = 200_000
     max_scan_seconds: float = 300.0
+    max_llm_requests_per_scan: int = 40
+    """LLM requests (including validation retries) per scan; protects daily free quotas."""
 
     # Database (Supabase Postgres; use the pooler connection string)
     database_url: str = ""
@@ -134,6 +166,7 @@ class Settings(BaseSettings):
         "llm_fallback_models",
         "llm_vision_fallback_models",
         "llm_quota_reset_zones",
+        "honesty_banned_phrases",
         "ssrf_allowed_ports",
         "ssrf_dev_allow_hosts",
         mode="before",
