@@ -157,6 +157,29 @@ def test_deterministic_report_content() -> None:
     assert after[label] == ClusterAfter(before=2, after=0)
 
 
+def test_user_supplied_urls_and_selectors_pass_the_gate() -> None:
+    url = "https://example.com/ada-compliant-guide"
+    state = scan_state(start_url=url)
+    state.pages[0].url = url
+    state.pages[1].url = "https://example.com/fully-accessible-services"
+    state.clusters[0] = state.clusters[0].model_copy(
+        update={"pages": [url], "selectors": ["#ada-compliant-form"]}
+    )
+    report = deterministic_report(state)
+    assert url in report.pages_audited
+    assert_report_honest(report)  # identifiers are not claims
+    claim = f"Automated checks on {url} grouped their findings into 3 issues."
+    data = draft_data(state, [claim, "The form #ada-compliant-form needs a label."])
+    ReportDraft.model_validate(data, context=context(state))  # prose around URLs is fine
+    with pytest.raises(ValidationError, match="banned wording"):
+        ReportDraft.model_validate(
+            draft_data(state, [f"{url} is now compliant."]), context=context(state)
+        )
+    leaky = report.model_copy(update={"origin_note": f"{url} is fully accessible"})
+    with pytest.raises(HonestyError, match="fully accessible"):
+        assert_report_honest(leaky)
+
+
 def test_third_party_text_is_neutralized() -> None:
     state = scan_state()
     cluster = state.clusters[0].model_copy(update={"title": "Make the form ADA-compliant"})

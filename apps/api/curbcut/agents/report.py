@@ -14,6 +14,7 @@ from curbcut.agents.checklist import manual_checklist
 from curbcut.agents.scoring import SCORE_METHOD
 from curbcut.core.honesty import (
     DEFAULT_BANNED,
+    IDENTIFIER_FIELDS,
     allowed_numbers,
     assert_honest,
     neutralize,
@@ -321,7 +322,8 @@ def assemble(base: Report, draft: ReportDraft, critic: CriticResult, drop: set[s
 
 
 def report_texts(report: Report) -> list[str]:
-    return strings_in(report.model_dump())
+    """Every prose string in the report (identifier fields such as URLs are left out)."""
+    return strings_in(report.model_dump(), IDENTIFIER_FIELDS)
 
 
 def assert_report_honest(report: Report, banned: list[str] | None = None) -> None:

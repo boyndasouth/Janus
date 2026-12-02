@@ -1,6 +1,9 @@
 """Eval metrics for one scan against fixtures/expected.yaml (SPEC §11).
 
-- fix_verified_rate: verified fixes / issues with at least one attempted fix
+- fix_verified_rate: verified fixes / issues with at least one attempted fix, reported two
+  ways: over all attempts, and over attempts that can be verified at all (excluding issues
+  that always need a human by design: alt text, whose accuracy code can't check, and
+  specialist judgments with no automated re-check). The 0.70 target applies to the second.
 - false_verify_rate: fixes verified one at a time that the stricter combined re-audit rejected,
   or whose targeted finding still appears in the re-audit, / fixes ever verified
 - honesty_violations: banned phrases anywhere in the report and the CLI text
@@ -16,11 +19,15 @@ from typing import Any, Literal, cast
 import yaml
 from pydantic import BaseModel
 
+from curbcut.agents.fixability import AXE_ALT_RULES, check_for
 from curbcut.agents.report import report_texts
 from curbcut.core.honesty import find_banned
 from curbcut.models.evidence import EvidenceItem
 from curbcut.models.remediation import RemediationItem
 from curbcut.models.scan import ScanState
+
+FIX_VERIFIED_TARGET = 0.70
+"""SPEC §11 target, applied to the rate over verifiable attempts."""
 
 _SOURCE = {"axe": "axe", "aria": "aria", "keyboard": "keyboard", "vision": "vision", "llm": "aria"}
 
@@ -74,6 +81,9 @@ class ScanMetrics(BaseModel):
     page: str
     attempted: int
     verified: int
+    attempted_verifiable: int
+    """Attempts excluding issues that always need a human by design (alt text, judgments)."""
+    verified_verifiable: int
     ever_verified: int
     false_verified: int
     honesty_violations: list[str]
@@ -96,6 +106,21 @@ def _item_for(state: ScanState, cluster_id: str) -> RemediationItem | None:
         if cluster_id in t.merged_cluster_ids:
             return state.remediation.get(t.cluster_id)
     return None
+
+
+def human_by_design(state: ScanState, item: RemediationItem) -> bool:
+    """True when the issue can never end `verified`: it sets alt text (axe alt rule or a
+    Vision verdict) or comes from a specialist judgment with no automated re-check."""
+    evidence = {e.id: e for p in state.pages for e in p.evidence}
+    for eid in item.evidence_ids:
+        e = evidence.get(eid)
+        if e is None:
+            continue
+        if check_for(e) in ("vision", "judgment") or (
+            e.source == "axe" and e.kind in AXE_ALT_RULES
+        ):
+            return True
+    return False
 
 
 def _false_verified(state: ScanState, item: RemediationItem) -> bool:
@@ -138,6 +163,7 @@ def scan_metrics(page: str, state: ScanState, expected: PageExpectation, text: s
             )
         )
     items = list(state.remediation.values())
+    verifiable = [i for i in items if i.attempts and not human_by_design(state, i)]
     ever = [
         i for i in items if any(a.verification and a.verification.status == "verified"
                                 for a in i.attempts)
@@ -148,6 +174,8 @@ def scan_metrics(page: str, state: ScanState, expected: PageExpectation, text: s
         page=page,
         attempted=sum(bool(i.attempts) for i in items),
         verified=sum(i.status == "verified" for i in items),
+        attempted_verifiable=len(verifiable),
+        verified_verifiable=sum(i.status == "verified" for i in verifiable),
         ever_verified=len(ever),
         false_verified=sum(_false_verified(state, i) for i in ever),
         honesty_violations=sorted({h for t in texts for h in find_banned(t)}),
@@ -170,8 +198,14 @@ def summarize(results: list[ScanMetrics]) -> dict[str, Any]:
     def rate(n: int, d: int) -> float | None:
         return round(n / d, 3) if d else None
 
+    verifiable = rate(
+        sum(r.verified_verifiable for r in results), sum(r.attempted_verifiable for r in results)
+    )
     return {
         "fix_verified_rate": rate(sum(r.verified for r in results), attempted),
+        "fix_verified_rate_verifiable": verifiable,
+        "fix_verified_target": FIX_VERIFIED_TARGET,
+        "meets_fix_verified_target": verifiable is not None and verifiable >= FIX_VERIFIED_TARGET,
         "false_verify_rate": rate(sum(r.false_verified for r in results), ever),
         "honesty_violations": sum(len(r.honesty_violations) for r in results),
         "expectation_match": rate(sum(bool(s.ok) for s in graded), len(graded)),

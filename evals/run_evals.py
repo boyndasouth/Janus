@@ -108,19 +108,28 @@ async def run(pages: list[str], smoke: bool) -> list[ScanMetrics]:
 
 
 def _table(results: list[ScanMetrics], summary: dict[str, Any]) -> str:
-    lines = [f"{'page':<28} {'tried':>5} {'verif':>5} {'false':>5} {'seeds ok':>9} {'req':>4}"]
+    lines = [
+        f"{'page':<28} {'tried':>5} {'verif':>5} {'verifiable':>10} {'false':>5} "
+        f"{'seeds ok':>9} {'req':>4}"
+    ]
     for r in results:
         graded = [s for s in r.seeds if s.ok is not None]
         ok = f"{sum(bool(s.ok) for s in graded)}/{len(graded)}"
+        verifiable = f"{r.verified_verifiable}/{r.attempted_verifiable}"
         lines.append(
-            f"{r.page:<28} {r.attempted:>5} {r.verified:>5} {r.false_verified:>5} {ok:>9} "
-            f"{r.requests:>4}"
+            f"{r.page:<28} {r.attempted:>5} {r.verified:>5} {verifiable:>10} "
+            f"{r.false_verified:>5} {ok:>9} {r.requests:>4}"
         )
         for s in r.seeds:
             if s.ok is False:
                 lines.append(f"    {s.seed}: expected {s.expected}, got {s.outcome}")
     lines.append("")
     lines += [f"{k}: {v}" for k, v in summary.items()]
+    lines.append(
+        "fix_verified_rate counts every attempt; fix_verified_rate_verifiable leaves out issues "
+        "that always need a human by design (alt text, specialist judgments). The target "
+        f"({summary['fix_verified_target']}) applies to the second."
+    )
     return "\n".join(lines)
 
 

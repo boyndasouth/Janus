@@ -53,6 +53,21 @@ def test_allowed_wording(text: str) -> None:
     assert find_banned(text) == []
 
 
+URL = "https://example.com/ada-compliant-guide"
+
+
+def test_identifiers_are_not_claims_but_prose_is_checked() -> None:
+    assert find_banned(URL) == []
+    assert find_banned(f"Automated checks on {URL} found 3 issues.") == []
+    assert find_banned("The form #ada-compliant-form has no label.") == []
+    assert find_banned(f"The page {URL} is fully accessible.") == ["fully accessible"]
+    assert find_banned(f"Compliant: see {URL}") == ["Compliant"]
+    assert_honest([URL, f"Audited {URL}", "Target #fully-accessible-nav"])
+    with pytest.raises(HonestyError, match="compliant"):
+        assert_honest([f"{URL} is compliant"])
+    assert neutralize(f"Make it compliant at {URL}") == f"Make it [wording removed] at {URL}"
+
+
 def test_assert_honest_and_neutralize() -> None:
     assert_honest(["fine", "also fine"])
     with pytest.raises(HonestyError, match="non-compliant"):

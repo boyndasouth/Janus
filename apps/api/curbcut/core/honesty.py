@@ -34,33 +34,72 @@ def _pattern(phrases: tuple[str, ...]) -> re.Pattern[str]:
     return re.compile("|".join(parts) or r"(?!x)x", re.IGNORECASE)
 
 
+# Identifiers supplied by the site, not claims: page URLs and CSS id selectors. A page at
+# https://example.com/ada-compliant-guide or an element #ada-compliant-form must not trip the
+# gate; the prose around them is still checked.
+_IDENTIFIER = re.compile(r"https?://[^\s)\]>\"']+|(?<![\w&])#[A-Za-z][\w:.-]*")
+
+
+def without_identifiers(text: str) -> str:
+    return _IDENTIFIER.sub(" ", text)
+
+
 def find_banned(text: str, phrases: Sequence[str] = DEFAULT_BANNED) -> list[str]:
-    return [m.group(0) for m in _pattern(tuple(phrases)).finditer(text)]
+    """Banned phrases in prose (identifiers such as URLs and #selectors are skipped)."""
+    return [m.group(0) for m in _pattern(tuple(phrases)).finditer(without_identifiers(text))]
 
 
-def strings_in(value: Any) -> list[str]:
-    """Every string inside a (dumped) model: dict values, lists, nested."""
+IDENTIFIER_FIELDS = frozenset(
+    {
+        "url",
+        "pages",
+        "pages_audited",
+        "refs",
+        "evidence",
+        "fix_id",
+        "cluster_id",
+        "id",
+        "selector",
+        "selectors",
+        "wcag_sc",
+    }  # fmt: skip
+)
+"""Report fields that hold identifiers (URLs, selectors, ids, file paths), never prose."""
+
+
+def strings_in(value: Any, skip: frozenset[str] = frozenset()) -> list[str]:
+    """Every string inside a (dumped) model: dict values, lists, nested; keys in `skip` are
+    left out."""
     if isinstance(value, str):
         return [value]
     if isinstance(value, Mapping):
-        return [s for v in cast(Mapping[Any, Any], value).values() for s in strings_in(v)]
+        items = cast(Mapping[Any, Any], value).items()
+        return [s for k, v in items if k not in skip for s in strings_in(v, skip)]
     if isinstance(value, list | tuple | set):
-        return [s for v in cast(Iterable[Any], value) for s in strings_in(v)]
+        return [s for v in cast(Iterable[Any], value) for s in strings_in(v, skip)]
     return []
 
 
 def assert_honest(texts: Iterable[str], phrases: Sequence[str] = DEFAULT_BANNED) -> None:
     pattern = _pattern(tuple(phrases))
     in_word = re.compile(rf"\S*(?:{pattern.pattern})\S*", re.IGNORECASE)
-    hits = sorted({m.group(0) for t in texts for m in in_word.finditer(t)})
+    hits = sorted({m.group(0) for t in texts for m in in_word.finditer(without_identifiers(t))})
     if hits:
         raise HonestyError(f"report contains banned phrases: {hits}")
 
 
 def neutralize(text: str, phrases: Sequence[str] = DEFAULT_BANNED) -> str:
     """For third-party text quoted in a report (axe help text, page content): replace a banned
-    phrase so a quotation can't make the report overclaim."""
-    return _pattern(tuple(phrases)).sub("[wording removed]", text)
+    phrase so a quotation can't make the report overclaim. URLs and #selectors are kept."""
+    pattern = _pattern(tuple(phrases))
+    out: list[str] = []
+    last = 0
+    for m in _IDENTIFIER.finditer(text):
+        out.append(pattern.sub("[wording removed]", text[last : m.start()]))
+        out.append(m.group(0))
+        last = m.end()
+    out.append(pattern.sub("[wording removed]", text[last:]))
+    return "".join(out)
 
 
 # ---- numbers ------------------------------------------------------------------------------

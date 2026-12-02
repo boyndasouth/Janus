@@ -56,6 +56,7 @@ def test_scan_metrics() -> None:
     assert seeds["s-contrast"].outcome == "open" and seeds["s-contrast"].ok is None
     assert not seeds["s-missing"].detected and seeds["s-missing"].outcome == "not_detected"
     assert (metrics.attempted, metrics.verified, metrics.ever_verified) == (1, 1, 1)
+    assert (metrics.attempted_verifiable, metrics.verified_verifiable) == (1, 1)
     assert metrics.false_verified == 0  # the re-audit evidence is empty for the target
     assert metrics.false_positives == 1 and metrics.honesty_violations == []
 
@@ -76,10 +77,32 @@ def test_false_verify_and_honesty() -> None:
     assert scan_metrics("p.html", downgraded, expectation(), "").false_verified == 1
 
 
+def test_alt_text_is_excluded_from_the_verifiable_rate() -> None:
+    from curbcut.models.remediation import Attempt, FixProposal, RemediationItem
+
+    state = scan_state()
+    alt = ev("axe:p0:image-alt", "image-alt", "#logo")
+    state.pages[0].evidence.append(alt)
+    proposal = FixProposal(id="cx-a1", cluster_id="cx", attempt=1, patch_type="attr",
+                           rationale="r", wcag_sc=[])  # fmt: skip
+    state.remediation["cx"] = RemediationItem(
+        cluster_id="cx", status="needs_human", evidence_ids=[alt.id],
+        attempts=[Attempt(proposal=proposal)],
+    )  # fmt: skip
+    m = scan_metrics("p.html", state, expectation(), "")
+    assert (m.attempted, m.verified) == (2, 1)
+    assert (m.attempted_verifiable, m.verified_verifiable) == (1, 1)
+    summary = summarize([m])
+    assert summary["fix_verified_rate"] == 0.5
+    assert summary["fix_verified_rate_verifiable"] == 1.0
+
+
 def test_summarize() -> None:
     good = scan_metrics("a", scan_state(), expectation(), "")
     summary = summarize([good, good])
     assert summary["fix_verified_rate"] == 1.0
+    assert summary["fix_verified_rate_verifiable"] == 1.0
+    assert summary["fix_verified_target"] == 0.7 and summary["meets_fix_verified_target"]
     assert summary["false_verify_rate"] == 0.0
     assert summary["honesty_violations"] == 0
     assert summary["expectation_match"] == 0.333  # 2 of 6 graded seeds as expected
