@@ -88,6 +88,9 @@ def render_scan(state: ScanState) -> str:
         if u.by_provider:
             lines.append(" by provider:")
             lines += [_usage_line(k, v) for k, v in u.by_provider.items()]
+        if u.by_model:
+            lines.append(" by model served:")
+            lines += [_usage_line(k, v) for k, v in u.by_model.items()]
         if u.by_agent:
             lines.append(" by agent:")
             lines += [_usage_line(k, v) for k, v in u.by_agent.items()]

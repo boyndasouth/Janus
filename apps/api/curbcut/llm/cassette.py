@@ -65,6 +65,18 @@ class Cassette:
         if value:
             self._replacements[value] = placeholder
 
+    def mask(self, text: str) -> str:
+        """Replace registered values (the scan origin) with their placeholders."""
+        for value, placeholder in sorted(self._replacements.items(), key=lambda kv: -len(kv[0])):
+            text = text.replace(value, placeholder)
+        return text
+
+    def unmask(self, text: str) -> str:
+        """Inverse of mask(), for replayed responses (URLs point at the current origin)."""
+        for value, placeholder in self._replacements.items():
+            text = text.replace(placeholder, value)
+        return text
+
     def normalize(self, text: str) -> str:
         for value, placeholder in sorted(self._replacements.items(), key=lambda kv: -len(kv[0])):
             text = text.replace(value, placeholder)
@@ -96,7 +108,9 @@ class Cassette:
         if not file.is_file():
             return None
         recording = Recording.model_validate_json(file.read_text(encoding="utf-8"))
-        return recording if recording.key == key else None
+        if recording.key != key:
+            return None
+        return recording.model_copy(update={"content": self.unmask(recording.content)})
 
     def save(
         self,
@@ -117,7 +131,7 @@ class Cassette:
             family=family,
             served_model=served_model,
             provider=provider,
-            content=content,
+            content=self.mask(content),
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             recorded_at=datetime.now(UTC),

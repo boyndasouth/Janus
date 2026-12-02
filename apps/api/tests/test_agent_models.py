@@ -194,3 +194,18 @@ def test_triage_draft() -> None:
         ctx,
         "must not themselves be merged",
     )
+
+
+def test_bracketed_ids_are_accepted() -> None:
+    out = _ok(AuditorOutput, {"clusters": [_cluster(["[a]", " b "])]}, {"evidence_ids": {"a", "b"}})
+    assert out.clusters[0].evidence_ids == ["a", "b"]
+    draft = _ok(
+        TriageDraft,
+        {
+            "issues": [_rating("[c1]")],
+            "merges": [{"cluster_id": "[c2]", "into": "c1", "reason": "x"}],
+        },
+        {"cluster_ids": {"c1", "c2"}},
+    )
+    assert draft.issues[0].cluster_id == "c1" and draft.merges[0].cluster_id == "c2"
+    _bad(AuditorOutput, {"clusters": [_cluster(["[zzz]"])]}, {"evidence_ids": {"a"}}, "unknown")

@@ -15,9 +15,16 @@ Computed models (IssueCluster, TriagedIssue) are built by code in `curbcut/agent
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from curbcut.models.aria import Confidence
 from curbcut.models.axe import Impact
@@ -26,6 +33,17 @@ from curbcut.models.evidence import EvidenceSource
 
 def _ctx(info: ValidationInfo) -> dict[str, Any]:
     return info.context or {}
+
+
+def _clean_id(value: object) -> object:
+    """Models often copy an id with the digest's brackets ("[axe:p0:x]"); accept the id."""
+    return value.strip().strip("[]").strip() if isinstance(value, str) else value
+
+
+def _clean_ids(value: object) -> object:
+    if isinstance(value, list):
+        return [_clean_id(v) for v in cast(list[object], value)]
+    return value
 
 
 # ---- Crew A: Crawl Planner -------------------------------------------------------------
@@ -93,6 +111,8 @@ class SpecialistFinding(BaseModel):
     title: str = Field(max_length=120)
     user_impact: str = Field(max_length=400)
     """Plain language: what a person using a keyboard / screen reader experiences."""
+
+    _ids = field_validator("evidence_ids", mode="before")(_clean_ids)
     severity: Impact
     false_positive: bool = False
     """True when the specialist judges a *candidate* item to be fine in context."""
@@ -196,6 +216,8 @@ class ClusterDraft(BaseModel):
     root_cause: str = Field(max_length=400)
     evidence_ids: list[str] = Field(min_length=1)
 
+    _ids = field_validator("evidence_ids", mode="before")(_clean_ids)
+
 
 class AuditorOutput(BaseModel):
     clusters: list[ClusterDraft] = []
@@ -240,6 +262,7 @@ FixEffort = Literal["low", "medium", "high"]
 
 class TriageItem(BaseModel):
     cluster_id: str
+    _id = field_validator("cluster_id", mode="before")(_clean_id)
     user_impact: int = Field(ge=1, le=5)
     """1 = cosmetic, 5 = blocks a task for some users."""
     fix_effort: FixEffort
@@ -249,6 +272,7 @@ class TriageItem(BaseModel):
 class Merge(BaseModel):
     cluster_id: str
     into: str
+    _ids = field_validator("cluster_id", "into", mode="before")(_clean_id)
     reason: str = Field(max_length=200)
 
 

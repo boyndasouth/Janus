@@ -374,3 +374,21 @@ def test_cassette_key_normalization(tmp_path: Path) -> None:
     assert key_a == key_b
     other = a.key(agent="v", family="text", messages=MSGS, response_model=Verdict)
     assert other != key_a
+
+
+async def test_replayed_response_urls_follow_the_current_origin(tmp_path: Path) -> None:
+    reply = '{"label": "see http://fixtures:8080/a.html", "score": 1}'
+    rec = _cassette(tmp_path, "record_missing", origin="http://fixtures:8080")
+    msgs = [{"role": "user", "content": "Page http://fixtures:8080/a.html"}]
+    await _llm(FakeRouter(model_response(reply)), cassette=rec).complete(
+        agent="judge", messages=msgs, response_model=Verdict
+    )
+    stored = _recorded(tmp_path, "judge")[0]
+    assert "fixtures:8080" not in stored and "<origin>/a.html" in stored
+
+    play = _cassette(tmp_path, "replay", origin="http://127.0.0.1:5555")
+    msgs2 = [{"role": "user", "content": "Page http://127.0.0.1:5555/a.html"}]
+    result = await _llm(NoRouter(), cassette=play).complete(
+        agent="judge", messages=msgs2, response_model=Verdict
+    )
+    assert result.value.label == "see http://127.0.0.1:5555/a.html"
