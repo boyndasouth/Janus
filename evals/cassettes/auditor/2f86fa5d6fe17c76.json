@@ -1,0 +1,12 @@
+{
+  "key": "2f86fa5d6fe17c762bf1f13cdddf03d6ec60affad093aa10282ded61135582f3",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"clusters\":[{\"title\":\"Images lack appropriate alternative text\",\"root_cause\":\"Images are missing alt attributes or have non‑descriptive alt text such as filenames or generic words, so screen readers cannot convey their purpose.\",\"evidence_ids\":[\"axe:p0:image-alt\",\"vis:p0:0\",\"vis:p0:1\",\"vis:p0:2\"]},{\"title\":\"Interactive element not keyboard accessible\",\"root_cause\":\"A div styled as a button uses onclick but cannot receive keyboard focus, preventing keyboard users from activating it.\",\"evidence_ids\":[\"kb:p0:0\"]}]}",
+  "prompt_tokens": 874,
+  "completion_tokens": 543,
+  "recorded_at": "2026-12-02T03:55:07.448787Z",
+  "request_preview": "Site: <origin>/04-div-button-images.html\nPages audited:\npage 0: <origin>/04-div-button-images.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:image-alt] axe/image-alt | violation | critical | SC 1.1.1 | page 0 | 1x | targets: #no-alt | Images must have alternative text\n[kb:p0:0] keyboa"
+}

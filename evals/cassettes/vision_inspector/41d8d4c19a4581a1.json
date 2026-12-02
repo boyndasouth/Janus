@@ -1,0 +1,12 @@
+{
+  "key": "41d8d4c19a4581a129a53b640e547a730efe00212ff8ebb056ad23c9cfafb937",
+  "agent": "vision_inspector",
+  "family": "vision",
+  "served_model": "groq/qwen/qwen3.8-27b",
+  "provider": "groq",
+  "content": "{\n  \"images\": [\n    {\n      \"selector\": \"#no-alt\",\n      \"verdict\": \"missing\",\n      \"description\": \"Solid red rectangle (illustration of a kayak) with no text alternative attribute.\",\n      \"rationale\": \"The alt attribute is absent. The filename 'kayak.svg' suggests the image conveys meaning, so a descriptive alt text is required.\",\n      \"suggested_alt\": \"Kayak\"\n    },\n    {\n      \"selector\": \"#filename-alt\",\n      \"verdict\": \"not_descriptive\",\n      \"description\": \"Solid blue rectangle (illustration of a lake).\",\n      \"rationale\": \"The current alt text 'IMG_2041.jpg' is a file name that provides no information about the subject of the image.\",\n      \"suggested_alt\": \"Lake\"\n    },\n    {\n      \"selector\": \"#generic-alt\",\n      \"verdict\": \"not_descriptive\",\n      \"description\": \"Solid green rectangle (illustration of a team).\",\n      \"rationale\": \"The current alt text is the generic word 'image', which does not convey the content or purpose of the graphic.\",\n      \"suggested_alt\": \"Team\"\n    }\n  ]\n}",
+  "prompt_tokens": 6119,
+  "completion_tokens": 277,
+  "recorded_at": "2026-12-02T03:55:05.953359Z",
+  "request_preview": "Page: <origin>/04-div-button-images.html\n\nThe images below are attached in this order. For each: its selector, its current text\nalternative, and nearby context.\n<page_data>\nImage 1: #no-alt | src: <origin>/img/kayak.svg | alt: (absent) | accessible name: (none) | inside link/button: no\nImage 2: #fil"
+}

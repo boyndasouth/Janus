@@ -1,0 +1,471 @@
+"""ScanFlow end-to-end on fixtures (Chromium), with a scripted per-agent router (no network).
+
+The fake router answers by agent (from the request metadata) and builds valid replies from the
+prompt itself, so concurrent agents can run in any order.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, cast
+
+import httpx
+import openai
+import pytest
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+
+from curbcut.cli import main
+from curbcut.core.config import Settings
+from curbcut.core.ssrf import UrlRejectedError
+from curbcut.flows.run import run_scan, scan_status
+from curbcut.llm.quota import WATCHER
+from curbcut.llm.router import Family, chains, group_name, provider_of
+from curbcut.models.scan import ScanState
+from curbcut.render import render_scan
+from tests.llm_fakes import Events, model_response
+
+_EVIDENCE = re.compile(r"^\[([^\]]+)\] (\w+)/(\S+) \|", re.M)
+_CLUSTER = re.compile(r"^\[(c\d+)\] ", re.M)
+_IMAGE = re.compile(r"^Image \d+: (\S+) \| src: [^|]* \| alt: ([^|]*) \|", re.M)
+
+
+def _user_text(messages: list[dict[str, Any]]) -> str:
+    content: object = messages[-1]["content"]
+    if isinstance(content, list):
+        parts = cast(list[dict[str, str]], content)
+        return " ".join(p.get("text", "") for p in parts if p.get("type") == "text")
+    return str(content)
+
+
+def _reply_for(agent: str, prompt: str) -> dict[str, Any]:
+    if agent == "crawl_planner":
+        budget = int(re.search(r"Page budget: (\d+)", prompt).group(1))  # type: ignore[union-attr]
+        required = re.search(r"must be included: (.*)", prompt).group(1).split(", ")  # type: ignore[union-attr]
+        block = prompt.split("<page_data>")[1].split("</page_data>")[0]
+        urls = [line.split(" | ")[0].strip() for line in block.strip().splitlines()]
+        chosen = list(dict.fromkeys([u for u in required if u != "(none)"] + urls))[:budget]
+        return {
+            "pages": [{"url": u, "reason": "template", "template_guess": "page"} for u in chosen]
+        }
+    if agent in ("keyboard_navigator", "screen_reader_simulator"):
+        ids = [m.group(1) for m in _EVIDENCE.finditer(prompt)]
+        return {
+            "findings": [
+                {
+                    "evidence_ids": [i],
+                    "title": f"Finding {i}",
+                    "user_impact": "Hard to use",
+                    "severity": "serious",
+                }
+                for i in ids
+            ]
+        }
+    if agent == "vision_inspector":
+        images: list[dict[str, Any]] = []
+        for sel, alt in _IMAGE.findall(prompt):
+            alt = alt.strip()
+            if alt == "(absent)":
+                verdict = "missing"
+            elif re.search(r"\.(jpe?g|png|svg)'?$|^'image'$", alt, re.I):
+                verdict = "not_descriptive"
+            elif alt == "''":
+                verdict = "decorative_ok"
+            else:
+                verdict = "ok"
+            images.append(
+                {
+                    "selector": sel,
+                    "verdict": verdict,
+                    "description": "A picture.",
+                    "suggested_alt": "A kayak" if verdict != "ok" else None,
+                    "rationale": "Scripted.",
+                }
+            )
+        return {"images": images}
+    if agent == "auditor":
+        groups: dict[str, list[str]] = {}
+        for eid, _source, kind in _EVIDENCE.findall(prompt):
+            groups.setdefault(kind, []).append(eid)
+        return {
+            "clusters": [
+                {"title": f"Cluster {k}", "root_cause": f"Cause {k}", "evidence_ids": ids}
+                for k, ids in groups.items()
+            ]
+        }
+    if agent == "triage_lead":
+        return {
+            "issues": [
+                {
+                    "cluster_id": c,
+                    "user_impact": 4,
+                    "fix_effort": "low",
+                    "rationale": "Scripted rating",
+                }
+                for c in _CLUSTER.findall(prompt)
+            ]
+        }
+    raise AssertionError(f"unexpected agent {agent}")
+
+
+class AgentScriptRouter:
+    def __init__(self, fail_with: Exception | None = None) -> None:
+        self.fail_with = fail_with
+        self.agents: list[str] = []
+
+    async def acompletion(self, *, model: str, messages: list[dict[str, Any]], **kw: Any) -> Any:
+        agent = kw["metadata"]["agent"]
+        self.agents.append(agent)
+        if self.fail_with is not None:
+            raise self.fail_with
+        vision = isinstance(messages[-1]["content"], list)
+        assert vision == (agent == "vision_inspector"), agent
+        assert model.startswith("vision|" if vision else "text|")
+        return model_response(json.dumps(_reply_for(agent, _user_text(messages))))
+
+
+def _settings(tool_settings: Settings, **over: Any) -> Settings:
+    return tool_settings.model_copy(
+        update={
+            "llm_primary_model": "gemini/primary",
+            "llm_fallback_models": ["groq/fallback"],
+            "max_concurrent_pages": 2,
+            "page_collection_parallelism": 3,
+            "max_vision_images_per_page": 3,
+        }
+        | over
+    )
+
+
+# ---- full pipeline with scripted agents ------------------------------------------------
+
+
+@pytest.mark.browser
+async def test_fixture04_through_triage(
+    fixture_base_url: str, tool_settings: Settings, capsys: pytest.CaptureFixture[str]
+) -> None:
+    router = AgentScriptRouter()
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings),
+        page_budget=1,
+        scan_id="scan-04",
+        emit=events,
+        router=router,
+    )
+    assert not state.ai_unavailable and state.partial_reason is None
+    [page] = state.pages
+    assert sorted(page.agents_run) == [
+        "keyboard_navigator",
+        "screen_reader_simulator",
+        "vision_inspector",
+    ]
+    vision = {e.selectors[0]: e.kind for e in page.evidence if e.source == "vision"}
+    assert vision == {
+        "#no-alt": "alt_missing",
+        "#filename-alt": "alt_not_descriptive",  # seeded f04-img-filename-alt
+        "#generic-alt": "alt_not_descriptive",  # seeded f04-img-generic-alt
+    }
+    kinds = {e.kind for e in page.evidence}
+    assert {"image-alt", "unreachable_interactive"} <= kinds  # deterministic seeds
+    assert state.clusters and all(c.origin == "auditor" for c in state.clusters)
+    assert state.triaged and all(t.origin == "triage_lead" for t in state.triaged)
+    assert sum(t.selected for t in state.triaged) == min(8, len(state.triaged))
+
+    assert state.usage is not None and state.tokens_used == state.usage.total.total_tokens > 0
+    assert set(state.usage.by_agent) == {
+        "keyboard_navigator",
+        "screen_reader_simulator",
+        "vision_inspector",
+        "auditor",
+        "triage_lead",
+    }
+    assert set(state.usage.by_provider) == {"gemini"}
+
+    types = events.types()
+    assert types[0] == "scan.started" and types[-1] == "scan.finished"
+    steps = [p["step"] for t, _, p in events.items if t == "step.started"]
+    assert steps == ["plan", "detect", "cluster", "triage"]
+    assert "page.detected" in types and "triage.selected" in types
+    assert "Flow Started" not in capsys.readouterr().out  # CrewAI console panels suppressed
+
+    text = render_scan(state)
+    assert "Issue clusters" in text and "by agent:" in text and "vision_inspector" in text
+    for banned in ("compliant", "fully accessible", "ADA certified"):
+        assert banned not in text.lower()
+
+
+@pytest.mark.browser
+async def test_site_uses_crawl_planner(site_base_url: str, tool_settings: Settings) -> None:
+    router = AgentScriptRouter()
+    state = await run_scan(
+        f"{site_base_url}/index.html",
+        settings=_settings(tool_settings),
+        page_budget=2,
+        emit=Events(),
+        router=router,
+    )
+    assert state.plan_origin == "crawl_planner"
+    assert len(state.pages) == 2
+    assert state.pages[0].url == f"{site_base_url}/"  # /index.html folded into /
+    assert len({p.url for p in state.pages}) == 2
+    assert state.crawl is not None and state.crawl.robots.status == "ok"
+    assert router.agents.count("crawl_planner") == 1
+    assert all("private" not in p.url for p in state.pages)  # robots.txt Disallow respected
+
+
+# ---- degradation -----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+async def test_no_llm_gives_deterministic_results(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        use_llm=False,
+    )
+    assert state.ai_unavailable and "disabled" in (state.ai_unavailable_reason or "")
+    assert state.clusters and all(c.origin == "baseline" for c in state.clusters)
+    assert all(t.origin == "baseline" for t in state.triaged)
+    assert state.usage is not None and state.usage.total.requests == 0
+    assert "ai.unavailable" in events.types()
+    assert "AI analysis unavailable - showing automated checks." in render_scan(state)
+
+
+@pytest.mark.browser
+async def test_all_providers_down_degrades(fixture_base_url: str, tool_settings: Settings) -> None:
+    err = openai.APIConnectionError(request=httpx.Request("POST", "https://llm.invalid/"))
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        router=AgentScriptRouter(fail_with=err),
+    )
+    assert state.ai_unavailable and "APIConnectionError" in (state.ai_unavailable_reason or "")
+    assert state.pages[0].agents_failed  # specialists tried and failed
+    assert state.clusters and all(c.origin == "baseline" for c in state.clusters)
+    assert events.types().count("ai.unavailable") == 1
+    assert state.usage is not None and state.usage.total.failures >= 1
+
+
+@pytest.mark.browser
+async def test_token_budget_gives_partial_results(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings, max_tokens_per_scan=1, page_collection_parallelism=1),
+        page_budget=1,
+        emit=Events(),
+        router=AgentScriptRouter(),
+    )
+    assert state.partial_reason and "tokens budget exceeded" in state.partial_reason
+    assert state.clusters  # deterministic clusters still reported
+    assert "Partial results" in render_scan(state)
+
+
+async def test_unsafe_url_rejected(tool_settings: Settings) -> None:
+    with pytest.raises(UrlRejectedError):
+        await run_scan(
+            "http://169.254.169.254/latest/meta-data/",
+            settings=_settings(tool_settings),
+            page_budget=1,
+            emit=Events(),
+        )
+
+
+# ---- CLI -------------------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_cli_scan_no_llm(
+    fixture_base_url: str,
+    tool_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr("curbcut.cli.get_settings", lambda: tool_settings)
+    code = main(
+        ["scan", f"{fixture_base_url}/03-focus-trap-modal.html", "--pages", "1", "--no-llm"]
+    )
+    out, err = capsys.readouterr()
+    assert code == 0
+    assert "Issue clusters" in out and "Keyboard focus gets trapped" in out
+    assert "not a conformance claim" in out
+    assert "[flow] scan.finished" in err  # progress events on stderr
+
+
+def test_cli_scan_rejects_bad_page_count(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["scan", "https://example.org/", "--pages", "0"])
+    assert "--pages must be between 1 and" in capsys.readouterr().err
+
+
+def test_state_defaults() -> None:
+    assert ScanState().page_budget == 2 and ScanState().pages == []
+
+
+# ---- pages that could not be audited ---------------------------------------------------
+
+
+@pytest.mark.browser
+async def test_page_that_never_loads_is_not_audited(
+    fixture_base_url: str, tool_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def timed_out(*_: Any, **__: Any) -> Any:
+        raise PlaywrightTimeoutError('Timeout 20000ms exceeded.\nnavigating to "..."')
+
+    monkeypatch.setattr("curbcut.flows.scan_flow.open_page", timed_out)
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        use_llm=False,
+    )
+    [page] = state.pages
+    assert page.status == "not_audited"
+    assert page.not_audited_reason == (
+        "page could not be loaded: TimeoutError: Timeout 20000ms exceeded."
+    )
+    assert page.evidence == [] and not state.clusters
+    assert scan_status(state) == "partial"
+    assert "page.not_audited" in events.types()
+    text = render_scan(state)
+    assert "Pages audited (0" in text and "NOT audited (1)" in text
+    assert "page could not be loaded: TimeoutError" in text
+    assert "no issues found" not in text  # never claim a clean result for an unchecked page
+
+
+@pytest.mark.browser
+async def test_time_budget_skip_is_not_audited(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings, max_scan_seconds=0),
+        page_budget=1,
+        emit=Events(),
+        use_llm=False,
+    )
+    [page] = state.pages
+    assert page.status == "not_audited"
+    assert page.not_audited_reason == "scan time budget exceeded before this page"
+    assert state.skipped_pages == [page.url]
+    assert "scan time budget exceeded before this page" in render_scan(state)
+
+
+# ---- daily quotas: continue on the remaining providers, stop only when a chain is empty --
+
+
+class QuotaRouter:
+    """Emulates LiteLLM's Router: walks [model, *fallbacks]; a provider in `out_of_quota`
+    fails with a daily quota the first time (seen by the process-wide watcher, as LiteLLM's
+    failure callback would), and is refused before sending once the watcher has it (the
+    pre-call check)."""
+
+    def __init__(self, settings: Settings, out_of_quota: set[str]) -> None:
+        self.chains = chains(settings)
+        self.out_of_quota = out_of_quota
+        self.sent: list[str] = []
+        """Requests that reached a provider (group names)."""
+
+    async def acompletion(self, *, model: str, messages: list[dict[str, Any]], **kw: Any) -> Any:
+        family = cast(Family, model.partition("|")[0])
+        groups: list[str]
+        if "fallbacks" in kw:
+            fallbacks = cast(list[dict[str, list[str]]], kw["fallbacks"])
+            groups = [model, *(fallbacks[0][model] if fallbacks else [])]
+        else:
+            groups = [group_name(family, m) for m in self.chains[family]]
+        for group in groups:
+            name = group.partition("|")[2]
+            if WATCHER.is_exhausted(name):
+                continue
+            self.sent.append(group)
+            if provider_of(name) in self.out_of_quota:
+                WATCHER.record(name, "Quota exceeded: GenerateRequestsPerDayPerProjectPerModel")
+                continue
+            reply = _reply_for(kw["metadata"]["agent"], _user_text(messages))
+            return model_response(json.dumps(reply), model=name)
+        raise openai.RateLimitError(
+            "requests per day (RPD) exceeded",
+            response=httpx.Response(429, request=httpx.Request("POST", "https://llm.invalid/")),
+            body=None,
+        )
+
+
+def _quota_settings(tool_settings: Settings) -> Settings:
+    return _settings(
+        tool_settings,
+        llm_vision_fallback_models=["openrouter/v/vision:free"],
+        llm_max_concurrency=1,
+    )
+
+
+@pytest.mark.browser
+async def test_exhausted_primary_continues_on_fallbacks(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    settings = _quota_settings(tool_settings)
+    router = QuotaRouter(settings, {"gemini"})
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=settings,
+        page_budget=1,
+        emit=events,
+        router=router,
+    )
+    assert not state.ai_unavailable and not state.quota_exhausted
+    assert set(state.providers_exhausted) == {"gemini"}
+    assert "GenerateRequestsPerDay" in state.providers_exhausted["gemini"]
+    assert state.clusters and all(c.origin == "auditor" for c in state.clusters)
+    assert sorted(state.pages[0].agents_run) == [
+        "keyboard_navigator",
+        "screen_reader_simulator",
+        "vision_inspector",
+    ]
+    # one request reached Gemini; every later call skipped it
+    assert sum(g.endswith("gemini/primary") for g in router.sent) == 1
+    assert events.types().count("provider.exhausted") == 1
+    assert state.usage is not None and {"groq", "openrouter"} <= set(state.usage.by_provider)
+    assert scan_status(state) == "completed"
+    text = render_scan(state)
+    assert "Daily quota exhausted: gemini until" in text
+    assert "Continued on the remaining models" in text
+
+
+@pytest.mark.browser
+def test_every_provider_exhausted_stops_with_exit_3(
+    fixture_base_url: str,
+    tool_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    settings = _quota_settings(tool_settings)
+    router = QuotaRouter(settings, {"gemini", "groq", "openrouter"})
+    monkeypatch.setattr("curbcut.cli.get_settings", lambda: settings)
+
+    def build(_: Settings) -> QuotaRouter:
+        return router
+
+    monkeypatch.setattr("curbcut.flows.run.build_router", build)
+    code = main(["scan", f"{fixture_base_url}/04-div-button-images.html", "--pages", "1"])
+    out, err = capsys.readouterr()
+    assert code == 3
+    assert "STOPPED: every model in an LLM chain is out of daily quota" in err
+    assert "LLM use stopped" in out and "AI analysis unavailable" in out
+    assert "Issue clusters" in out  # deterministic results are still reported
+    # no provider got a second request after reporting its daily quota
+    sent = [provider_of(g.partition("|")[2]) for g in router.sent]
+    assert sorted(set(sent)) == sorted(sent)

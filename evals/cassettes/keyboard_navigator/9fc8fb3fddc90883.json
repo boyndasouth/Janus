@@ -1,0 +1,12 @@
+{
+  "key": "9fc8fb3fddc908831e1d766cef6db952fb44967ed0272de2c6894af4adeffabc",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[{\"evidence_ids\":[\"kb:p0:0\"],\"title\":\"Interactive element missing keyboard focus\",\"user_impact\":\"Keyboard users cannot tab to the ‘Book now’ button, so they cannot activate its onclick action.\",\"severity\":\"serious\"}],\"judgments\":[]}",
+  "prompt_tokens": 934,
+  "completion_tokens": 418,
+  "recorded_at": "2026-12-02T03:55:03.207005Z",
+  "request_preview": "Page: <origin>/04-div-button-images.html\n\nAutomated keyboard findings (evidence):\n[kb:p0:0] keyboard/unreachable_interactive | violation | serious | SC 2.1.1 | page 0 | 1x | targets: #fake-button | 'Book now' looks interactive (onclick) but cannot receive keyboard focus.\n\nTab order recorded by the w"
+}

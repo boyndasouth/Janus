@@ -16,6 +16,7 @@ AriaIssueKind = Literal[
     "unnamed_link",
     "unnamed_form_control",
     "generic_link_text",
+    "placeholder_as_label",
 ]
 
 Confidence = Literal["violation", "candidate", "best_practice"]
@@ -56,6 +57,8 @@ class AriaIssue(BaseModel):
 
     kind: AriaIssueKind
     name: str | None
+    selector: str | None = None
+    """Set by DOM-level checks (e.g. placeholder_as_label); snapshot checks have no node."""
     detail: str
     wcag_sc: list[str]
     confidence: Confidence

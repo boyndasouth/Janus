@@ -1,0 +1,12 @@
+{
+  "key": "e9076a03b9bbe77c090c0a5653eb3aefe670dc74b4d2e05339c0cc39752b80bd",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[{\"evidence_ids\":[\"aria:p0:0\"],\"title\":\"Textbox missing accessible name\",\"user_impact\":\"Screen reader announces a generic 'textbox' with no label, leaving the user unsure what information to enter.\",\"severity\":\"serious\",\"selectors\":[\"#email\"]},{\"evidence_ids\":[\"aria:p0:1\"],\"title\":\"Combobox missing accessible name\",\"user_impact\":\"Screen reader reads the control without a label, so the user cannot determine the purpose of the dropdown.\",\"severity\":\"serious\",\"selectors\":[\"#topic\"]},{\"evidence_ids\":[\"aria:p0:2\"],\"title\":\"Button missing accessible name\",\"user_impact\":\"Screen reader reports an unlabeled button, preventing the user from knowing its action.\",\"severity\":\"serious\",\"selectors\":[\"#send\"]},{\"evidence_ids\":[\"aria:p0:3\"],\"title\":\"Placeholder used as label for phone input\",\"user_impact\":\"Screen reader reads only the placeholder 'Phone number' which disappears when typing, so the user loses the field's label after focus.\",\"severity\":\"serious\",\"selectors\":[\"#phone\"]}],\"judgments\":[]}",
+  "prompt_tokens": 1306,
+  "completion_tokens": 1032,
+  "recorded_at": "2026-12-02T04:19:35.058176Z",
+  "request_preview": "Page: <origin>/01-form-labels.html\n\nAutomated accessibility-tree findings (evidence):\n[aria:p0:0] aria/unnamed_form_control | violation | serious | SC 4.1.2 | page 0 | 1x | targets: - | A textbox has no accessible name. (name: \"textbox\")\n[aria:p0:1] aria/unnamed_form_control | violation | serious | "
+}

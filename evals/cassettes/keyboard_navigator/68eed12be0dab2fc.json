@@ -1,0 +1,12 @@
+{
+  "key": "68eed12be0dab2fca5cfb0d00d721a2e8f675d1fc7a2ebfc8986f76c0c55aaca",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[],\"judgments\":[]}",
+  "prompt_tokens": 1140,
+  "completion_tokens": 173,
+  "recorded_at": "2026-12-02T03:53:13.922821Z",
+  "request_preview": "Page: <origin>/\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | html > body > main > nav > a:nth-of-type(1) | a | Home | visible\n2 | html > body > main > nav > "
+}

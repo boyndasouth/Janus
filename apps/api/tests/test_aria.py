@@ -158,3 +158,48 @@ async def test_well_structured_pages_have_no_structure_issues(
 ) -> None:
     for page in ("02-contrast.html", "03-focus-trap-modal.html", "04-div-button-images.html"):
         assert aria_results[page].issues == [], page
+
+
+# ---- placeholder-only labels (DOM check) -----------------------------------------------
+
+PLACEHOLDER_HTML = """
+<main><h1>Form</h1>
+<input id="only" placeholder="Email">
+<label for="forlab">Name</label><input id="forlab" placeholder="Jane Doe">
+<label>City <input id="wrapped" placeholder="Paris"></label>
+<input id="arialab" aria-label="Postcode" placeholder="12345">
+<span id="lbl">Phone</span><input id="labelledby" aria-labelledby="lbl" placeholder="555">
+<input id="dangling" aria-labelledby="missing" placeholder="Code">
+<input id="blank-aria" aria-label="  " placeholder="Coupon">
+<textarea id="ta" placeholder="Your message"></textarea>
+<input id="hidden-type" type="hidden" placeholder="x">
+<input id="submit" type="submit" placeholder="x">
+<input id="no-ph">
+<div aria-hidden="true"><input id="aria-hidden" placeholder="Secret"></div>
+</main>
+"""
+
+
+@pytest.mark.browser
+async def test_placeholder_only_labels(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    async with open_page(
+        f"{fixture_base_url}/01-form-labels.html", browser=browser, settings=tool_settings
+    ) as session:
+        await session.page.set_content(PLACEHOLDER_HTML)
+        result = await aria_snapshot(session.page, settings=tool_settings)
+    flagged = {i.selector or "": i for i in result.issues if i.kind == "placeholder_as_label"}
+    assert sorted(flagged) == ["#blank-aria", "#dangling", "#only", "#ta"]
+    only = flagged["#only"]
+    assert only.wcag_sc == ["3.3.2"] and only.confidence == "candidate" and only.name == "Email"
+
+
+@pytest.mark.browser
+async def test_fixture01_placeholder_found_without_llm(
+    aria_results: dict[str, AriaSnapshotResult],
+) -> None:
+    hits = [
+        i for i in aria_results["01-form-labels.html"].issues if i.kind == "placeholder_as_label"
+    ]
+    assert [(i.selector, i.name) for i in hits] == [("#phone", "Phone number")]

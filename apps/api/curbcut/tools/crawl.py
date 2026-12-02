@@ -46,13 +46,17 @@ def _extractor() -> tldextract.TLDExtract:
     )
 
 
+_DIR_INDEX = re.compile(r"/index\.html?$", re.IGNORECASE)
+
+
 def registrable_domain(host: str) -> str:
     result = _extractor()(host)
     return result.top_domain_under_public_suffix or host.lower()
 
 
 def normalize_url(url: str) -> str | None:
-    """Drop fragments and tracking params, lowercase scheme/host. None if not http(s)."""
+    """Drop fragments and tracking params, lowercase scheme/host, and fold a directory index
+    (/dir/index.html -> /dir/) so the same page isn't audited twice. None if not http(s)."""
     try:
         parts = urlsplit(url.strip())
     except ValueError:
@@ -63,7 +67,8 @@ def normalize_url(url: str) -> str | None:
     host = parts.hostname.lower()
     default = {"http": 80, "https": 443}[parts.scheme.lower()]
     netloc = host if parts.port in (None, default) else f"{host}:{parts.port}"
-    return urlunsplit((parts.scheme.lower(), netloc, parts.path or "/", query, ""))
+    path = _DIR_INDEX.sub("/", parts.path or "/")
+    return urlunsplit((parts.scheme.lower(), netloc, path, query, ""))
 
 
 def url_pattern(url: str) -> str:

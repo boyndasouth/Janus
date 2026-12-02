@@ -1,0 +1,12 @@
+{
+  "key": "5225d758ea30c974ec8628e0e38ebb36e0423a4b6b54beb8eb0ffe67991c2aa9",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":5,\"fix_effort\":\"low\",\"rationale\":\"Missing or non‑descriptive alt text means screen reader users cannot understand the image’s purpose, which can block comprehension of essential content.\"},{\"cluster_id\":\"c2\",\"user_impact\":4,\"fix_effort\":\"medium\",\"rationale\":\"The element styled as a button cannot receive keyboard focus, preventing keyboard users from activating the ‘Book now’ action and completing the task.\"}],\"merges\":[]}",
+  "prompt_tokens": 979,
+  "completion_tokens": 513,
+  "recorded_at": "2026-12-02T03:55:08.858395Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Images lack appropriate alternative text | impact critical | violation | SC 1.1.1 | reach 1 | sources axe,vision | evidence axe:p0:image-alt,vis:p0:0,vis:p0:1,vis:p0:2 | root cause: Images are missing alt "
+}

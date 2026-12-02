@@ -1,0 +1,12 @@
+{
+  "key": "52fa84cf68b82d3e6c71b1bb66643e5e6f37db2f40a2fbdec7d065b8631032b4",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[],\"judgments\":[]}",
+  "prompt_tokens": 1025,
+  "completion_tokens": 544,
+  "recorded_at": "2026-12-02T03:55:03.657689Z",
+  "request_preview": "Page: <origin>/04-div-button-images.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- main:\n  - heading \"Kayak rentals\" [level=1]\n  - text: Book now\n  - button \"Add to wishlist\"\n  - paragraph\n  - heading \"Gallery\" [lev"
+}

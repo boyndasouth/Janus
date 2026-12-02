@@ -14,13 +14,19 @@ services:
         required: false
     environment:
       # Dev only: lets the CLI reach the fixtures container. Never set in production.
-      SSRF_DEV_ALLOW_HOSTS: "fixtures"
+      SSRF_DEV_ALLOW_HOSTS: "fixtures,fixtures-site"
+      # CrewAI's anonymous telemetry off. Not OTEL_SDK_DISABLED: Langfuse (Day 6) uses OTel.
+      CREWAI_DISABLE_TELEMETRY: "true"
+      # Use LiteLLM's bundled model/cost map instead of fetching it from GitHub at import.
+      LITELLM_LOCAL_MODEL_COST_MAP: "true"
     volumes:
       - ./apps/api:/app
       - ./fixtures:/fixtures:ro
+      - ./evals:/evals            # LLM cassettes (LLM_CASSETTE_DIR defaults to /evals/cassettes here)
     shm_size: "1gb"
     depends_on:
       - fixtures
+      - fixtures-site
 
   fixtures:
     image: curbcut-api:dev
@@ -29,6 +35,30 @@ services:
       - ./fixtures:/fixtures:ro
     ports:
       - "8080:8080"
+
+  # The crawl mini-site served from its own root (its links, robots.txt and sitemap assume /).
+  #   cli scan http://fixtures-site:8081/index.html
+  fixtures-site:
+    image: curbcut-api:dev
+    command: ["python3", "-m", "http.server", "8081", "--directory", "/fixtures/site"]
+    volumes:
+      - ./fixtures:/fixtures:ro
+    ports:
+      - "8081:8081"
+
+  # Postgres with the Supabase auth stub + migrations, for `pytest -m db` (data on tmpfs).
+  #   docker compose --profile db up -d test-db
+  #   docker compose run --rm -e TEST_DATABASE_URL=postgresql://postgres@test-db:5432/postgres api uv run pytest -m db
+  test-db:
+    profiles: ["db"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ./supabase:/supabase:ro
+      - ./scripts/test_db_init.sh:/docker-entrypoint-initdb.d/10-curbcut.sh:ro
+    tmpfs:
+      - /var/lib/postgresql/data
 
   # One-off: validate supabase/migrations against a throwaway Postgres + RLS assertions.
   #   docker compose --profile tools run --rm migrations-check

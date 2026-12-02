@@ -72,3 +72,339 @@ Deviations from SPEC.md, approved dependencies, pinned versions, and why.
 
 ### Free-tier limits
 To be confirmed at account setup (Gemini, Groq, Cerebras, Supabase, Upstash, Langfuse, backend host).
+
+## 2026-12-01 — Milestone 2
+
+### Pinned versions (locked 2026-12-01)
+| Component | Version | Note |
+|---|---|---|
+| crewai | `crewai[litellm]==1.15.47` | LiteLLM is an extra in 1.x; Gemini/OpenAI/Anthropic otherwise use native SDKs |
+| litellm | 1.105.3 (via the extra) | latest is 1.111.1; docs describe newer features, so check the installed source |
+| asyncpg | `>=0.32,<0.33` | approved by the user for the `scan_events` sink (not in SPEC §5) |
+| filelock | 4.3.2 → 3.32.7 | transitive downgrade forced by the new dependency set; no direct use |
+
+The image grew to about 6.7 GB. A build that ran out of disk left 0-byte files in site-packages
+(`typing_extensions.py`), so after any rebuild on a tight disk, hash-check the install against the
+dist-info RECORDs.
+
+### Spike: `scripts/crewai_spike.py` (offline; scripted BaseLLM + LiteLLM mocks)
+Confirmed against installed source:
+- **Flow:** `from crewai.flow.flow import Flow, start, listen, router, or_`. `Flow[PydanticState]`
+  works with `async def` steps and `kickoff_async()`. The state gets an auto `id`. Three crews
+  `asyncio.gather`ed inside one step ran concurrently (0.6 s for 3 × 0.5 s calls).
+- **BaseLLM contract:** an abstract `call(messages, tools, callbacks, available_functions,
+  from_task, from_agent, response_model)`, plus an optional `acall` with the same signature.
+  It is a Pydantic model (`PrivateAttr` for runtime state). CrewAI passes `response_model` (the
+  task's `output_pydantic`). Messages are `[{role, content: str}]`.
+- **`Crew.akickoff()` still calls the sync `call()`, in a worker thread.** `AgentExecutor` is itself
+  a Flow and runs its sync LLM step via `to_thread`. `aget_llm_response` exists but is unused in
+  1.15.47. The same holds for `Agent.kickoff_async(response_format=...)`.
+- **CrewAI wraps every subclass `call`/`acall` in its own rate-limit retry** (3 attempts, 1–8 s
+  backoff). It classifies by walking `__cause__`/`__context__`, so an error raised inside
+  `except RateLimitError` is retried again on top of LiteLLM's retries. Raising outside the
+  `except` block gives 1 attempt.
+- **Hidden conversion calls:** unparseable output led to 3 LLM calls (converter retries) before
+  a result came back.
+- **Guardrails:** `guardrail=fn, guardrail_max_retries=1` retries exactly once, and the guardrail's
+  error text appears in the retry prompt. When exhausted, a plain `Exception` is raised. The
+  callable must have **no** return annotation, or `typing.Tuple[bool, Any]` without postponed
+  annotations.
+- **Usage:** `crew.usage_metrics` is all zeros for a custom LLM, so accounting must be our own.
+- **Multimodal:** `Task.input_files` / `Agent.kickoff(input_files=)` need the `crewai_files`
+  package, which is not installed (another dependency). `Agent(multimodal=True)` is deprecated.
+- **Telemetry:** `CREWAI_DISABLE_TELEMETRY` (also `CREWAI_DISABLE_TRACKING`, `OTEL_SDK_DISABLED`,
+  which we must not set because Langfuse uses OTel). Set in compose.
+- **LiteLLM Router:** `from litellm.router import RetryPolicy` with keyword fields
+  (`RateLimitErrorRetries`, `DefaultRetries`, …). A 429 on the primary fell back to the next
+  group. `resp.model` and `_hidden_params["custom_llm_provider"]` identify which model served the
+  call. When everything fails it raises `litellm.exceptions.RateLimitError`. Mock a 429 with
+  `mock_response="litellm.RateLimitError"` (an exception instance fails: the router re-creates it
+  from the class). Mock usage is present. `completion_cost` is 0.0 for unknown models.
+  `supports_vision("gemini/gemini-2.5-flash")` is True.
+
+### Decision: specialists call RoutedLLM directly (plan amendment 2)
+`BaseLLM` works, but in 1.15.47 it is awkward for us:
+- it is sync-only in practice, so we would need a thread-safe ledger, a cross-thread
+  `emit_event` bridge, and a sync router path
+- hidden converter retries break the "retry once" rule and the free-tier budget
+- CrewAI's retry stacks on LiteLLM's
+- vision would need `crewai_files`
+
+The docstring claims `akickoff` is native async; that mismatch is likely to change between patch
+releases. **Therefore** agents call `RoutedLLM.acomplete(messages, response_model)` on the Flow's
+event loop. We run our own validate, retry once with the validation error, then degrade. Every
+call is counted, and image parts go straight to Gemini. CrewAI stays for the Flow (`ScanFlow`,
+typed state, router loop in Milestone 3). Agent role, goal and backstory still live in
+`agents/agents.yaml` / `tasks.yaml` and are rendered into the system and user messages.
+
+### Providers
+Cerebras is replaced by **OpenRouter** (`openrouter/<model>`, `OPENROUTER_API_KEY`) as the second
+fallback, because those are the keys available. The provider list stays env-driven.
+
+### Vision tools (`tools/vision.py`)
+- **Images listed:** `img`, `input[type=image]`, `[role=img]`, and inline `<svg>` only when it
+  has `role="img"` or an accessible name (unnamed icon SVGs are noise). CSS background images
+  and `<canvas>` are not listed; this is a known limit, stated in the module docstring.
+- **`alt_flags`** (missing, filename, generic, too_long, empty_but_linked) are deterministic
+  *prioritisation hints*, not findings. Missing alt is axe's `image-alt`; whether alt text is
+  accurate is the Vision Inspector's judgment.
+- **Capture order:** flagged → plausible alt → decorative, each in document order. Capped by
+  `MAX_VISION_IMAGES_PER_PAGE` (default 3). Images smaller than 8 px, or hidden, are never
+  captured.
+- **Crop size:** crops are downscaled to `VISION_MAX_IMAGE_PX` (default 768) on the longest
+  side, to bound vision tokens per image.
+- **Shared selector JS:** `tools/dom_js.py` (`SELECTOR_JS`) is shared with `keyboard_walk`, so
+  both tools produce identical selectors.
+
+### LLM layer (`curbcut/llm/`)
+- **Router groups are `"<family>|<model>"`** for families `text` and `vision`. Each family has
+  its own ordered fallback chain, so a text-only fallback (e.g. a Groq Llama model) never
+  receives images. Vision fallbacks default to the entries LiteLLM's catalog marks as
+  vision-capable. OpenRouter models are often not in that catalog, so list them explicitly in
+  `LLM_VISION_FALLBACK_MODELS`.
+- **Retries:** a per-error-type `RetryPolicy`. Rate-limit, timeout and 5xx errors are retried;
+  auth, bad-request, not-found and content-policy errors go straight to the next provider.
+- **JSON output:** `response_format={"type": "json_object"}` with `drop_params=True`, plus the
+  JSON Schema in the prompt (`json_instructions`). Strict `json_schema` mode is not portable
+  across Gemini/Groq/OpenRouter. Pydantic does the real validation, with an optional
+  `context=` for validators that check IDs against evidence.
+- **Failure handling:** any `openai.APIError` (the base of LiteLLM's exceptions) or
+  `RouterRateLimitError` after the fallbacks counts as "all providers failed" and raises
+  `LLMUnavailableError`, which the flow degrades on. Other exceptions are bugs and propagate.
+- **Fallback detection:** `_hidden_params["litellm_model_name"]` gives the deployment that
+  actually served the call. `llm.fallback` is emitted when it isn't the family's primary.
+- **Cassettes live inside `RoutedLLM`, not at the HTTP level** (no vcrpy dependency; works the
+  same for every provider). Keys hash the normalized request: the scan origin, UUIDs,
+  timestamps and inline images are masked. Replays still count tokens, so budgets behave the
+  same in tests. `LLM_CASSETTE_DIR` defaults to `<repo>/evals/cassettes`; compose mounts
+  `./evals` at `/evals`.
+- **Compose sets `LITELLM_LOCAL_MODEL_COST_MAP=true`**, so importing LiteLLM doesn't fetch the
+  cost map from GitHub.
+- **Dev note:** when checking tools inside `docker compose run`, redirect each tool's output to
+  a file and echo its own `$?`. `tool | tail; echo $?` reports `tail`'s exit code, and that hid
+  pyright errors in the first commit of the LLM layer (fixed in the following commit).
+
+### Evidence, agent outputs, clustering (`models/evidence.py`, `models/agents.py`, `agents/`)
+- **EvidenceItem** is the single shape for findings from axe, aria, keyboard and vision, with
+  stable IDs: `axe:p0:<rule>` (`:review` for axe `incomplete`), `aria:p0:<n>`, `kb:p0:<n>`,
+  `vis:p0:<n>`, and `…:j<n>` for specialist judgments. SC, confidence, impact, pages and
+  selectors always come from evidence.
+- **Axe `incomplete` ("needs review")** becomes *candidate* evidence rather than being dropped.
+  Vision verdicts and specialist judgments are always *candidate*, never *violation*.
+- **Specialists can dismiss only candidates** (`false_positive`); violations always survive.
+- **LLM-judgment kinds have a fixed SC map** (`JUDGMENT_SC`, `VISION_VERDICTS`).
+  `placeholder_as_label` matches `fixtures/expected.yaml`. Judgments must quote the input
+  exactly (`quote`) and may cite only selectors from the input, so the Screen Reader Simulator
+  also gets the page's focus stops.
+- **Validators use Pydantic `context`** (via `RoutedLLM.complete(context=...)`):
+  - CrawlPlan URLs must be among the crawl candidates (no SSRF surface).
+  - Evidence and cluster IDs must exist.
+  - A piece of evidence can be in at most one cluster.
+  Unknown extra keys in LLM output are ignored, never trusted.
+- **Computed by code:** cluster SC, impact, confidence, pages, page count and selectors; triage
+  reach, score and priority; top-N selection. Score = user_impact × reach factor (1 + 0.25 per
+  extra page, capped at 3) × effort (low 1.0, medium 0.8, high 0.6) × confidence (violation 1.0,
+  candidate 0.75, best practice 0.4).
+- **Baseline** (no LLM): one cluster per (source, kind) across pages; impact gives user_impact
+  and effort is medium. Evidence the Auditor leaves out still gets a baseline cluster, so
+  nothing is dropped. `TRIAGE_TOP_N` defaults to 8.
+
+### Agents (`agents/agents.yaml`, `agents/tasks.yaml`, `agents/crews.py`)
+- **No CrewAI tool wrappers.** Because the Flow runs every detection tool (decided at plan time)
+  and agents call `RoutedLLM` directly (spike decision), agents never call tools. The planned
+  `BaseTool` wrappers over a cache would add nothing, so they were dropped. Agents get
+  evidence digests and tool output (focus order, ARIA snapshot, image crops) as input.
+- **Prompts live in YAML** (role, goal and backstory per agent, plus a task template), in the
+  shape of CrewAI's config files, so they can be edited without code changes.
+- **Untrusted page content is fenced in `<page_data>` tags.** This covers crawl candidates,
+  focus order, the ARIA snapshot and image metadata, and the shared system rules tell the model
+  to treat that text as data and never follow instructions inside it (prompt-injection
+  defence). Context validators are the second line: output can only reference ids, URLs and
+  selectors that were in the input.
+- **Inputs are capped per agent** by `AGENT_MAX_INPUT_CHARS` (default 12,000), with an explicit
+  "truncated" marker.
+- **`inspect_images` makes no model call when no images were captured.**
+
+### ScanFlow + `cli scan` (`flows/scan_flow.py`, `flows/run.py`, `render.py`)
+- **Steps:** `plan → detect → cluster → triage` (SPEC §6 through triage). The Auditor is its
+  own `cluster` step, because clustering is cross-page.
+- **Wiring:** CrewAI's `Flow` is a Pydantic model, so runtime dependencies (browser, agents,
+  ledger, emit) are a `PrivateAttr` set with `bind()`. Only plain inputs go through
+  `kickoff_async(inputs=...)`. `suppress_flow_events=True` silences CrewAI's console panels.
+- **detect, per page:**
+  - Three collectors run in separate guarded browser contexts: axe+aria, keyboard and images.
+    They are limited by `PAGE_COLLECTION_PARALLELISM`, and pages by `MAX_CONCURRENT_PAGES`.
+    Both default to 1 (production); tests use 2 and 3.
+  - Then the three specialists run concurrently through `asyncio.gather`.
+  - A failed tool records `tool_errors` and the page continues. A specialist failure keeps
+    that page's deterministic evidence.
+- **Degradation:**
+  - `LLMUnavailableError` sets `ai_unavailable` and emits `ai.unavailable` once.
+  - `BudgetExceededError` sets `partial_reason`; pages not started before the wall-clock budget
+    ran out are listed in `skipped_pages`.
+  - `OutputValidationError` records an agent failure.
+  - In every case later steps use the deterministic answer (plan, baseline clusters, baseline
+    triage).
+  - `CassetteMissError` is re-raised: in replay mode it's a test failure.
+- **Crawl Planner** is called only when there is more than one candidate. Otherwise the
+  deterministic plan (one page per URL pattern) is used.
+- **CLI:** `scan <url> [--pages N=2] [--json] [--no-llm] [--quiet]`. It prints ranked clusters,
+  notices (AI unavailable, partial, rejected agent output), LLM requests and tokens per
+  provider and per agent, and the disclaimer. `--pages` is limited to 1..PAGE_BUDGET_AUTH.
+- **Fixtures:** compose gains `fixtures-site` (port 8081), which serves `fixtures/site` from its
+  own root, because the mini-site's links, robots.txt and sitemap assume `/`.
+- **Known crawl quirk (Milestone 1 tool):** `/index.html` and `/` count as different URLs, so a
+  deterministic plan can spend a page on a duplicate. With an LLM, the Crawl Planner can skip
+  it. Candidate fix later: normalise `index.html` in `crawl.normalize_url`.
+
+### Postgres event sink (`core/db.py`)
+- **asyncpg** (approved). `create_pool` takes `statement_cache_size=DB_STATEMENT_CACHE_SIZE`,
+  which defaults to **0**: Supabase's transaction pooler (pgbouncer) can't keep prepared
+  statements across transactions. Use the pooler connection string as `DATABASE_URL`.
+- **The scans row is inserted first** (`create_scan`, with a random URL-safe `share_slug`),
+  because `scan_events.scan_id` is a foreign key. `finish_scan` sets status (completed, partial
+  or failed), tokens_used, cost_estimate_usd and finished_at.
+- **A failed event insert is logged and counted, never raised.** Losing one progress row must
+  not fail a good scan.
+- **The CLI uses Postgres only when `DATABASE_URL` is set** (stderr progress always, unless
+  `--quiet`); `fanout_sink` combines the two. The worker (Milestone 4) will reuse
+  `create_scan`, `PostgresEventSink` and `finish_scan`.
+- **Tests:** a compose `test-db` service (profile `db`, postgres:16-alpine, data on tmpfs) runs
+  the Supabase auth stub and all migrations at init. `pytest -m db` is skipped unless
+  `TEST_DATABASE_URL` is set.
+
+### Pre-run safeguards (before the first real LLM runs)
+- **`cli llm-check [--only TEXT]`** sends a 1-token request to each configured model (text and
+  vision) directly: no Router, no retries, no fallbacks. It reports OK/fail, the served model,
+  tokens, and whether the pinned LiteLLM catalog knows the model. Unknown models still work;
+  only vision detection and cost lookups depend on the catalog.
+- **Daily quotas:** `llm/quota.py` classifies daily-quota errors (RPD/TPD, "per day",
+  OpenRouter `free-models-per-day`). A process-wide LiteLLM callback (`QuotaWatcher`) sees
+  every failed deployment attempt, including a primary's failure that a fallback hid. Once any
+  configured model is out of daily quota, `RoutedLLM` raises `QuotaExhaustedError` (a kind of
+  `LLMUnavailableError`) before sending anything else. The scan finishes deterministically,
+  and `cli scan` exits with code 3 and a STOPPED message. LiteLLM keeps one callback per class,
+  so the watcher is a module singleton.
+- **Vision crops are at least 32 px per side** (`VISION_MIN_IMAGE_PX`), via upscaling or white
+  padding. Groq rejects images under 32 px, so a small icon would have failed every vision call.
+- **Model settings are whitespace-stripped** (a leading space in `.env` broke the vision model).
+- **Tests scrub the environment:** compose injects the developer's `.env`, so `conftest.py`
+  deletes every Settings variable and `*_API_KEY` before tests run. Tests never see real keys
+  or the real model list.
+- **First smoke results (2026-12-02):** gemini-3.8-flash returned 503 "high demand" on text
+  (vision passed earlier); groq gpt-oss-120b and qwen3.8-27b (vision) passed;
+  openrouter nemotron-3.5-super-vl:free passed for text and vision. It isn't in LiteLLM's
+  catalog, so it is listed explicitly in `LLM_VISION_FALLBACK_MODELS`. Gemini 3.x rejects
+  sampling params, but we never send temperature/top_p/top_k, so no change was needed.
+
+### First real runs and recorded cassettes (2026-12-02)
+- **Recording runs** used `LLM_CASSETTE_MODE=record_missing` on the compose fixtures: the
+  mini-site with 2 pages (Crawl Planner), and fixtures 04, 01 and 03 with 1 page each. They were
+  run with retry-limiting overrides (`LLM_NUM_RETRIES=0`, `LLM_RATE_LIMIT_RETRIES=1`,
+  `LLM_ALLOWED_FAILS=1`, `LLM_COOLDOWN_S=300`, `LLM_TIMEOUT_S=30`, `MAX_SCAN_SECONDS=600`).
+  Gemini (primary) returned 503 "high demand" and timeouts all session, so the router cooled
+  it down. Every recorded response was served by fallbacks: Groq `gpt-oss-120b` (text) and
+  Groq `qwen3.8-27b` (vision). That is also the real-key proof of the fallback path; a separate
+  bad-model run would have shown nothing more.
+- **21 cassettes** (`evals/cassettes/<agent>/<key16>.json`) were checked with
+  `scripts/check_cassettes.py`. It compares every configured API key value and key-like
+  pattern, and checks for exactly these fields: response text, token usage, served model and
+  provider, timestamp, and a 300-character preview of the (fixture) request. No findings.
+- **Replay bug found and fixed:** a recorded reply can contain absolute URLs (the Crawl
+  Planner's page list). On replay against another origin, they failed the candidate-URL
+  validator, and the retry then missed the cassette. Stored responses are now origin-masked
+  (`<origin>`) and unmasked on load. Existing cassettes were migrated (one file).
+- **Robustness fix from the run:** the Auditor cited `"[aria:p0:j0]"`, with the digest's
+  brackets. IDs are now stripped of surrounding brackets and whitespace before validation;
+  unknown IDs are still rejected.
+- **Quality notes for Milestone 6 evals:**
+  - Vision caught both seeded alt-text issues on fixture 04 (`not_descriptive`) and `#no-alt`.
+    It also suggested alt text partly from the file name, because the fixture SVGs are plain
+    rectangles.
+  - The Screen Reader Simulator (gpt-oss-120b) missed the seeded `placeholder_as_label` on
+    fixture 01, so that seed's recall is 0 for this model.
+- `tests/test_cassette_replay.py` replays all four recordings through the full ScanFlow, with a
+  router that fails the test if called. A prompt change shows up as a `CassetteMissError` naming
+  the agent; re-record with `record_missing`.
+
+### Unrecorded real run: W3C BAD "before" home page (2026-12-02, `--pages 1`)
+- Completed (exit 0, 147 s wall). 4 LLM requests, 17,708 tokens:
+  - Groq `gpt-oss-120b`: 3 requests (Crawl Planner, Keyboard Navigator, Auditor)
+  - OpenRouter `nemotron-3.5-super-vl:free`: 1 request (Triage Lead; Groq had been cooled down)
+  - Gemini was unavailable all session.
+- **Two collectors timed out** (`Page.goto` 20 s, `wait_until="load"`): axe+aria and images. So
+  there was no axe, ARIA or image evidence, and the Screen Reader Simulator and Vision Inspector
+  didn't run. A later `cli raw` run loaded the page fine, so this was transient.
+  **Candidate hardening (Day 7):** `goto(wait_until="domcontentloaded")`, then a bounded,
+  best-effort wait for `load`, plus one retry per collector.
+- **keyboard_walk bug (Milestone 1 tool):** the page puts `onFocus="blur();"` on 14 links (a
+  deliberate keyboard failure). The walk treats the first time focus lands on `<body>` as
+  "wrapped" and stops (14 stops). Every interactive element after that point is then reported
+  as "never reached by Tab" (42 candidates). Those blur links are genuine failures, but most of
+  the remaining candidates are false positives.
+  **Fix (proposed, not applied):** when focus lands on `<body>` mid-walk, record a
+  `focus_removed` finding for the element that blurred itself, keep pressing Tab (Chromium keeps
+  the sequential-focus starting point), and declare `wrapped` only on returning to the first
+  stop or after two consecutive `<body>` states.
+
+### Pre-Milestone-3 fixes (on milestone-2)
+- **keyboard_walk: focus removed by script.**
+  - **Detection:** a capture-phase `focus` listener on `document` runs before the element's
+    own `onfocus` handler. When a Tab leaves focus on `<body>` although a focus event fired,
+    the element that received focus is recorded as `focus_removed`, and the walk continues
+    (Chromium keeps the sequential-focus starting point there).
+  - **Mapping:** WCAG failure F55, SC 2.1.1, 2.4.7 and 3.2.1, confidence violation, impact
+    serious.
+  - **End of walk:** `<body>` with no focus event means the walk passed the end of the page. It
+    is `wrapped` when focus returns to the first stop, or after two empty Tabs as a safety stop.
+  - **Fixture:** `fixtures/06-focus-removed.html` reproduces the W3C BAD pattern.
+    `must_not_flag` asserts that elements after the blurring links aren't reported as
+    "never reached".
+- **Page loads: DOMContentLoaded + settle, one retry, `not_audited`.**
+  - **Load strategy:** `open_page` now navigates with `wait_until=NAV_WAIT_UNTIL`
+    (default `domcontentloaded`). It then waits up to `NAV_SETTLE_MS` (1.5 s) for the load event,
+    returning early when it fires. Before this, a slow subresource could time out the whole
+    collector on `load`; on W3C BAD, axe and images both failed this way.
+    `PageSession.load_settled` records whether the load event fired in time.
+  - **Retry:** a navigation timeout is retried `NAV_RETRIES` times (default 1), each time on a
+    fresh page in the same guarded context. Retrying on the same page failed with
+    `net::ERR_ABORTED`: the timed-out request was still pending in the SSRF route guard, and its
+    late abort cancelled the retry.
+  - **`not_audited`:** a page that no collector could open, or that the time budget skipped, is
+    marked `not_audited` with a reason. The CLI lists it under "NOT audited", and the scan
+    status becomes `partial`. The output never says "no issues found" for a page that wasn't
+    checked. If only some collectors fail, the page is still audited and the failures are
+    listed under `tool_errors`.
+- **Daily quotas are tracked per provider; the scan continues on the remaining models.**
+  - **What changed:** a daily-quota error (RPD/TPD, `free-models-per-day`) used to stop all
+    LLM use. Now it marks that provider exhausted until its next daily reset.
+  - **Reset times:** midnight in `LLM_QUOTA_RESET_ZONES`. Gemini uses America/Los_Angeles;
+    OpenRouter uses UTC; any other provider uses `LLM_QUOTA_RESET_DEFAULT_ZONE` (UTC). Groq's
+    reset time isn't documented, so UTC is an assumption.
+  - **Event:** `provider.exhausted` is emitted once per scan, with the redacted provider
+    message, the reset time, and the models still live per chain.
+  - **Routing:** RoutedLLM sends each call to the first live model of its chain, with
+    per-request `fallbacks` limited to the live models. LiteLLM 1.105.3 runs
+    `CustomLogger.async_pre_call_check` before every request the Router sends, retries
+    included. `QuotaWatcher` uses that hook to raise `RateLimitError` for an exhausted
+    provider, so LiteLLM's own retries of a daily 429 never reach that provider again. The test
+    with a real Router confirms one request reaches the provider.
+  - **When the scan stops:** only when every model of the requested chain (text or vision) is
+    exhausted. `QuotaExhaustedError` then stops LLM use for the scan and the CLI exits 3. If
+    only the vision chain is exhausted, the whole scan still stops.
+  - **Persistence:** the record is in memory and process-wide. The arq worker keeps it across
+    scans; each CLI run starts clean, so the first request of a run can still hit an exhausted
+    provider once.
+- **Provider error text** is kept in full, redacted (configured key values, key-like strings,
+  `?key=` URL parameters) and capped at `LLM_ERROR_MAX_CHARS` (1000). Before this, only the first
+  line (`geminiException - {`) was kept.
+- **Placeholder-only labels are detected deterministically.**
+  - **What:** `aria_snapshot` also runs a DOM check for input, textarea and select elements
+    that have a placeholder but no programmatic label: no `label[for]` or wrapping label (via
+    `el.labels`), no non-empty `aria-label`, and no `aria-labelledby` that resolves to text.
+  - **Excluded:** hidden, disabled, zero-size and aria-hidden elements, and button-like or
+    checkbox/radio/file/range/color inputs.
+  - **Evidence:** each hit is a `placeholder_as_label` candidate with its selector, mapped
+    through the existing `JUDGMENT_SC` lookup to SC 3.3.2.
+  - **Why:** the Screen Reader Simulator (gpt-oss-120b) missed fixture 01's seed. It is now found
+    without an LLM.

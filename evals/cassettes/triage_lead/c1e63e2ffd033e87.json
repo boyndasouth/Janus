@@ -1,0 +1,12 @@
+{
+  "key": "c1e63e2ffd033e87803af398447d517094ce1b9501135e4532874614ad1c4ccc",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":5,\"fix_effort\":\"medium\",\"rationale\":\"Focus trap stops keyboard users from leaving the modal, blocking task completion; fixing requires adding proper focus‑management (e.g., handling Escape and moving focus out).\"},{\"cluster_id\":\"c2\",\"user_impact\":4,\"fix_effort\":\"low\",\"rationale\":\"Missing focus indicator makes it impossible for keyboard users to see which navigation link is active, hindering navigation; a simple CSS :focus style resolves it.\"},{\"cluster_id\":\"c3\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"Ambiguous link text ‘archive’ confuses screen‑reader users; updating the link text to be descriptive is a quick content edit.\"}],\"merges\":[]}",
+  "prompt_tokens": 983,
+  "completion_tokens": 647,
+  "recorded_at": "2026-12-02T03:56:26.775801Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Modal focus trap prevents exiting | impact critical | violation | SC 2.1.2 | reach 1 | sources keyboard | evidence kb:p0:0 | root cause: Keyboard focus is confined to the modal dialog because the page does"
+}

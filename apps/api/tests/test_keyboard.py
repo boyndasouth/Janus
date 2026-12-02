@@ -108,6 +108,23 @@ async def test_walk_shapes(walks: dict[str, KeyboardWalkResult]) -> None:
     ]
 
 
+@pytest.mark.browser
+async def test_focus_removed_does_not_end_the_walk(walks: dict[str, KeyboardWalkResult]) -> None:
+    """W3C BAD pattern: links with onFocus="blur()" must not stop the walk early."""
+    walk = walks["06-focus-removed.html"]
+    assert walk.ended_by == "wrapped"
+    assert [s.selector for s in walk.stops] == [
+        "#nav-start",
+        "#nav-events",
+        "#story-link",
+        "#q",
+        "#go",
+    ]
+    removed = sorted(s for i in walk.issues if i.kind == "focus_removed" for s in i.selectors)
+    assert removed == ["#nav-news", "#nav-tickets"]
+    assert not [i for i in walk.issues if i.kind == "unreachable_interactive"]
+
+
 # ---- edge cases on inline pages --------------------------------------------------------
 
 

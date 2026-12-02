@@ -16,7 +16,9 @@ import yaml
 from playwright.async_api import Page
 
 from curbcut.core.config import Settings
+from curbcut.models.agents import JUDGMENT_SC
 from curbcut.models.aria import AriaIssue, AriaNode, AriaSnapshotResult, Heading, Landmark
+from curbcut.tools.dom_js import SELECTOR_JS
 
 _LINE = re.compile(
     r"^(?P<role>[a-zA-Z][\w-]*)"
@@ -223,10 +225,57 @@ def analyze(
     return headings, landmarks, issues
 
 
+# Form fields whose only label is placeholder text: no label[for], no wrapping <label>
+# (both via el.labels), no non-empty aria-label, no aria-labelledby that resolves to text.
+_PLACEHOLDER_JS = (
+    "() => {"
+    + SELECTOR_JS
+    + r"""
+  const SKIP = new Set(['hidden', 'submit', 'button', 'reset', 'image', 'checkbox', 'radio',
+                        'file', 'range', 'color']);
+  const text = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  const out = [];
+  for (const el of document.querySelectorAll('input, textarea, select')) {
+    const type = (el.getAttribute('type') || 'text').toLowerCase();
+    if (el.tagName === 'INPUT' && SKIP.has(type)) continue;
+    const placeholder = text(el.getAttribute('placeholder'));
+    if (!placeholder || el.disabled) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || el.closest('[aria-hidden="true"]')) continue;
+    if (el.labels && [...el.labels].some((l) => text(l.textContent))) continue;
+    if (text(el.getAttribute('aria-label'))) continue;
+    const ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+    if (ids.some((id) => text(document.getElementById(id)?.textContent))) continue;
+    out.push({ selector: sel(el), tag: el.tagName.toLowerCase(), placeholder });
+  }
+  return out;
+}"""
+)
+
+
+async def placeholder_only_labels(page: Page) -> list[AriaIssue]:
+    found = cast(list[dict[str, str]], await page.evaluate(_PLACEHOLDER_JS))
+    return [
+        AriaIssue(
+            kind="placeholder_as_label",
+            name=f["placeholder"],
+            selector=f["selector"],
+            wcag_sc=list(JUDGMENT_SC["placeholder_as_label"]),
+            confidence="candidate",
+            detail=(
+                f"The {f['tag']} {f['selector']} is labelled only by its placeholder "
+                f'"{f["placeholder"]}", which disappears while typing and isn\'t a label.'
+            ),
+        )
+        for f in found
+    ]
+
+
 async def aria_snapshot(page: Page, *, settings: Settings) -> AriaSnapshotResult:
     raw = await page.aria_snapshot(mode="default")
     tree = parse_aria_snapshot(raw)
     headings, landmarks, issues = analyze(tree, settings=settings)
+    issues = issues + await placeholder_only_labels(page)
     return AriaSnapshotResult(
         url=page.url, raw=raw, tree=tree, headings=headings, landmarks=landmarks, issues=issues
     )

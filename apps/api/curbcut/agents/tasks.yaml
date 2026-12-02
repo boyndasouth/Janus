@@ -1,0 +1,107 @@
+# Task templates (Python str.format placeholders). Untrusted page content is always passed
+# inside <page_data> tags; the system rules tell the model to treat it as data.
+
+crawl_planner: |-
+  Start URL: {start_url}
+  Page budget: {page_budget} pages (you may choose fewer).
+  These pages are required and must be included: {required}
+
+  Candidate pages, one per line as "url | template pattern | where it was found":
+  <page_data>
+  {candidates}
+  </page_data>
+
+  Pick pages only from the candidate list. Prefer one page per distinct template pattern;
+  skip near-duplicates (e.g. many blog posts). For each page give a short reason and your guess
+  of its template (e.g. "home", "article", "listing", "form").
+
+keyboard_navigator: |-
+  Page: {url}
+
+  Automated keyboard findings (evidence):
+  {evidence}
+
+  Tab order recorded by the walk, one stop per line as
+  "index | selector | role | accessible name | focus indicator":
+  <page_data>
+  {focus_order}
+  </page_data>
+
+  1. For each finding worth reporting, write one entry in "findings": cite its evidence id(s),
+     a short title, and what a keyboard user experiences. Set false_positive=true only for a
+     *candidate* finding you are confident is fine in context.
+  2. Only if the tab order clearly jumps around the page in a confusing way, add a "judgments"
+     entry of kind "illogical_focus_order", quoting the stops involved exactly as written above
+     and listing their selectors.
+  Report nothing you cannot point to in the input.
+
+screen_reader_simulator: |-
+  Page: {url}
+
+  Automated accessibility-tree findings (evidence):
+  {evidence}
+
+  Accessibility tree (Playwright ARIA snapshot):
+  <page_data>
+  {snapshot}
+  </page_data>
+
+  Focusable elements, one per line as "selector | role | accessible name":
+  <page_data>
+  {controls}
+  </page_data>
+
+  1. For each finding worth reporting, write one entry in "findings": cite its evidence id(s),
+     a short title, and what a screen reader user hears or misses. Set false_positive=true only
+     for a *candidate* finding you are confident is fine in context.
+  2. Add "judgments" only for problems the evidence does not already cover, using these kinds:
+     placeholder_as_label (a form field whose only label is placeholder text),
+     ambiguous_link_text (link text meaningless out of context),
+     aria_misuse (ARIA role/state contradicting the element), heading_not_descriptive.
+     Each judgment must quote the snapshot text exactly and may list selectors only from the
+     focusable-elements list.
+  Report nothing you cannot point to in the input.
+
+vision_inspector: |-
+  Page: {url}
+
+  The images below are attached in this order. For each: its selector, its current text
+  alternative, and nearby context.
+  <page_data>
+  {images}
+  </page_data>
+
+  For every attached image, return one entry with: the selector, what the image actually shows
+  (description), a verdict, a rationale, and a suggested_alt when the current alt is missing,
+  not descriptive or inaccurate ("" when the image is purely decorative).
+  Verdicts: ok, decorative_ok, missing, not_descriptive (e.g. a file name or "image"),
+  inaccurate, should_be_decorative, decorative_but_meaningful, image_of_text.
+  Describe only what you can see in the attached image.
+
+auditor: |-
+  Site: {site}
+  Pages audited:
+  {pages}
+
+  Automated findings across all pages (evidence):
+  {evidence}
+
+  Group the evidence into clusters by root cause. Put findings that share a cause in one
+  cluster even across pages (for example the same unlabeled search button in every page
+  header). Keep unrelated problems in separate clusters. Each evidence id may appear in at most
+  one cluster; you may leave best-practice items unclustered. For each cluster give a short,
+  plain-language title and the likely root cause.
+
+triage_lead: |-
+  Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):
+  {clusters}
+
+  Specialist notes on what users experience:
+  {notes}
+
+  For each cluster, rate user_impact from 1 (cosmetic) to 5 (blocks a task for some users) and
+  fix_effort (low = one attribute or CSS rule, medium = markup change in one component,
+  high = redesign or content work), with a one-sentence rationale.
+  If two clusters describe the same underlying problem (for example an axe image-alt cluster
+  and a vision alt-text cluster on the same images), add a merge from the weaker cluster into
+  the stronger one.

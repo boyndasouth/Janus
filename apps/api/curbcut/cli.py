@@ -1,9 +1,13 @@
 """CurbCut CLI.
 
     python -m curbcut.cli raw <url> [--json] [--max-tabs N]
+    python -m curbcut.cli scan <url> [--pages N] [--json] [--no-llm]
+    python -m curbcut.cli llm-check [--only TEXT]
 
 `raw` runs the deterministic tools (SSRF validation, axe, aria snapshot, keyboard walk) on one
-page and prints the raw findings. No LLMs. `scan` (full agent pipeline) arrives in Milestone 2.
+page and prints the raw findings. No LLMs.
+`scan` runs the ScanFlow (crawl plan, detection, specialists, clustering, triage) and prints the
+ranked issue clusters plus LLM usage per provider and per agent.
 """
 
 from __future__ import annotations
@@ -17,21 +21,22 @@ from typing import TextIO
 from pydantic import BaseModel, ConfigDict
 
 from curbcut.core.config import Settings, get_settings
-from curbcut.core.events import EventSink, ScanEvent, emit_event, set_event_sink
+from curbcut.core.db import PostgresEventSink, create_pool, create_scan, finish_scan
+from curbcut.core.events import EventSink, ScanEvent, emit_event, fanout_sink, set_event_sink
 from curbcut.core.ssrf import UrlRejectedError
+from curbcut.flows.run import run_scan, scan_status
+from curbcut.llm.smoke import check_models, render_checks
 from curbcut.models.aria import AriaSnapshotResult
 from curbcut.models.axe import AxeResult
 from curbcut.models.keyboard import KeyboardWalkResult
+from curbcut.models.scan import ScanState
+from curbcut.render import DISCLAIMER, render_scan
 from curbcut.tools.aria import aria_snapshot
 from curbcut.tools.axe import run_axe
 from curbcut.tools.browser import launch_browser, open_page
 from curbcut.tools.keyboard import keyboard_walk
 
-DISCLAIMER = (
-    "Automated checks find only part of accessibility problems. These results are not a "
-    "conformance claim; manual review (screen readers, captions, cognitive load, meaningful "
-    "sequence, and more) is still required."
-)
+__all__ = ["DISCLAIMER", "main", "raw_audit", "render"]
 
 
 class RawReport(BaseModel):
@@ -133,7 +138,51 @@ def _stderr_sink(stream: TextIO) -> EventSink:
     return sink
 
 
+async def scan_command(
+    url: str,
+    *,
+    settings: Settings,
+    page_budget: int,
+    scan_id: str,
+    use_llm: bool,
+    progress: EventSink | None,
+) -> ScanState:
+    """run_scan, plus the scans row and scan_events rows when DATABASE_URL is set."""
+    sinks = [progress] if progress else []
+    if not settings.database_url:
+        set_event_sink(fanout_sink(*sinks) if sinks else None)
+        return await run_scan(
+            url, settings=settings, page_budget=page_budget, scan_id=scan_id, use_llm=use_llm
+        )
+    pool = await create_pool(settings)
+    try:
+        await create_scan(pool, scan_id=scan_id, start_url=url, page_budget=page_budget)
+        set_event_sink(fanout_sink(*sinks, PostgresEventSink(pool)))
+        try:
+            state = await run_scan(
+                url, settings=settings, page_budget=page_budget, scan_id=scan_id, use_llm=use_llm
+            )
+        except Exception as exc:
+            await finish_scan(
+                pool, scan_id=scan_id, status="failed", error=f"{type(exc).__name__}: {exc}"[:500]
+            )
+            raise
+        usage = state.usage
+        await finish_scan(
+            pool,
+            scan_id=scan_id,
+            status="partial" if scan_status(state) == "partial" else "completed",
+            tokens_used=state.tokens_used,
+            cost_estimate_usd=usage.total.cost_usd if usage else 0.0,
+        )
+        return state
+    finally:
+        set_event_sink(None)
+        await pool.close()
+
+
 def main(argv: list[str] | None = None) -> int:
+    settings = get_settings()
     parser = argparse.ArgumentParser(prog="curbcut")
     sub = parser.add_subparsers(dest="command", required=True)
     raw = sub.add_parser("raw", help="Run deterministic checks on one page (no LLM).")
@@ -141,25 +190,62 @@ def main(argv: list[str] | None = None) -> int:
     raw.add_argument("--json", action="store_true", help="Print the full RawReport as JSON.")
     raw.add_argument("--max-tabs", type=int, default=None)
     raw.add_argument("--quiet", action="store_true", help="Do not print progress events.")
+    scan = sub.add_parser("scan", help="Run the agent pipeline through triage.")
+    scan.add_argument("url")
+    scan.add_argument(
+        "--pages",
+        type=int,
+        default=2,
+        help=f"Page budget, 1-{settings.page_budget_auth} (default 2).",
+    )
+    scan.add_argument("--json", action="store_true", help="Print the full scan state as JSON.")
+    scan.add_argument("--no-llm", action="store_true", help="Deterministic checks only.")
+    scan.add_argument("--quiet", action="store_true", help="Do not print progress events.")
+    check = sub.add_parser("llm-check", help="1-token smoke test of every configured model.")
+    check.add_argument("--only", help="Check only models whose name contains this text.")
     args = parser.parse_args(argv)
 
-    if not args.quiet:
-        set_event_sink(_stderr_sink(sys.stderr))
+    if args.command == "llm-check":
+        checks = asyncio.run(check_models(settings, only=args.only))
+        print(render_checks(checks))
+        return 0 if all(c.ok for c in checks) else 1
+
+    if args.command == "scan" and not 1 <= args.pages <= settings.page_budget_auth:
+        parser.error(f"--pages must be between 1 and {settings.page_budget_auth}")
+    progress = None if args.quiet else _stderr_sink(sys.stderr)
+    set_event_sink(progress)
+    scan_id = str(uuid.uuid4())
     try:
-        report = asyncio.run(
-            raw_audit(
-                args.url,
-                settings=get_settings(),
-                scan_id=str(uuid.uuid4()),
-                max_tabs=args.max_tabs,
+        if args.command == "raw":
+            report = asyncio.run(
+                raw_audit(args.url, settings=settings, scan_id=scan_id, max_tabs=args.max_tabs)
             )
-        )
+            print(report.model_dump_json(indent=2) if args.json else render(report))
+        else:
+            state = asyncio.run(
+                scan_command(
+                    args.url,
+                    settings=settings,
+                    page_budget=args.pages,
+                    scan_id=scan_id,
+                    use_llm=not args.no_llm,
+                    progress=progress,
+                )
+            )
+            print(state.model_dump_json(indent=2) if args.json else render_scan(state))
+            if state.quota_exhausted:
+                print(
+                    "STOPPED: every model in an LLM chain is out of daily quota (providers: "
+                    + ", ".join(sorted(state.quota_exhausted))
+                    + "). No further LLM calls were made in this scan.",
+                    file=sys.stderr,
+                )
+                return 3
     except UrlRejectedError as exc:
         print(f"error: {exc.code}: {exc.message}", file=sys.stderr)
         return 2
     finally:
         set_event_sink(None)
-    print(report.model_dump_json(indent=2) if args.json else render(report))
     return 0
 
 
