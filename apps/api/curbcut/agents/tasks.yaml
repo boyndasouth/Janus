@@ -105,3 +105,54 @@ triage_lead: |-
   If two clusters describe the same underlying problem (for example an axe image-alt cluster
   and a vision alt-text cluster on the same images), add a merge from the weaker cluster into
   the stronger one.
+
+fix_author: |-
+  Write a fix for each issue below. Each issue lists the elements you may change (inside
+  <page_data>), the patch types allowed for it, and the findings the fix must remove.
+
+  {issues}
+
+  Patch types:
+  - "attr": set or remove attributes on one element. Use for names (aria-label,
+    aria-labelledby pointing at existing visible text), lang, removing a harmful attribute
+    such as onfocus="blur()", tabindex, or alt text.
+  - "html": replace one element with after_html, which must be exactly ONE element (no
+    siblings, no text outside it). Only for elements shown as "full element". Keep its id,
+    classes, other attributes, event handlers and content unless the fix needs them changed.
+  - "css": one or more plain rules whose selectors are selectors you were shown, optionally
+    with a pseudo-class such as :focus-visible. Use for colour contrast and focus indicators.
+
+  Rules:
+  - Prefer native HTML over ARIA: turn a clickable div into a <button type="button">, not
+    role="button". Never add a role that a native element provides.
+  - To label a form control, wrap it: <label>Visible text <input …></label> (an html edit of
+    the input), or point aria-labelledby at an id of existing visible text (an attr edit).
+    Never insert a <label> next to the input: that is two elements and will be rejected.
+  - Never hide a problem: no aria-hidden, role="presentation"/"none", hidden, inert,
+    tabindex="-1" on controls, display:none, visibility:hidden or opacity:0, and never remove
+    an image or control.
+  - Alt text: use exactly the "alt to use" text the Vision Inspector gave for that image. If
+    there is none, put the issue in cannot_fix.
+  - Label and link wording: prefer text that already appears on the page (nearby text,
+    placeholder, title). Keep names short.
+  - Colour contrast: change only color or background-color on the shown selector; keep the
+    design close to the original.
+  - Focus indicators: add a visible outline (for example `outline: 3px solid <a colour
+    from the page>` with `outline-offset: 2px`) on :focus-visible.
+  - No <script>, <style> or <iframe>, no new event handler attributes, no javascript: URLs.
+  - Use only selectors and page numbers from <page_data>. Use one patch_type per issue.
+  - If a previous attempt was rejected, read the Verifier's reason and change the approach.
+  - If an issue can't be fixed with these patch types (it needs a script, a design decision
+    or content only the site owner has), put it in cannot_fix with a short reason.
+
+  Example output:
+  {{"fixes": [
+    {{"cluster_id": "c2", "patch_type": "html", "rationale": "Wrap the input in a label using
+      the visible text next to it.", "html_edits": [{{"page_index": 0, "selector": "#email",
+      "after_html": "<label>Email <input id=\"email\" type=\"email\"></label>"}}]}},
+    {{"cluster_id": "c4", "patch_type": "css", "rationale": "Restore a visible focus ring.",
+      "css": "#nav-home:focus-visible {{ outline: 3px solid #1a4fa0; outline-offset: 2px; }}"}},
+    {{"cluster_id": "c5", "patch_type": "attr", "rationale": "Stop the link from discarding
+      focus.", "attr_edits": [{{"page_index": 0, "selector": "#nav-news",
+      "remove": ["onfocus"]}}]}}],
+   "cannot_fix": [{{"cluster_id": "c7", "reason": "The focus trap is created by a script."}}]}}

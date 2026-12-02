@@ -19,6 +19,7 @@ import yaml
 from pydantic import BaseModel
 
 from curbcut.agents.evidence import digest
+from curbcut.agents.fix_author import FixRequest, fix_context, render_requests
 from curbcut.core.config import Settings
 from curbcut.llm.client import EmitFn, LLMResult, Messages, RoutedLLM, json_instructions
 from curbcut.llm.errors import LLMError
@@ -37,6 +38,7 @@ from curbcut.models.aria import AriaSnapshotResult
 from curbcut.models.crawl import CrawlResult
 from curbcut.models.evidence import EvidenceItem
 from curbcut.models.keyboard import KeyboardWalkResult
+from curbcut.models.remediation import FixAuthorOutput
 from curbcut.models.vision import CapturedImage, ImageCapture
 
 _DIR = Path(__file__).resolve().parent
@@ -304,5 +306,21 @@ class Agents:
             response_model=TriageDraft,
             context={"cluster_ids": {c.id for c in clusters}},
             summary={"clusters": len(clusters)},
+        )
+        return result.value
+
+    # ---- Crew C: remediation -----------------------------------------------------------
+
+    async def author_fixes(self, requests: list[FixRequest]) -> FixAuthorOutput:
+        """One Fix Author call for a batch of issues; validated against what it was shown."""
+        result = await self._run(
+            "fix_author",
+            inputs={"issues": render_requests(requests, self._settings)},
+            response_model=FixAuthorOutput,
+            context={"fix_context": fix_context(requests, self._settings)},
+            summary={
+                "issues": [r.cluster.id for r in requests],
+                "retries": sum(r.previous is not None for r in requests),
+            },
         )
         return result.value

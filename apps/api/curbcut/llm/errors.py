@@ -33,9 +33,12 @@ class QuotaExhaustedError(LLMUnavailableError):
 
 
 class BudgetExceededError(LLMError):
-    """The scan hit MAX_TOKENS_PER_SCAN or MAX_SCAN_SECONDS before this call."""
+    """The scan hit MAX_TOKENS_PER_SCAN, MAX_SCAN_SECONDS or MAX_LLM_REQUESTS_PER_SCAN before
+    this call."""
 
-    def __init__(self, kind: Literal["tokens", "time"], used: float, limit: float) -> None:
+    def __init__(
+        self, kind: Literal["tokens", "time", "requests"], used: float, limit: float
+    ) -> None:
         super().__init__(f"scan {kind} budget exceeded ({used:g} of {limit:g})")
         self.kind = kind
         self.used = used

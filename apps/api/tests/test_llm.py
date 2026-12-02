@@ -248,6 +248,20 @@ async def test_time_budget() -> None:
     assert info.value.kind == "time"
 
 
+async def test_request_budget_counts_failures_and_retries() -> None:
+    ledger = TokenLedger(max_tokens=None, max_seconds=None, max_requests=3)
+    assert ledger.requests_left() == 3
+    ledger.record(agent="a", provider="p", model="p/m", prompt_tokens=1, completion_tokens=1)
+    ledger.record_failure(agent="a")
+    assert ledger.requests == 2 and ledger.requests_left() == 1
+    ledger.check()
+    ledger.record(agent="a", provider="p", model="p/m", prompt_tokens=1, completion_tokens=1)
+    with pytest.raises(BudgetExceededError) as info:
+        ledger.check()
+    assert info.value.kind == "requests"
+    assert TokenLedger(max_tokens=None, max_seconds=None).requests_left() is None
+
+
 def test_ledger_breakdowns() -> None:
     ledger = TokenLedger(max_tokens=None, max_seconds=None)
     ledger.record(

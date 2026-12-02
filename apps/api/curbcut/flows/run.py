@@ -40,7 +40,9 @@ async def run_scan(
     scan_id = scan_id or str(uuid.uuid4())
     await validate_url(url, settings=settings, resolver=resolver)
     ledger = TokenLedger(
-        max_tokens=settings.max_tokens_per_scan, max_seconds=settings.max_scan_seconds
+        max_tokens=settings.max_tokens_per_scan,
+        max_seconds=settings.max_scan_seconds,
+        max_requests=settings.max_llm_requests_per_scan,
     )
 
     agents: Agents | None = None
