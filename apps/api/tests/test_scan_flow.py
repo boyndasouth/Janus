@@ -19,6 +19,8 @@ from curbcut.cli import main
 from curbcut.core.config import Settings
 from curbcut.core.ssrf import UrlRejectedError
 from curbcut.flows.run import run_scan, scan_status
+from curbcut.llm.quota import WATCHER
+from curbcut.llm.router import Family, chains, group_name, provider_of
 from curbcut.models.scan import ScanState
 from curbcut.render import render_scan
 from tests.llm_fakes import Events, model_response
@@ -360,3 +362,110 @@ async def test_time_budget_skip_is_not_audited(
     assert page.not_audited_reason == "scan time budget exceeded before this page"
     assert state.skipped_pages == [page.url]
     assert "scan time budget exceeded before this page" in render_scan(state)
+
+
+# ---- daily quotas: continue on the remaining providers, stop only when a chain is empty --
+
+
+class QuotaRouter:
+    """Emulates LiteLLM's Router: walks [model, *fallbacks]; a provider in `out_of_quota`
+    fails with a daily quota the first time (seen by the process-wide watcher, as LiteLLM's
+    failure callback would), and is refused before sending once the watcher has it (the
+    pre-call check)."""
+
+    def __init__(self, settings: Settings, out_of_quota: set[str]) -> None:
+        self.chains = chains(settings)
+        self.out_of_quota = out_of_quota
+        self.sent: list[str] = []
+        """Requests that reached a provider (group names)."""
+
+    async def acompletion(self, *, model: str, messages: list[dict[str, Any]], **kw: Any) -> Any:
+        family = cast(Family, model.partition("|")[0])
+        groups: list[str]
+        if "fallbacks" in kw:
+            fallbacks = cast(list[dict[str, list[str]]], kw["fallbacks"])
+            groups = [model, *(fallbacks[0][model] if fallbacks else [])]
+        else:
+            groups = [group_name(family, m) for m in self.chains[family]]
+        for group in groups:
+            name = group.partition("|")[2]
+            if WATCHER.is_exhausted(name):
+                continue
+            self.sent.append(group)
+            if provider_of(name) in self.out_of_quota:
+                WATCHER.record(name, "Quota exceeded: GenerateRequestsPerDayPerProjectPerModel")
+                continue
+            reply = _reply_for(kw["metadata"]["agent"], _user_text(messages))
+            return model_response(json.dumps(reply), model=name)
+        raise openai.RateLimitError(
+            "requests per day (RPD) exceeded",
+            response=httpx.Response(429, request=httpx.Request("POST", "https://llm.invalid/")),
+            body=None,
+        )
+
+
+def _quota_settings(tool_settings: Settings) -> Settings:
+    return _settings(
+        tool_settings,
+        llm_vision_fallback_models=["openrouter/v/vision:free"],
+        llm_max_concurrency=1,
+    )
+
+
+@pytest.mark.browser
+async def test_exhausted_primary_continues_on_fallbacks(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    settings = _quota_settings(tool_settings)
+    router = QuotaRouter(settings, {"gemini"})
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=settings,
+        page_budget=1,
+        emit=events,
+        router=router,
+    )
+    assert not state.ai_unavailable and not state.quota_exhausted
+    assert set(state.providers_exhausted) == {"gemini"}
+    assert "GenerateRequestsPerDay" in state.providers_exhausted["gemini"]
+    assert state.clusters and all(c.origin == "auditor" for c in state.clusters)
+    assert sorted(state.pages[0].agents_run) == [
+        "keyboard_navigator",
+        "screen_reader_simulator",
+        "vision_inspector",
+    ]
+    # one request reached Gemini; every later call skipped it
+    assert sum(g.endswith("gemini/primary") for g in router.sent) == 1
+    assert events.types().count("provider.exhausted") == 1
+    assert state.usage is not None and {"groq", "openrouter"} <= set(state.usage.by_provider)
+    assert scan_status(state) == "completed"
+    text = render_scan(state)
+    assert "Daily quota exhausted: gemini until" in text
+    assert "Continued on the remaining models" in text
+
+
+@pytest.mark.browser
+def test_every_provider_exhausted_stops_with_exit_3(
+    fixture_base_url: str,
+    tool_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    settings = _quota_settings(tool_settings)
+    router = QuotaRouter(settings, {"gemini", "groq", "openrouter"})
+    monkeypatch.setattr("curbcut.cli.get_settings", lambda: settings)
+
+    def build(_: Settings) -> QuotaRouter:
+        return router
+
+    monkeypatch.setattr("curbcut.flows.run.build_router", build)
+    code = main(["scan", f"{fixture_base_url}/04-div-button-images.html", "--pages", "1"])
+    out, err = capsys.readouterr()
+    assert code == 3
+    assert "STOPPED: every model in an LLM chain is out of daily quota" in err
+    assert "LLM use stopped" in out and "AI analysis unavailable" in out
+    assert "Issue clusters" in out  # deterministic results are still reported
+    # no provider got a second request after reporting its daily quota
+    sent = [provider_of(g.partition("|")[2]) for g in router.sent]
+    assert sorted(set(sent)) == sorted(sent)

@@ -19,12 +19,17 @@ class LLMUnavailableError(LLMError):
 
 
 class QuotaExhaustedError(LLMUnavailableError):
-    """A configured model hit a *daily* quota: stop using LLMs for this scan (no retries)."""
+    """Every model in a chain (text or vision) is out of daily quota: stop using LLMs for this
+    scan. One exhausted provider alone is not an error; calls continue on the others."""
 
-    def __init__(self, agent: str, exhausted: dict[str, str]) -> None:
-        models = ", ".join(sorted(exhausted))
-        super().__init__(agent, f"daily quota exhausted for {models}")
+    def __init__(self, agent: str, family: str, exhausted: dict[str, str]) -> None:
+        providers = ", ".join(sorted(exhausted))
+        super().__init__(
+            agent, f"daily quota exhausted for every {family} model (providers: {providers})"
+        )
+        self.family = family
         self.exhausted = dict(exhausted)
+        """provider -> 'until <reset> (<model>): <provider message>'"""
 
 
 class BudgetExceededError(LLMError):

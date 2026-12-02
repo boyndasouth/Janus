@@ -148,6 +148,8 @@ class ScanFlow(Flow[ScanState]):
         snapshot = self.deps.ledger.snapshot()
         self.state.usage = snapshot
         self.state.tokens_used = snapshot.total.total_tokens
+        if self.deps.agents is not None:
+            self.state.providers_exhausted = self.deps.agents.llm.exhausted_providers()
 
     async def _tool[T](
         self, page: PageResult, agent: str, tool: str, body: Callable[[], Awaitable[T]]

@@ -113,6 +113,10 @@ class Agents:
         self._emit = emit
         self._specs = load_specs()
 
+    @property
+    def llm(self) -> RoutedLLM:
+        return self._llm
+
     async def _run[T: BaseModel](
         self,
         name: str,

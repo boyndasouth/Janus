@@ -124,9 +124,15 @@ class RoutedLLM:
         watcher: QuotaWatcher | None = None,
     ) -> None:
         self._router = router
-        self._watcher = watcher or install_watcher(max_chars=settings.llm_error_max_chars)
+        self._watcher = watcher or install_watcher(
+            max_chars=settings.llm_error_max_chars,
+            reset_zones=settings.quota_reset_zones,
+            default_zone=settings.llm_quota_reset_default_zone,
+        )
         self._error_chars = settings.llm_error_max_chars
         self._chains = chains(settings)
+        self._providers = {provider_of(m) for chain in self._chains.values() for m in chain}
+        self._announced: set[str] = set()
         self._ledger = ledger
         self._scan_id = scan_id
         self._cassette = cassette
@@ -177,11 +183,46 @@ class RoutedLLM:
             )
         raise AssertionError("unreachable")  # pragma: no cover
 
-    def _raise_if_quota_exhausted(self, agent: str) -> None:
-        configured = {m for chain in self._chains.values() for m in chain}
-        hit = {m: why for m, why in self._watcher.exhausted().items() if m in configured}
-        if hit:
-            raise QuotaExhaustedError(agent, hit)
+    def exhausted_providers(self) -> dict[str, str]:
+        """Configured providers out of daily quota: provider -> 'until <reset> ...: message'."""
+        return {
+            p: e.describe() for p, e in self._watcher.exhausted().items() if p in self._providers
+        }
+
+    def _live(self, family: Family) -> list[str]:
+        exhausted = self._watcher.exhausted()
+        return [m for m in self._chains[family] if provider_of(m) not in exhausted]
+
+    def _raise_if_chain_exhausted(self, agent: str, family: Family) -> list[str]:
+        """The family's live models, in order; QuotaExhaustedError when none is left."""
+        live = self._live(family)
+        if not live:
+            chain = {provider_of(m) for m in self._chains[family]}
+            raise QuotaExhaustedError(
+                agent,
+                family,
+                {p: why for p, why in self.exhausted_providers().items() if p in chain},
+            )
+        return live
+
+    async def _announce_exhausted(self, agent: str) -> None:
+        """Emit provider.exhausted once per scan for each newly exhausted configured provider."""
+        for provider, entry in self._watcher.exhausted().items():
+            if provider not in self._providers or provider in self._announced:
+                continue
+            self._announced.add(provider)
+            await self._emit(
+                self._scan_id,
+                "provider.exhausted",
+                agent,
+                {
+                    "provider": provider,
+                    "model": entry.model,
+                    "until": entry.until.isoformat(),
+                    "message": entry.message,
+                    "remaining": {f: self._live(f) for f in self._chains},
+                },
+            )
 
     async def _call(
         self, agent: str, family: Family, messages: Messages, response_model: type[BaseModel]
@@ -213,30 +254,39 @@ class RoutedLLM:
             if cassette.mode == "replay":
                 raise CassetteMissError(agent, key, str(cassette.path(agent, key)))
 
-        self._raise_if_quota_exhausted(agent)
+        await self._announce_exhausted(agent)
+        self._raise_if_chain_exhausted(agent, family)
         primary = self._chains[family][0]
         failure: str | None = None
-        daily = False
         response: Any = None
         async with self._semaphore:
+            # checked again inside the semaphore: a call that just finished may have used up
+            # a provider's quota while this one waited
+            live = self._raise_if_chain_exhausted(agent, family)
+            routing: dict[str, Any] = {}
+            if live != self._chains[family]:
+                # skip exhausted providers; the watcher's pre-call check also refuses them
+                rest = [group_name(family, m) for m in live[1:]]
+                routing["fallbacks"] = [{group_name(family, live[0]): rest}] if rest else []
             try:
                 response = await self._router.acompletion(
-                    model=group_name(family, primary),
+                    model=group_name(family, live[0]),
                     messages=messages,
                     response_format={"type": "json_object"},
                     drop_params=True,
                     metadata={"scan_id": self._scan_id, "agent": agent},
+                    **routing,
                 )
             except _PROVIDER_ERRORS as exc:
                 failure = clean_error(exc, self._error_chars)
-                daily = is_daily_quota_error(exc)
-                if daily:
-                    self._watcher.record(primary, exc)
-        if failure is not None and daily:
-            self._ledger.record_failure(agent=agent)
-            self._raise_if_quota_exhausted(agent)
+                if is_daily_quota_error(exc):
+                    # the Router's callbacks record what they see; this covers routers that
+                    # don't run LiteLLM callbacks
+                    self._watcher.record(_failed_model(exc, live), exc)
+        await self._announce_exhausted(agent)
         if failure is not None:
             self._ledger.record_failure(agent=agent)
+            self._raise_if_chain_exhausted(agent, family)
             await self._emit(
                 self._scan_id, "llm.unavailable", agent, {"family": family, "error": failure}
             )
@@ -278,6 +328,12 @@ class RoutedLLM:
             fallback=fallback,
             replayed=False,
         )
+
+
+def _failed_model(exc: BaseException, live: list[str]) -> str:
+    """The live model whose provider raised `exc` (LiteLLM errors name it), else the first."""
+    provider = getattr(exc, "llm_provider", None)
+    return next((m for m in live if provider and provider_of(m) == provider), live[0])
 
 
 def _unpack(response: Any) -> tuple[str, str, str, int, int]:

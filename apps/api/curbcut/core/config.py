@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -95,6 +96,12 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = 4096
     llm_error_max_chars: int = 1_000
     """Provider error text kept in events, notices and quota stops (redacted, then capped)."""
+    llm_quota_reset_zones: Annotated[list[str], NoDecode] = [
+        "gemini=America/Los_Angeles",
+        "openrouter=UTC",
+    ]
+    """provider=IANA zone: a provider's daily quota resets at midnight in that zone."""
+    llm_quota_reset_default_zone: str = "UTC"
     llm_cassette_mode: Literal["off", "replay", "record", "record_missing"] = "off"
     llm_cassette_dir: Path = _REPO_DIR / "evals" / "cassettes"
 
@@ -126,6 +133,7 @@ class Settings(BaseSettings):
         "generic_alt_texts",
         "llm_fallback_models",
         "llm_vision_fallback_models",
+        "llm_quota_reset_zones",
         "ssrf_allowed_ports",
         "ssrf_dev_allow_hosts",
         mode="before",
@@ -141,12 +149,42 @@ class Settings(BaseSettings):
     def _strip(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
 
+    @field_validator("llm_quota_reset_zones", mode="after")
+    @classmethod
+    def _check_zones(cls, value: list[str]) -> list[str]:
+        for entry in value:
+            provider, sep, zone = entry.partition("=")
+            if not sep or not provider.strip():
+                raise ValueError(f"expected provider=Zone, got {entry!r}")
+            _zone(zone.strip())
+        return value
+
+    @field_validator("llm_quota_reset_default_zone", mode="after")
+    @classmethod
+    def _check_zone(cls, value: str) -> str:
+        _zone(value)
+        return value
+
+    @property
+    def quota_reset_zones(self) -> dict[str, str]:
+        return {
+            p.strip(): z.strip()
+            for p, _, z in (e.partition("=") for e in self.llm_quota_reset_zones)
+        }
+
     @field_validator(
         "ssrf_dev_allow_hosts", "generic_link_texts", "generic_alt_texts", mode="after"
     )
     @classmethod
     def _lower(cls, value: list[str]) -> list[str]:
         return [v.lower() for v in value]
+
+
+def _zone(name: str) -> None:
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError(f"unknown time zone {name!r}") from exc
 
 
 @lru_cache

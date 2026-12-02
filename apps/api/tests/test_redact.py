@@ -60,7 +60,7 @@ def test_clean_error_caps_length() -> None:
 def test_watcher_keeps_full_redacted_message() -> None:
     watcher = QuotaWatcher()
     watcher.record("gemini/m", GEMINI_429)
-    message = watcher.exhausted()["gemini/m"]
+    message = watcher.exhausted()["gemini"].message
     assert "geminiException - {" in message and "PerDay" in message and GOOGLE not in message
 
 

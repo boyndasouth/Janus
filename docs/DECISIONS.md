@@ -375,3 +375,26 @@ fallback, because those are the keys available. The provider list stays env-driv
     status becomes `partial`. The output never says "no issues found" for a page that wasn't
     checked. If only some collectors fail, the page is still audited and the failures are
     listed under `tool_errors`.
+- **Daily quotas are tracked per provider; the scan continues on the remaining models.**
+  - **What changed:** a daily-quota error (RPD/TPD, `free-models-per-day`) used to stop all
+    LLM use. Now it marks that provider exhausted until its next daily reset.
+  - **Reset times:** midnight in `LLM_QUOTA_RESET_ZONES`. Gemini uses America/Los_Angeles;
+    OpenRouter uses UTC; any other provider uses `LLM_QUOTA_RESET_DEFAULT_ZONE` (UTC). Groq's
+    reset time isn't documented, so UTC is an assumption.
+  - **Event:** `provider.exhausted` is emitted once per scan, with the redacted provider
+    message, the reset time, and the models still live per chain.
+  - **Routing:** RoutedLLM sends each call to the first live model of its chain, with
+    per-request `fallbacks` limited to the live models. LiteLLM 1.105.3 runs
+    `CustomLogger.async_pre_call_check` before every request the Router sends, retries
+    included. `QuotaWatcher` uses that hook to raise `RateLimitError` for an exhausted
+    provider, so LiteLLM's own retries of a daily 429 never reach that provider again. The test
+    with a real Router confirms one request reaches the provider.
+  - **When the scan stops:** only when every model of the requested chain (text or vision) is
+    exhausted. `QuotaExhaustedError` then stops LLM use for the scan and the CLI exits 3. If
+    only the vision chain is exhausted, the whole scan still stops.
+  - **Persistence:** the record is in memory and process-wide. The arq worker keeps it across
+    scans; each CLI run starts clean, so the first request of a run can still hit an exhausted
+    provider once.
+- **Provider error text** is kept in full, redacted (configured key values, key-like strings,
+  `?key=` URL parameters) and capped at `LLM_ERROR_MAX_CHARS` (1000). Before this, only the first
+  line (`geminiException - {`) was kept.

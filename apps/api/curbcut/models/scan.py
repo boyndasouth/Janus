@@ -53,8 +53,12 @@ class ScanState(BaseModel):
     usage: LedgerSnapshot | None = None
     ai_unavailable: bool = False
     ai_unavailable_reason: str | None = None
+    providers_exhausted: dict[str, str] = {}
+    """provider -> 'until <reset> (<model>): <message>' for providers that hit a daily quota
+    during the scan; calls continued on the remaining models."""
     quota_exhausted: dict[str, str] = {}
-    """model -> provider message, when a daily quota stopped LLM use."""
+    """Set only when every model of a chain (text or vision) was exhausted and LLM use stopped
+    (CLI exit 3): provider -> same description."""
     partial_reason: str | None = None
     """Set when a budget stopped the scan early: results are partial."""
     agent_failures: list[str] = []

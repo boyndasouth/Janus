@@ -235,9 +235,9 @@ def main(argv: list[str] | None = None) -> int:
             print(state.model_dump_json(indent=2) if args.json else render_scan(state))
             if state.quota_exhausted:
                 print(
-                    "STOPPED: daily LLM quota exhausted for "
+                    "STOPPED: every model in an LLM chain is out of daily quota (providers: "
                     + ", ".join(sorted(state.quota_exhausted))
-                    + ". No further LLM calls were made in this scan.",
+                    + "). No further LLM calls were made in this scan.",
                     file=sys.stderr,
                 )
                 return 3
