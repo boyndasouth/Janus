@@ -88,6 +88,7 @@ def facts(state: ScanState) -> Facts:
     fix_ids = [a.proposal.id for i in rem.values() for a in i.attempts]
     f.refs = {SCAN_REF} | set(_evidence(state)) | {c.id for c in state.clusters} | set(fix_ids)
     values: list[object] = [
+        100,  # the score scale ("54 out of 100")
         len(f.pages_audited),
         len(state.pages),
         len(f.clusters),

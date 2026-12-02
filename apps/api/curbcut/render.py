@@ -178,6 +178,8 @@ def _item_lines(item: RemediationItem, titles: dict[str, str], max_attempts: int
         lines.append(f"      attempt {n} rejected: {why[:200]}")
     if p.wording_review:
         lines.append(f"      wording to confirm: {', '.join(repr(w) for w in p.wording_review)}")
+    if v and v.status != "verified" and v.reason != item.reason:
+        lines.append(f"      verifier: {v.status}: {v.reason[:300]}")
     if item.status != "verified" and item.reason:
         lines.append(f"      why: {item.reason[:300]}")
     if item.combined_ok is True:
