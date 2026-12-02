@@ -1,0 +1,12 @@
+{
+  "key": "051ba495b3081d768eaaf86df223460bbe3924eb0f6c686f96bb1a8b99dc58da",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\":[],\"judgments\":[]}",
+  "prompt_tokens": 817,
+  "completion_tokens": 8,
+  "recorded_at": "2026-12-02T19:31:32.932420Z",
+  "request_preview": "Page: <origin>/02-contrast.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #footer-link | a | Privacy policy | visible\n</page_data>\n\n1. For each finding wo"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "89cf0ebfbe444343b53cd8c24341c1a1ae8949c3e844fd7c8145970318e1e378",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [\n    {\n      \"evidence_ids\": [\n        \"kb:p0:0\",\n        \"kb:p0:1\"\n      ],\n      \"title\": \"Navigation links lose focus immediately\",\n      \"user_impact\": \"When keyboard users try to tab to the 'News' and 'Tickets' links, a script immediately removes the focus, making it impossible to see the focus indicator or interact with these controls using only a keyboard.\",\n      \"severity\": \"serious\",\n      \"false_positive\": false\n    }\n  ],\n  \"judgments\": []\n}",
+  "prompt_tokens": 1031,
+  "completion_tokens": 134,
+  "recorded_at": "2026-12-02T19:41:25.620244Z",
+  "request_preview": "Page: <origin>/06-focus-removed.html\n\nAutomated keyboard findings (evidence):\n[kb:p0:0] keyboard/focus_removed | violation | serious | SC 2.1.1,2.4.7,3.2.1 | page 0 | 1x | targets: #nav-news | 'News' loses keyboard focus as soon as it receives it (a script calls blur()), so keyboard users can't see "
+}

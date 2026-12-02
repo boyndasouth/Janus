@@ -1,0 +1,12 @@
+{
+  "key": "f0e79f70ec58446c46505e1fe16af3e63a3a06e9ab9ee693a95587800a9e9a16",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": []\n}",
+  "prompt_tokens": 1077,
+  "completion_tokens": 16,
+  "recorded_at": "2026-12-02T19:41:25.540620Z",
+  "request_preview": "Page: <origin>/06-focus-removed.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- banner:\n  - navigation \"Main\":\n    - link \"Start\":\n      - /url: \"#start\"\n    - link \"News\":\n      - /url: javascript:location.href='#ne"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "28a6672547e687a9793be4314e10ef1e8616a9ba51fabd195654dbaa4dac431d",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"Low color contrast makes text and links hard to read for visually impaired users, but this can be fixed quickly with a single CSS rule update.\"}],\"merges\":[]}",
+  "prompt_tokens": 678,
+  "completion_tokens": 59,
+  "recorded_at": "2026-12-02T19:31:34.300628Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Insufficient Color Contrast | impact serious | violation | SC 1.4.3 | reach 1 | sources axe | evidence axe:p0:color-contrast | root cause: The text and link elements have a color contrast ratio that falls "
+}

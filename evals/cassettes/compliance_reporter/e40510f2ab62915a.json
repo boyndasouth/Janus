@@ -1,0 +1,12 @@
+{
+  "key": "e40510f2ab62915a0a240342f5c81aa69c2030e657eabde7a9898e2b1595be21",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"executive_summary\": [\n    {\n      \"text\": \"Automated checks on <origin>/04-div-button-images.html found 2 issues, resulting in a score of 77 out of 100.\",\n      \"refs\": [\n        \"scan\",\n        \"c1\",\n        \"c2\"\n    ]\n    },\n    {\n      \"text\": \"Fix c2-a1 for interactive element not keyboard accessible [c2] passed re-testing in a browser, improving the score to 85.\",\n      \"refs\": [\n        \"c2\",\n        \"c2-a1\",\n        \"kb:p0:0\"\n      ]\n    },\n    {\n      \"text\": \"Issue c1 requires a human to verify whether the alternative text accurately describes the image.\",\n      \"refs\": [\n        \"c1\",\n        \"axe:p0:image-alt\",\n        \"vis:p0:0\"\n      ]\n    }\n  ],\n  \"issue_explanations\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"plain_language\": \"Images lack appropriate alternative text, which affects screen reader users who cannot perceive visual content without descriptive text.\",\n      \"refs\": [\n        \"c1\",\n        \"axe:p0:image-alt\",\n        \"vis:p0:0\",\n        \"vis:p0:1\",\n        \"vis:p0:2\"\n      ]\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"plain_language\": \"Interactive elements were not keyboard accessible, preventing keyboard-only users from interacting with page controls.\",\n      \"refs\": [\n        \"c2\",\n        \"kb:p0:0\",\n        \"c2-a1\"\n      ]\n    }\n  ],\n  \"next_steps\": [\n    {\n      \"text\": \"Have a person review and confirm the alternative text accuracy for issue c1.\",\n      \"refs\": [\n        \"c1\",\n        \"axe:p0:image-alt\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 1184,
+  "completion_tokens": 496,
+  "recorded_at": "2026-12-02T19:41:00.930106Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (1): <origin>/04-div-button-images.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 1; need a person: 1; not attempted: 0\nAutomated-check score as found: 77. With the verified fixes applied: 85.\n\nIssues ("
+}

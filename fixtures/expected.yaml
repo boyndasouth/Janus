@@ -44,14 +44,14 @@ pages:
         detector: aria
         rule: unnamed_button
         wcag_sc: ["4.1.2"]
-        fix: { expect: not_attempted, reason: "same element as the axe button-name finding" }
+        fix: { expect: verified, reason: "clustered with the axe button-name finding for the same button; one fix removes both" }
       - id: f01-unnamed-controls-aria
         detector: aria
         rule: unnamed_form_control
         count: 2
         wcag_sc: ["4.1.2"]
         notes: "#email textbox and #topic combobox"
-        fix: { expect: not_attempted, reason: "same elements as the axe label / select-name findings" }
+        fix: { expect: verified, reason: "clustered with the axe label / select-name findings; the same fixes remove them" }
       - id: f01-phone-placeholder-only
         detector: aria
         rule: placeholder_as_label

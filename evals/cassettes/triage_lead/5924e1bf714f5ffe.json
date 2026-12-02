@@ -1,0 +1,12 @@
+{
+  "key": "5924e1bf714f5ffed8293c2b0d4a0868742ccb917296b1b629d89a4a06f930fa",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"issues\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"user_impact\": 5,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"The shopping cart link has no accessible name, completely blocking screen reader users from identifying its purpose and using a core site feature.\"\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"user_impact\": 2,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Skipping a heading level creates a minor navigation confusion for screen reader users but does not block them from completing tasks.\"\n    }\n  ],\n  \"merges\": []\n}",
+  "prompt_tokens": 867,
+  "completion_tokens": 155,
+  "recorded_at": "2026-12-02T19:42:06.148753Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Links Missing Accessible Names | impact serious | violation | SC 2.4.4,4.1.2 | reach 1 | sources axe,aria | evidence axe:p0:link-name,aria:p0:1 | root cause: The shopping cart link (#cart-link) lacks any t"
+}

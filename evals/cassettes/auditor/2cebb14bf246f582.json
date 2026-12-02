@@ -1,0 +1,12 @@
+{
+  "key": "2cebb14bf246f5826af6b64646017d9e17d5327d8856a71a76f1bb43c4397a70",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"clusters\": [\n    {\n      \"title\": \"Links Missing Accessible Names\",\n      \"root_cause\": \"The shopping cart link (#cart-link) lacks any text content or an accessible label, making its purpose unknown to screen reader users.\",\n      \"evidence_ids\": [\n        \"axe:p0:link-name\",\n        \"aria:p0:1\"\n      ]\n    },\n    {\n      \"title\": \"Heading Level Skips\",\n      \"root_cause\": \"The document structure skips an intermediate heading level (jumping from h1 to h3), which disrupts the hierarchical outline for assistive technologies.\",\n      \"evidence_ids\": [\n        \"axe:p0:heading-order\",\n        \"aria:p0:0\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 688,
+  "completion_tokens": 181,
+  "recorded_at": "2026-12-02T19:42:05.483191Z",
+  "request_preview": "Site: <origin>/07-fix-traps.html\nPages audited:\npage 0: <origin>/07-fix-traps.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:heading-order] axe/heading-order | best_practice | moderate | SC none (best practice) | page 0 | 1x | targets: #hours | Heading levels should only increase by o"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "7c8fdc85c197beed32476d79f285f5dbf3cd1b1665f88fb55de399ec664c697a",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"violations\": [\n    {\n      \"claim\": \"summary[1]: Fix [c1-a1] was applied and verified in a browser test, reducing affected elements from 2 to 0 and raising the score to 100.\",\n      \"rule\": \"overclaim\",\n      \"explanation\": \"Raising the automated score to 100 does not mean all accessibility issues are resolved or that the page is fully accessible.\"\n    }\n  ]\n}",
+  "prompt_tokens": 777,
+  "completion_tokens": 104,
+  "recorded_at": "2026-12-02T19:31:39.204374Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/02-contrast.html\nIssues found: 1; selected for fixing: 1; fix verified in a browser: 1; need a person: 0; not attempted: 0\nAutomated-check score as found: 92. With the verified fixes applied: 100.\n\nReport claims to review (id: text (refs)):\n"
+}

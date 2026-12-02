@@ -1,0 +1,12 @@
+{
+  "key": "2aa211613e566c26c87e30281ff7a8d6d0c6e9ff7a90c8f4869e2d4043b7b36f",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":5,\"fix_effort\":\"low\",\"rationale\":\"Keyboard users cannot interact with navigation links because scripts explicitly remove focus immediately, completely blocking them from navigating the site.\"}],\"merges\":[]}",
+  "prompt_tokens": 745,
+  "completion_tokens": 53,
+  "recorded_at": "2026-12-02T19:41:26.895484Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Navigation elements lose keyboard focus | impact serious | violation | SC 2.1.1,2.4.7,3.2.1 | reach 1 | sources keyboard | evidence kb:p0:0,kb:p0:1 | root cause: Scripts are explicitly calling blur() on na"
+}
