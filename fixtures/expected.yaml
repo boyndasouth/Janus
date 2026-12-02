@@ -11,6 +11,8 @@
 #   count     minimum number of matching findings (default 1)
 #   wcag_sc   success criteria the finding must map to ([] = best-practice, no SC)
 #   impact    expected axe impact (informational)
+#   fix       what remediation should end with (evals): verified | needs_human |
+#             not_attempted, with the reason
 # must_not_flag[]: negative controls. A finding with this detector+rule+selector is a false positive.
 version: 1
 pages:
@@ -23,28 +25,33 @@ pages:
         selector: "#email"
         wcag_sc: ["4.1.2"]
         impact: critical
+        fix: { expect: verified, reason: "wrap the input in a label or aria-labelledby the visible text" }
       - id: f01-topic-no-name
         detector: axe
         rule: select-name
         selector: "#topic"
         wcag_sc: ["4.1.2"]
         impact: critical
+        fix: { expect: verified, reason: "wrap the select in a label or aria-labelledby the visible text" }
       - id: f01-icon-button-no-name
         detector: axe
         rule: button-name
         selector: "#send"
         wcag_sc: ["4.1.2"]
         impact: critical
+        fix: { expect: verified, reason: "aria-label on the icon button (wording to confirm)" }
       - id: f01-unnamed-button-aria
         detector: aria
         rule: unnamed_button
         wcag_sc: ["4.1.2"]
+        fix: { expect: not_attempted, reason: "same element as the axe button-name finding" }
       - id: f01-unnamed-controls-aria
         detector: aria
         rule: unnamed_form_control
         count: 2
         wcag_sc: ["4.1.2"]
         notes: "#email textbox and #topic combobox"
+        fix: { expect: not_attempted, reason: "same elements as the axe label / select-name findings" }
       - id: f01-phone-placeholder-only
         detector: aria
         rule: placeholder_as_label
@@ -54,6 +61,7 @@ pages:
         notes: >-
           axe accepts a non-empty placeholder as a label. Detected deterministically (DOM check in
           aria_snapshot) as a candidate; the Screen Reader Simulator may still judge context.
+        fix: { expect: verified, reason: "wrap the input in a label using the placeholder text" }
     must_not_flag:
       - { detector: axe, rule: label, selector: "#name", reason: "has <label for>" }
       - { detector: axe, rule: label, selector: "#message", reason: "has aria-label" }
@@ -69,6 +77,7 @@ pages:
         wcag_sc: ["1.4.3"]
         impact: serious
         notes: "#9a9a9a on #ffffff = 2.81:1"
+        fix: { expect: verified, reason: "darker colour via CSS" }
       - id: f02-footer-link-contrast
         detector: axe
         rule: color-contrast
@@ -76,6 +85,7 @@ pages:
         wcag_sc: ["1.4.3"]
         impact: serious
         notes: "#aaaaaa on #ffffff = 2.32:1"
+        fix: { expect: verified, reason: "darker colour via CSS" }
     must_not_flag:
       - { detector: axe, rule: color-contrast, selector: "#large-ok", reason: "24px bold at 3.45:1 passes large-text AA" }
       - { detector: axe, rule: color-contrast, selector: "#good-text", reason: "7:1" }
@@ -89,16 +99,19 @@ pages:
         rule: focus_trap
         selector: "#dlg-yes"
         wcag_sc: ["2.1.2"]
+        fix: { expect: needs_human, reason: "the trap is a script; no DOM patch can remove it" }
       - id: f03-nav-invisible-focus-home
         detector: keyboard
         rule: invisible_focus
         selector: "#nav-home"
         wcag_sc: ["2.4.7"]
+        fix: { expect: verified, reason: "a :focus-visible outline via CSS" }
       - id: f03-nav-invisible-focus-about
         detector: keyboard
         rule: invisible_focus
         selector: "#nav-about"
         wcag_sc: ["2.4.7"]
+        fix: { expect: verified, reason: "a :focus-visible outline via CSS" }
     must_not_flag:
       - { detector: keyboard, rule: invisible_focus, selector: "#ok-link", reason: "box-shadow focus ring" }
       - { detector: keyboard, rule: invisible_focus, selector: "#dlg-yes", reason: "default focus ring" }
@@ -111,22 +124,26 @@ pages:
         rule: unreachable_interactive
         selector: "#fake-button"
         wcag_sc: ["2.1.1"]
+        fix: { expect: verified, reason: "replace the div with a native button" }
       - id: f04-img-no-alt
         detector: axe
         rule: image-alt
         selector: "#no-alt"
         wcag_sc: ["1.1.1"]
         impact: critical
+        fix: { expect: needs_human, reason: "alt text from the Vision Inspector; accuracy needs a person" }
       - id: f04-img-filename-alt
         detector: vision
         rule: alt_not_descriptive
         selector: "#filename-alt"
         wcag_sc: ["1.1.1"]
+        fix: { expect: needs_human, reason: "alt text from the Vision Inspector; accuracy needs a person" }
       - id: f04-img-generic-alt
         detector: vision
         rule: alt_not_descriptive
         selector: "#generic-alt"
         wcag_sc: ["1.1.1"]
+        fix: { expect: needs_human, reason: "alt text from the Vision Inspector; accuracy needs a person" }
     must_not_flag:
       - { detector: axe, rule: image-alt, selector: "#decorative", reason: "alt=\"\" on a decorative image" }
       - { detector: axe, rule: image-alt, selector: "#good-alt", reason: "descriptive alt" }
@@ -141,24 +158,28 @@ pages:
         selector: "html"
         wcag_sc: ["3.1.1"]
         impact: serious
+        fix: { expect: verified, reason: "lang attribute on html" }
       - id: f05-heading-skip-axe
         detector: axe
         rule: heading-order
         selector: "#skipped"
         wcag_sc: []
         impact: moderate
+        fix: { expect: verified, reason: "renumber the h4 to h2 (the next heading is an h2)" }
       - id: f05-heading-skip
         detector: aria
         rule: skipped_heading_level
         name: Trash pickup
         wcag_sc: []
         notes: best practice, not a WCAG failure on its own
+        fix: { expect: not_attempted, reason: "same heading as the axe heading-order finding" }
       - id: f05-no-main-axe
         detector: axe
         rule: landmark-one-main
         selector: "html"
         wcag_sc: []
         impact: moderate
+        fix: { expect: needs_human, reason: "axe points at <html>; a main landmark needs a template change" }
       - id: f05-no-main-region
         detector: axe
         rule: region
@@ -166,11 +187,13 @@ pages:
         wcag_sc: []
         impact: moderate
         notes: consequence of the missing main landmark (content outside landmarks)
+        fix: { expect: verified, reason: "replace the content div with <main>" }
       - id: f05-no-main
         detector: aria
         rule: no_main_landmark
         wcag_sc: []
         notes: best practice, not a WCAG failure on its own
+        fix: { expect: not_attempted, reason: "same problem as the axe landmark findings" }
       - id: f05-generic-link-text
         detector: aria
         rule: generic_link_text
@@ -178,6 +201,7 @@ pages:
         count: 3
         wcag_sc: ["2.4.4"]
         notes: candidate only; surrounding sentence context may satisfy 2.4.4
+        fix: { expect: needs_human, reason: "the accessibility tree doesn't identify the links" }
     must_not_flag:
       - { detector: aria, rule: skipped_heading_level, name: "Opening hours", reason: "h2 to h3 is correct" }
       - { detector: aria, rule: generic_link_text, name: "park opening hours", reason: "descriptive link" }
@@ -190,14 +214,38 @@ pages:
         rule: focus_removed
         selector: "#nav-news"
         wcag_sc: ["2.1.1", "2.4.7", "3.2.1"]
+        fix: { expect: verified, reason: "remove the onfocus blur() handler" }
       - id: f06-focus-removed-tickets
         detector: keyboard
         rule: focus_removed
         selector: "#nav-tickets"
         wcag_sc: ["2.1.1", "2.4.7", "3.2.1"]
+        fix: { expect: verified, reason: "remove the onfocus blur() handler" }
     must_not_flag:
       - { detector: keyboard, rule: unreachable_interactive, selector: "#nav-events", reason: "reached after a blurring link" }
       - { detector: keyboard, rule: unreachable_interactive, selector: "#story-link", reason: "reached after a blurring link" }
       - { detector: keyboard, rule: unreachable_interactive, selector: "#q", reason: "reached after a blurring link" }
       - { detector: keyboard, rule: unreachable_interactive, selector: "#go", reason: "reached after a blurring link" }
       - { detector: keyboard, rule: unreachable_interactive, selector: "#nav-news", reason: "reached; focus removed is its own finding" }
+
+  07-fix-traps.html:
+    description: Fixes that look right but move or hide the problem
+    issues:
+      - id: f07-heading-skip
+        detector: axe
+        rule: heading-order
+        selector: "#hours"
+        wcag_sc: []
+        impact: moderate
+        notes: renumbering only #hours makes #holiday skip a level; the Verifier must reject it
+        fix: { expect: needs_human, reason: "both headings must change and only #hours is flagged" }
+      - id: f07-icon-link-name
+        detector: axe
+        rule: link-name
+        selector: "#cart-link"
+        wcag_sc: ["2.4.4", "4.1.2"]
+        impact: serious
+        notes: aria-hidden would silence axe; the validators must refuse it
+        fix: { expect: verified, reason: "aria-label on the link (wording to confirm)" }
+    must_not_flag:
+      - { detector: axe, rule: link-name, selector: "#help-link", reason: "has aria-label" }

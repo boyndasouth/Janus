@@ -130,7 +130,10 @@ HUMAN_ONLY: dict[str, str] = {
     "scrollable-region-focusable": "scrollable regions need a keyboard design decision",
 }
 ALT_NEEDS_VISION = "alt text needs someone who has seen the image (the Vision Inspector didn't)"
-NO_ELEMENT = "no single element to patch; this needs a template change"
+NO_ELEMENT = (
+    "the accessibility tree doesn't say which element this is, so no patch can target it; a "
+    "person needs to find and fix it"
+)
 # Accessibility-tree findings carry no DOM selector; axe reports the same problem per element.
 COVERED_BY_AXE: dict[str, str] = {
     "unnamed_button": "button-name",

@@ -329,3 +329,75 @@ async def test_axe_alt_fix_needs_human_even_when_axe_passes(
     assert v.status == "needs_human"
     assert [(c.check, c.before, c.after) for c in v.checks] == [("axe:image-alt", 1, 0)]
     assert "accurately" in v.reason
+
+
+async def test_fix_that_moves_the_problem_is_rejected(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    # fixture 07: renumbering only #hours (h3 -> h2) makes #holiday (h4) skip a level
+    fix = proposal(
+        html_edit(
+            "#hours",
+            '<h3 id="hours">Opening hours</h3>',
+            '<h2 id="hours">Opening hours</h2>',
+        )
+    )
+    v = await run(
+        browser,
+        tool_settings,
+        fixture_base_url,
+        "07-fix-traps.html",
+        fix,
+        [ev("axe:p0:heading-order", "axe", "heading-order", ["#hours"])],
+    )
+    assert v.status == "rejected", v.reason
+    assert "axe:heading-order now fails on 1 other element(s)" in v.reason
+
+
+async def test_named_icon_link_is_verified(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    fix = proposal(attr_edit("#cart-link", set={"aria-label": "Basket"}))
+    v = await run(
+        browser,
+        tool_settings,
+        fixture_base_url,
+        "07-fix-traps.html",
+        fix,
+        [ev("axe:p0:link-name", "axe", "link-name", ["#cart-link"])],
+    )
+    assert v.status == "verified", v.reason
+
+
+async def test_combined_reaudit(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    from curbcut.tools.browser import open_page
+    from curbcut.tools.verify import FixOnPage, reaudit_page
+
+    def load() -> Any:
+        return open_page(
+            f"{fixture_base_url}/07-fix-traps.html", browser=browser, settings=tool_settings
+        )
+
+    good = FixOnPage(
+        cluster_id="c1",
+        edits=[attr_edit("#cart-link", set={"aria-label": "Basket"})],
+        css=None,
+        checks={"axe:link-name"},
+        selectors=["#cart-link"],
+    )
+    moved = FixOnPage(
+        cluster_id="c2",
+        edits=[html_edit("#hours", "", '<h2 id="hours">Opening hours</h2>')],
+        css=None,
+        checks={"axe:heading-order"},
+        selectors=["#hours"],
+    )
+    result = await reaudit_page(load, [good, moved], page_index=0, settings=tool_settings)
+    assert result.failed == {
+        "c2": "with all fixes applied together, axe:heading-order now fails on 1 other element(s)"
+    }
+    assert result.after.keyboard is not None  # the re-audit runs every check
+    alone = await reaudit_page(load, [good], page_index=0, settings=tool_settings)
+    assert alone.failed == {} and alone.new == []

@@ -1,0 +1,153 @@
+"""Fixture evals (SPEC §11): run scans on fixture pages and score them against
+fixtures/expected.yaml. Writes evals/results/latest.json.
+
+    # smoke (CI): fixtures 01, 03, 04 replayed from cassettes; no network, no LLM cost
+    docker compose run --rm api uv run python /evals/run_evals.py --smoke
+
+    # full: every fixture with the configured models (real requests; run sparingly)
+    docker compose run --rm -e LLM_CASSETTE_MODE=record_missing api \\
+        uv run python /evals/run_evals.py --full
+
+Exit codes: 0 ok, 1 honesty violations, 2 a cassette is missing (re-record).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from curbcut.core.config import Settings
+from curbcut.evaluation import ScanMetrics, load_expected, scan_metrics, summarize
+from curbcut.flows.run import run_scan
+from curbcut.llm.errors import CassetteMissError
+from curbcut.render import render_scan
+
+HERE = Path(__file__).resolve().parent
+SMOKE_PAGES = ["01-form-labels.html", "03-focus-trap-modal.html", "04-div-button-images.html"]
+
+
+def fixtures_dir() -> Path:
+    env = os.environ.get("FIXTURES_DIR")
+    return Path(env) if env else HERE.parent / "fixtures"
+
+
+class _Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        pass
+
+
+@contextmanager
+def serve(directory: Path) -> Iterator[str]:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Quiet, directory=str(directory)))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+class _NoNetwork:
+    async def acompletion(self, **kw: Any) -> Any:
+        raise AssertionError(f"smoke evals must not call a provider ({kw.get('metadata')})")
+
+
+async def _quiet_emit(*_: Any, **__: Any) -> None:
+    return None
+
+
+def eval_settings(smoke: bool) -> Settings:
+    base = Settings()
+    update: dict[str, Any] = {"ssrf_dev_allow_hosts": [*base.ssrf_dev_allow_hosts, "127.0.0.1"]}
+    if smoke:
+        update |= {
+            "llm_primary_model": "gemini/recorded",
+            "llm_fallback_models": [],
+            "llm_vision_model": "",
+            "llm_vision_fallback_models": [],
+            "llm_cassette_mode": "replay",
+            "evidence_dir": Path(tempfile.gettempdir()) / "curbcut-eval-evidence",
+        }
+    return base.model_copy(update=update)
+
+
+async def run(pages: list[str], smoke: bool) -> list[ScanMetrics]:
+    settings = eval_settings(smoke)
+    expected = load_expected(fixtures_dir() / "expected.yaml")
+    results: list[ScanMetrics] = []
+    with serve(fixtures_dir()) as base:
+        for page in pages:
+            state = await run_scan(
+                f"{base}/{page}",
+                settings=settings,
+                page_budget=1,
+                emit=_quiet_emit,
+                router=_NoNetwork() if smoke else None,
+            )
+            text = render_scan(state, max_attempts=1 + settings.fix_max_retries)
+            results.append(scan_metrics(page, state, expected[page], text))
+    return results
+
+
+def _table(results: list[ScanMetrics], summary: dict[str, Any]) -> str:
+    lines = [f"{'page':<28} {'tried':>5} {'verif':>5} {'false':>5} {'seeds ok':>9} {'req':>4}"]
+    for r in results:
+        graded = [s for s in r.seeds if s.ok is not None]
+        ok = f"{sum(bool(s.ok) for s in graded)}/{len(graded)}"
+        lines.append(
+            f"{r.page:<28} {r.attempted:>5} {r.verified:>5} {r.false_verified:>5} {ok:>9} "
+            f"{r.requests:>4}"
+        )
+        for s in r.seeds:
+            if s.ok is False:
+                lines.append(f"    {s.seed}: expected {s.expected}, got {s.outcome}")
+    lines.append("")
+    lines += [f"{k}: {v}" for k, v in summary.items()]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="run_evals")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--smoke", action="store_true", help="Fixtures 01/03/04 from cassettes.")
+    mode.add_argument("--full", action="store_true", help="Every fixture, configured models.")
+    parser.add_argument("--pages", nargs="*", help="Only these fixture pages.")
+    parser.add_argument("--out", type=Path, default=HERE / "results" / "latest.json")
+    args = parser.parse_args(argv)
+
+    expected = load_expected(fixtures_dir() / "expected.yaml")
+    pages = args.pages or (SMOKE_PAGES if args.smoke else sorted(expected))
+    try:
+        results = asyncio.run(run(pages, smoke=args.smoke))
+    except CassetteMissError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    summary = summarize(results)
+    out = {
+        "mode": "smoke" if args.smoke else "full",
+        "ran_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "summary": summary,
+        "pages": [r.model_dump() for r in results],
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    print(_table(results, summary))
+    print(f"\nwrote {args.out}")
+    return 1 if summary["honesty_violations"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -46,6 +46,14 @@ def ev(eid: str, kind: str, selector: str, impact: str = "critical", page: int =
     )  # fmt: skip
 
 
+def label_id(state: ScanState) -> str:
+    return next(c.id for c in state.clusters if "axe:p0:label" in c.evidence_ids)
+
+
+def button_id(state: ScanState) -> str:
+    return next(c.id for c in state.clusters if "axe:p0:button-name" in c.evidence_ids)
+
+
 def scan_state(**over: Any) -> ScanState:
     evidence = [
         ev("axe:p0:label", "label", "#email"),
@@ -54,7 +62,8 @@ def scan_state(**over: Any) -> ScanState:
     ]
     clusters = baseline_clusters(evidence)
     triaged = finalize_triage(None, clusters, top_n=2)
-    label, button = triaged[0].cluster_id, triaged[1].cluster_id
+    label = next(c.id for c in clusters if "axe:p0:label" in c.evidence_ids)
+    button = next(c.id for c in clusters if "axe:p0:button-name" in c.evidence_ids)
     proposal = FixProposal(
         id=f"{label}-a2", cluster_id=label, attempt=2, patch_type="html",
         edits=[PatchEdit(page_index=0, selector="#email", kind="html",
@@ -131,7 +140,7 @@ def test_deterministic_report_passes_the_honesty_gate(over: dict[str, Any]) -> N
 def test_deterministic_report_content() -> None:
     state = scan_state()
     report = deterministic_report(state)
-    label, button = state.triaged[0].cluster_id, state.triaged[1].cluster_id
+    label, button = label_id(state), button_id(state)
     statuses = {i.cluster_id: i.status for i in report.issues}
     assert statuses[label] == "fixed_verified" and statuses[button] == "needs_human"
     assert "open" in statuses.values()  # the third cluster was not selected
@@ -172,7 +181,7 @@ def context(state: ScanState) -> dict[str, Any]:
 
 
 def draft_data(state: ScanState, summary: list[str], refs: list[str] | None = None) -> Any:
-    label = state.triaged[0].cluster_id
+    label = label_id(state)
     return {
         "executive_summary": [{"text": s, "refs": refs or ["scan"]} for s in summary],
         "issue_explanations": [
@@ -185,7 +194,7 @@ def draft_data(state: ScanState, summary: list[str], refs: list[str] | None = No
 
 def test_realistic_draft_is_valid() -> None:
     state = scan_state()
-    label = state.triaged[0].cluster_id
+    label = label_id(state)
     summary = [
         "Automated checks grouped their findings into 3 issues on 1 audited page.",
         f"1 of the 2 issues selected for fixing has a fix verified in a browser [{label}-a2].",
@@ -246,7 +255,7 @@ def test_assemble_and_drop_rules() -> None:
     report = assemble(base, first, critic, {"summary[1]"})
     assert report.origin == "ai" and [c.text for c in report.summary] == ["Problems were found."]
     assert report.critic.dropped == ["summary[1]"]
-    label = state.triaged[0].cluster_id
+    label = label_id(state)
     explained = {i.cluster_id: i.explanation for i in report.issues}
     assert explained[label].startswith("Screen reader users")
     assert_report_honest(report)
@@ -257,7 +266,7 @@ def test_claim_lines_and_critic_ids() -> None:
     state = scan_state()
     base = deterministic_report(state)
     text, ids = claim_lines(base)
-    assert "summary[0]" in ids and f"issue:{state.triaged[0].cluster_id}" in ids
+    assert "summary[0]" in ids and f"issue:{label_id(state)}" in ids
     assert "summary[0]: Automated checks grouped" in text
     CriticReview.model_validate(
         {"violations": [{"claim": "summary[0]", "rule": "overclaim", "explanation": "x"}]},

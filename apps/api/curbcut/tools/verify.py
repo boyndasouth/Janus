@@ -250,6 +250,26 @@ async def count_targeted(
     return counts
 
 
+def kind_total(found: list[Found], check: str) -> int:
+    source, kind = check_kind(check)
+    return sum(i.source == source and i.kind == kind for i in found)
+
+
+def spread(
+    check: str,
+    before: list[Found],
+    after: list[Found],
+    targeted_before: int,
+    targeted_after: int,
+) -> int:
+    """How many more elements *other than the targets* fail the targeted rule after the patch
+    (a fix that moves a problem instead of solving it, e.g. renumbering one heading so the
+    next one now skips a level)."""
+    off_before = kind_total(before, check) - targeted_before
+    off_after = kind_total(after, check) - targeted_after
+    return max(0, off_after - off_before)
+
+
 def new_findings(
     before: list[Found], after: list[Found], targeted_kinds: set[tuple[str, str]]
 ) -> tuple[list[Found], list[Found]]:
@@ -474,6 +494,9 @@ async def _patch_and_judge(
                 failure = f"{check}: {extra}"
             elif not sure:
                 determinate, detail = False, "focus visibility could not be determined"
+        moved = spread(check, found_before, found_after, b.targeted, a.targeted)
+        if failure is None and moved:
+            failure = f"{check} now fails on {moved} other element(s)"
         if failure:
             failed.append(failure)
         elif not determinate:
@@ -648,15 +671,21 @@ async def reaudit_page(
 ) -> Reaudit:
     """Load the page fresh twice: once as it is, once with every fix applied in order; run
     axe, the aria snapshot and the keyboard walk on both."""
+    selectors: list[str] = []
+    spans: list[list[int]] = []
+    for fix in fixes:
+        spans.append(list(range(len(selectors), len(selectors) + len(fix.selectors))))
+        selectors += fix.selectors
+    targeted_before: dict[str, int] = {}
     async with load() as first:
+        await mark_targets(first.page, selectors, BEFORE)
         found_before = instances(await collect(first.page, settings=settings, keyboard=True))
+        for fix, span in zip(fixes, spans, strict=True):
+            counts = await count_targeted(first.page, found_before, fix.checks, BEFORE, span)
+            for check, n in counts.items():
+                targeted_before[check] = targeted_before.get(check, 0) + n.targeted
     async with load() as second:
         page = second.page
-        selectors: list[str] = []
-        spans: list[list[int]] = []
-        for fix in fixes:
-            spans.append(list(range(len(selectors), len(selectors) + len(fix.selectors))))
-            selectors += fix.selectors
         await mark_targets(page, selectors, BEFORE)
         failed: dict[str, str] = {}
         for fix in fixes:
@@ -667,15 +696,34 @@ async def reaudit_page(
                 )
         after = await collect(page, settings=settings, keyboard=True)
         found_after = instances(after)
+        targeted_after: dict[str, int] = {}
         for fix, span in zip(fixes, spans, strict=True):
+            counts = await count_targeted(page, found_after, fix.checks, AFTER, span)
+            for check, n in counts.items():
+                targeted_after[check] = targeted_after.get(check, 0) + n.targeted
             if fix.cluster_id in failed or not fix.checks:
                 continue
-            counts = await count_targeted(page, found_after, fix.checks, AFTER, span)
             still = sorted(c for c, n in counts.items() if n.targeted)
             if still:
                 failed[fix.cluster_id] = (
                     f"with all fixes applied together, {', '.join(still)} fails again"
                 )
+        for check in sorted(targeted_after.keys() | targeted_before.keys()):
+            moved = spread(
+                check,
+                found_before,
+                found_after,
+                targeted_before.get(check, 0),
+                targeted_after.get(check, 0),
+            )
+            if not moved:
+                continue
+            for fix in fixes:
+                if check in fix.checks and fix.cluster_id not in failed:
+                    failed[fix.cluster_id] = (
+                        f"with all fixes applied together, {check} now fails on {moved} other "
+                        "element(s)"
+                    )
     kinds = {check_kind(c) for f in fixes for c in f.checks}
     new, _ = new_findings(found_before, found_after, kinds)
     return Reaudit(after=after, failed=failed, new=new)
