@@ -408,3 +408,21 @@ fallback, because those are the keys available. The provider list stays env-driv
     through the existing `JUDGMENT_SC` lookup to SC 3.3.2.
   - **Why:** the Screen Reader Simulator (gpt-oss-120b) missed fixture 01's seed. It is now found
     without an LLM.
+
+## 2026-12-02 — Milestone 3
+
+### Retry design: router loop (`scripts/loop_test.py`)
+A toy Flow with no LLM, in the SPEC §6 shape: `triage` (`@start`) →
+`@listen(or_(triage, "retry")) author_fixes` → `@router(author_fixes) verify` → `"retry"` |
+`"report"` → `@listen("report") write_report`. Scripted outcomes: issue a passes on attempt 1, b on
+attempt 2, c never. Result on **crewai 1.15.47**:
+```
+trace   : triage | author['a', 'b', 'c'] | verify->retry | author['b', 'c'] | verify->retry | author['c'] | verify->report | report
+attempts: {'a': 1, 'b': 2, 'c': 3}
+status  : {'a': 'verified', 'b': 'verified', 'c': 'needs_human'}
+reports : 1
+```
+`or_(step, "retry")` re-triggers on every router emit; the `@start` step runs once; the router
+runs again after each re-run of the step it listens to; `"report"` fires once. A second fresh
+instance gives the same trace. **Decision: the router-loop design from SPEC §6**, not a retry
+loop inside one `remediate` step.
