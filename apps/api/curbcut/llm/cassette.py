@@ -13,9 +13,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel
 
@@ -128,17 +129,16 @@ class Cassette:
         return file
 
 
-def _preview(messages: list[dict[str, Any]], normalize: Any) -> str:
+def _preview(messages: list[dict[str, Any]], normalize: Callable[[str], str]) -> str:
     for message in reversed(messages):
         if message.get("role") != "user":
             continue
-        content = message.get("content")
+        content: object = message.get("content")
         if isinstance(content, list):
-            parts: list[Any] = content  # pyright: ignore[reportUnknownVariableType]
-            content = " ".join(
-                str(p.get("text", ""))
-                for p in parts
-                if isinstance(p, dict)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
-            )
-        return str(normalize(str(content)))[:300]
+            texts: list[str] = []
+            for part in cast(list[object], content):
+                if isinstance(part, dict):
+                    texts.append(str(cast(dict[str, object], part).get("text", "")))
+            content = " ".join(texts)
+        return normalize(str(content))[:300]
     return ""

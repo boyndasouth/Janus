@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from litellm import ModelResponse
@@ -34,7 +34,8 @@ class Verdict(BaseModel):
     @field_validator("label")
     @classmethod
     def _known(cls, value: str, info: ValidationInfo) -> str:
-        allowed = (info.context or {}).get("allowed")
+        ctx: dict[str, Any] = info.context or {}
+        allowed: set[str] | None = ctx.get("allowed")
         if allowed is not None and value not in allowed:
             raise ValueError(f"label must be one of {sorted(allowed)}")
         return value
@@ -64,10 +65,8 @@ def _response(
             "total_tokens": sum(tokens),
         },
     )
-    resp._hidden_params = {  # pyright: ignore[reportAttributeAccessIssue]
-        "litellm_model_name": model,
-        "custom_llm_provider": model.partition("/")[0],
-    }
+    hidden = {"litellm_model_name": model, "custom_llm_provider": model.partition("/")[0]}
+    setattr(resp, "_hidden_params", hidden)  # noqa: B010 - LiteLLM sets this attribute the same way
     return resp
 
 
@@ -157,9 +156,11 @@ def test_chains_require_primary() -> None:
 
 def test_build_router_groups_and_fallbacks() -> None:
     router = build_router(_settings())
-    names = sorted({d["model_name"] for d in router.model_list})
+    model_list = cast(list[dict[str, Any]], router.model_list)  # pyright: ignore[reportUnknownMemberType]
+    names = sorted({str(d["model_name"]) for d in model_list})
     assert names == ["text|gemini/primary", "text|groq/fallback", "vision|gemini/primary"]
-    assert {"text|gemini/primary": ["text|groq/fallback"]} in router.fallbacks
+    fallbacks = cast(list[dict[str, list[str]]], router.fallbacks or [])  # pyright: ignore[reportUnknownMemberType]
+    assert {"text|gemini/primary": ["text|groq/fallback"]} in fallbacks
 
 
 def test_env_csv_parsing(monkeypatch: pytest.MonkeyPatch) -> None:

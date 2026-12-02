@@ -180,5 +180,6 @@ fallback, because those are the keys available. The provider list stays env-driv
   `./evals` at `/evals`.
 - **Compose sets `LITELLM_LOCAL_MODEL_COST_MAP=true`**, so importing LiteLLM doesn't fetch the
   cost map from GitHub.
-- **Dev note:** `docker compose run ... | tail` sometimes drops pyright and pytest output on this
-  machine. Redirect to a file and read that instead.
+- **Dev note:** when checking tools inside `docker compose run`, redirect each tool's output to
+  a file and echo its own `$?`. `tool | tail; echo $?` reports `tail`'s exit code, and that hid
+  pyright errors in the first commit of the LLM layer (fixed in the following commit).

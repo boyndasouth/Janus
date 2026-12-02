@@ -11,8 +11,8 @@ from __future__ import annotations
 from typing import Any, Literal
 
 import litellm
-from litellm import Router
-from litellm.router import RetryPolicy
+from litellm.router import Router
+from litellm.types.router import RetryPolicy
 
 from curbcut.core.config import Settings
 
