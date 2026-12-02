@@ -155,3 +155,30 @@ fallback, because those are the keys available. The provider list stays env-driv
   side, to bound vision tokens per image.
 - **Shared selector JS:** `tools/dom_js.py` (`SELECTOR_JS`) is shared with `keyboard_walk`, so
   both tools produce identical selectors.
+
+### LLM layer (`curbcut/llm/`)
+- **Router groups are `"<family>|<model>"`** for families `text` and `vision`. Each family has
+  its own ordered fallback chain, so a text-only fallback (e.g. a Groq Llama model) never
+  receives images. Vision fallbacks default to the entries LiteLLM's catalog marks as
+  vision-capable. OpenRouter models are often not in that catalog, so list them explicitly in
+  `LLM_VISION_FALLBACK_MODELS`.
+- **Retries:** a per-error-type `RetryPolicy`. Rate-limit, timeout and 5xx errors are retried;
+  auth, bad-request, not-found and content-policy errors go straight to the next provider.
+- **JSON output:** `response_format={"type": "json_object"}` with `drop_params=True`, plus the
+  JSON Schema in the prompt (`json_instructions`). Strict `json_schema` mode is not portable
+  across Gemini/Groq/OpenRouter. Pydantic does the real validation, with an optional
+  `context=` for validators that check IDs against evidence.
+- **Failure handling:** any `openai.APIError` (the base of LiteLLM's exceptions) or
+  `RouterRateLimitError` after the fallbacks counts as "all providers failed" and raises
+  `LLMUnavailableError`, which the flow degrades on. Other exceptions are bugs and propagate.
+- **Fallback detection:** `_hidden_params["litellm_model_name"]` gives the deployment that
+  actually served the call. `llm.fallback` is emitted when it isn't the family's primary.
+- **Cassettes live inside `RoutedLLM`, not at the HTTP level** (no vcrpy dependency; works the
+  same for every provider). Keys hash the normalized request: the scan origin, UUIDs,
+  timestamps and inline images are masked. Replays still count tokens, so budgets behave the
+  same in tests. `LLM_CASSETTE_DIR` defaults to `<repo>/evals/cassettes`; compose mounts
+  `./evals` at `/evals`.
+- **Compose sets `LITELLM_LOCAL_MODEL_COST_MAP=true`**, so importing LiteLLM doesn't fetch the
+  cost map from GitHub.
+- **Dev note:** `docker compose run ... | tail` sometimes drops pyright and pytest output on this
+  machine. Redirect to a file and read that instead.

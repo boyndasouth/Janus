@@ -17,9 +17,12 @@ services:
       SSRF_DEV_ALLOW_HOSTS: "fixtures"
       # CrewAI's anonymous telemetry off. Not OTEL_SDK_DISABLED: Langfuse (Day 6) uses OTel.
       CREWAI_DISABLE_TELEMETRY: "true"
+      # Use LiteLLM's bundled model/cost map instead of fetching it from GitHub at import.
+      LITELLM_LOCAL_MODEL_COST_MAP: "true"
     volumes:
       - ./apps/api:/app
       - ./fixtures:/fixtures:ro
+      - ./evals:/evals            # LLM cassettes (LLM_CASSETTE_DIR defaults to /evals/cassettes here)
     shm_size: "1gb"
     depends_on:
       - fixtures

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
+_REPO_DIR = _PACKAGE_DIR.parent.parent.parent
 
 
 class Settings(BaseSettings):
@@ -63,6 +64,27 @@ class Settings(BaseSettings):
     ]
     alt_max_chars: int = 150
 
+    # LLM routing. LiteLLM model strings: "gemini/<model>", "groq/<model>", "openrouter/<model>"
+    llm_primary_model: str = ""
+    llm_fallback_models: Annotated[list[str], NoDecode] = []
+    llm_vision_model: str = ""
+    """Defaults to llm_primary_model."""
+    llm_vision_fallback_models: Annotated[list[str], NoDecode] = []
+    """Defaults to the fallbacks LiteLLM knows to be vision-capable."""
+    llm_num_retries: int = 2
+    llm_rate_limit_retries: int = 3
+    llm_allowed_fails: int = 3
+    llm_cooldown_s: float = 30.0
+    llm_timeout_s: float = 60.0
+    llm_max_concurrency: int = 2
+    llm_max_output_tokens: int = 4096
+    llm_cassette_mode: Literal["off", "replay", "record", "record_missing"] = "off"
+    llm_cassette_dir: Path = _REPO_DIR / "evals" / "cassettes"
+
+    # Budgets (per scan)
+    max_tokens_per_scan: int = 200_000
+    max_scan_seconds: float = 300.0
+
     # SSRF
     ssrf_allowed_ports: Annotated[list[int], NoDecode] = [80, 443]
     ssrf_dev_allow_hosts: Annotated[list[str], NoDecode] = []
@@ -71,6 +93,8 @@ class Settings(BaseSettings):
         "axe_tags",
         "generic_link_texts",
         "generic_alt_texts",
+        "llm_fallback_models",
+        "llm_vision_fallback_models",
         "ssrf_allowed_ports",
         "ssrf_dev_allow_hosts",
         mode="before",

@@ -59,3 +59,7 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
 markers = ["browser: needs Chromium (run inside the Docker image)"]
+filterwarnings = [
+    # litellm 1.105 TypedDicts use ReadOnly; harmless, emitted on first Router call
+    "ignore:Item '.*' on TypedDict class '.*' is using the `ReadOnly` qualifier:UserWarning",
+]
