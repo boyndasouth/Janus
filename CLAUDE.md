@@ -10,20 +10,27 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
 `SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
  
 ## Current status
-- Milestone: **2 — Flow + detection crews — DONE** (DoD met 2026-12-02: `cli scan <url>` runs end-to-end through triage and prints ranked clusters; branch `milestone-2`, not yet merged)
+- Milestone: **2 — Flow + detection crews — DONE** (DoD met 2026-12-02: `cli scan <url>` runs end-to-end through triage and prints ranked clusters). Branch `milestone-2` merged into `main`, including the pre-Milestone-3 fixes.
 - Done (Milestone 1): tools (`ssrf`, hardened `open_page`, `run_axe`, `aria_snapshot`, `keyboard_walk`, `crawl`), fixtures 01–05 + mini-site, `cli raw`, migration + RLS check.
 - Done (Milestone 2):
   - CrewAI 1.15.47 Flow (`flows/scan_flow.py`: plan → detect → cluster → triage) with graceful degradation; agents call `RoutedLLM` directly (spike decision, docs/DECISIONS.md).
-  - LLM layer (`llm/`): LiteLLM Router with text/vision fallback chains, validate + retry once, token/time budgets, per agent/provider/model ledger, cassettes, daily-quota stop, `cli llm-check`.
+  - LLM layer (`llm/`): LiteLLM Router with text/vision fallback chains, validate + retry once, token/time budgets, ledger by agent/provider/model, cassettes, `cli llm-check`.
   - Agents (`agents/`): YAML prompts, evidence with stable ids, context validators, deterministic clustering/triage baseline. Vision tools (`tools/vision.py`).
   - Postgres sink (`core/db.py`, asyncpg, statement cache 0); `cli scan` persists when `DATABASE_URL` is set.
   - 21 real cassettes in `evals/cassettes` (secret-scanned) + replay tests.
-- Next: **Milestone 3** — run `scripts/loop_test.py` first (see below), then Fix Author, Verifier (`apply_and_retest`), retry router, Reporter, Honesty Critic.
+- Done (pre-Milestone-3 fixes, details in docs/DECISIONS.md):
+  - `keyboard_walk` continues past `onfocus="blur()"`: `focus_removed` finding (F55); fixture 06.
+  - Deterministic placeholder-only-label check in `aria_snapshot` (SC 3.3.2); fixture 01's seed is found without an LLM.
+  - Page loads: `domcontentloaded` + settle (`NAV_SETTLE_MS`), one retry on navigation timeout (`NAV_RETRIES`); a page that can't be loaded is marked `not_audited` with a reason.
+  - Daily quotas are tracked per provider until the provider's reset (`LLM_QUOTA_RESET_ZONES`); `provider.exhausted` event; calls continue on live models. The scan stops (exit 3) only when a whole text or vision chain is exhausted.
+  - Provider errors are kept in full, redacted and capped (`LLM_ERROR_MAX_CHARS`).
+  - W3C BAD home (`--pages 1`, no Gemini): 10 clusters from 38 findings. Before: 1 false keyboard cluster, and axe/images timed out.
+- Next: **Milestone 3**: run `scripts/loop_test.py` first (see below), then Fix Author, Verifier (`apply_and_retest`), retry router, Reporter, Honesty Critic.
 - Known issues / open questions:
-  - `keyboard_walk` stops at the first element that blurs itself on focus (W3C BAD page) → false "never reached" candidates. Fix proposed in docs/DECISIONS.md; not applied.
-  - `open_page` uses `wait_until="load"` (20 s); slow subresources can time out a collector. Day 7 hardening candidate.
-  - Gemini (primary) returned 503 "high demand" all of 2026-12-02; recordings were served by Groq fallbacks.
-  - Screen Reader Simulator (gpt-oss-120b) missed the seeded `placeholder_as_label` on fixture 01 (eval note).
+  - Gemini (primary) returned 503 "high demand" all of 2026-12-02, then hit its daily quota. Recent recordings and the W3C run used Groq/OpenRouter, with Gemini removed via env overrides (`LLM_PRIMARY_MODEL`, `LLM_FALLBACK_MODELS`, `LLM_VISION_MODEL`, `LLM_VISION_FALLBACK_MODELS`).
+  - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
+  - On W3C BAD, the Screen Reader Simulator's first reply (OpenRouter fallback) had no JSON; the retry, served by Groq, was valid. The vision call fell back from Groq qwen to OpenRouter; LiteLLM doesn't surface the reason.
+  - `auditor/69ba8ac610fe74b2.json` is a validation-retry cassette that has been unused since bracketed ids were accepted; it can be pruned.
   - Applying the migration needs a Supabase project; free-tier limits still to be recorded in docs/DECISIONS.md.
   - Dev disk is nearly full (C: ~5 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)
