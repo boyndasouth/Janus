@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from curbcut.agents.checklist import load_checklist, manual_checklist
-from curbcut.agents.scoring import SCORE_METHOD, page_score, penalties, site_score
-from curbcut.core.honesty import (
+from janus.agents.checklist import load_checklist, manual_checklist
+from janus.agents.scoring import SCORE_METHOD, page_score, penalties, site_score
+from janus.core.honesty import (
     HonestyError,
     allowed_numbers,
     assert_honest,
@@ -16,8 +16,8 @@ from curbcut.core.honesty import (
     strings_in,
     unsupported_numbers,
 )
-from curbcut.models.evidence import EvidenceItem
-from curbcut.render import DISCLAIMER
+from janus.models.evidence import EvidenceItem
+from janus.render import DISCLAIMER
 
 # ---- banned phrases ---------------------------------------------------------------------
 
@@ -43,7 +43,7 @@ def test_banned_phrases_are_found(text: str) -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "CurbCut doesn't certify conformance.",
+        "Janus doesn't certify conformance.",
         "Compliance with the ADA is a legal question.",
         "The form is accessible by keyboard after the fix.",
         "fully tested by keyboard",

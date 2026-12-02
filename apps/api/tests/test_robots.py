@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from curbcut.models.crawl import RobotsRules
-from curbcut.tools.robots import is_allowed, parse_robots, product_token
+from janus.models.crawl import RobotsRules
+from janus.tools.robots import is_allowed, parse_robots, product_token
 
-UA = "CurbCutBot/0.1 (+https://curbcut.example/bot)"
+UA = "JanusBot/0.1 (+https://janus.example/bot)"
 
 
 def _rules(text: str, ua: str = UA) -> RobotsRules:
@@ -18,7 +18,7 @@ def _rules(text: str, ua: str = UA) -> RobotsRules:
 
 
 def test_product_token() -> None:
-    assert product_token(UA) == "curbcutbot"
+    assert product_token(UA) == "janusbot"
 
 
 ROBOTS = """
@@ -47,19 +47,19 @@ Disallow: /
     ],
 )
 def test_wildcards_anchors_and_longest_match(path: str, allowed: bool) -> None:
-    # 'User-agent: bot' must NOT apply to curbcutbot (exact token match, not substring).
+    # 'User-agent: bot' must NOT apply to janusbot (exact token match, not substring).
     assert is_allowed(_rules(ROBOTS), f"https://x.test{path}") is allowed
 
 
 def test_specific_group_beats_star() -> None:
-    text = "User-agent: *\nDisallow: /\n\nUser-agent: CurbCutBot\nDisallow: /admin\n"
+    text = "User-agent: *\nDisallow: /\n\nUser-agent: JanusBot\nDisallow: /admin\n"
     robots = _rules(text)
     assert is_allowed(robots, "https://x.test/page")
     assert not is_allowed(robots, "https://x.test/admin/users")
 
 
 def test_grouped_user_agents_and_comments() -> None:
-    text = "User-agent: foo\nUser-agent: curbcutbot  # us\nDisallow: /tmp  # temp\n"
+    text = "User-agent: foo\nUser-agent: janusbot  # us\nDisallow: /tmp  # temp\n"
     assert not is_allowed(_rules(text), "https://x.test/tmp/a")
 
 

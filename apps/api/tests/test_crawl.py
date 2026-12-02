@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from playwright.async_api import Browser
 
-from curbcut.core.config import Settings
-from curbcut.tools.crawl import (
+from janus.core.config import Settings
+from janus.tools.crawl import (
     crawl,
     group_patterns,
     normalize_url,

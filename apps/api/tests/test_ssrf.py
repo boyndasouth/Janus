@@ -8,8 +8,8 @@ import socket
 import httpx
 import pytest
 
-from curbcut.core.config import Settings
-from curbcut.core.ssrf import (
+from janus.core.config import Settings
+from janus.core.ssrf import (
     UrlRejectedError,
     is_blocked_ip,
     safe_get,

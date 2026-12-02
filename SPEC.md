@@ -1,4 +1,4 @@
-# CurbCut — Product & Technical Spec
+# Janus — Product & Technical Spec
 
 > An accessibility remediation crew: a multi-agent system that audits a live website, writes code fixes, **proves each fix works by re-testing it in a real browser**, and reports honestly on what still needs a human.
 
@@ -27,7 +27,7 @@
 
 **The market gap:** "AI accessibility" products are mostly overlays (JS widgets). In January 2025, the FTC fined accessiBe $1M for falsely claiming its AI widget made websites WCAG compliant.
 
-**CurbCut's positioning is the opposite of an overlay:**
+**Janus's positioning is the opposite of an overlay:**
 1. **Fix at the source.** Generate real HTML/CSS/ARIA patches, not runtime widgets.
 2. **Prove it.** Every fix is applied in a headless browser and re-tested. Fixes that don't pass are rejected.
 3. **Be honest.** Never claim "compliant." Always list what automated testing *cannot* verify and what needs human review.
@@ -52,7 +52,7 @@
 ### In scope (MVP, days 1–7)
 - **Public "Audit mode."**
   - Anyone pastes a URL; no login.
-  - CurbCut crawls up to 5 pages, runs the agent crew, and streams progress live.
+  - Janus crawls up to 5 pages, runs the agent crew, and streams progress live.
   - Output: issues grouped by root cause, verified DOM-level fixes with diffs, before/after scores, and a shareable report.
 - **Signed-in mode (GitHub login).**
   - Higher limits: 15 pages.
@@ -63,7 +63,7 @@
 - Deployed frontend and backend.
 
 ### Stretch (only after MVP is done)
-- **"Fix mode":** connect a GitHub repo; CurbCut finds where each fix belongs in the source and opens a PR.
+- **"Fix mode":** connect a GitHub repo; Janus finds where each fix belongs in the source and opens a PR.
 - PDF export of the report.
 - Re-scan comparison: diff two scans of the same site over time.
 
@@ -347,7 +347,7 @@ Errors use a consistent shape: `{error: {code, message}}`. All responses use typ
 - `/how-it-works`: agent architecture diagram, eval results table (generated from the latest CI eval run JSON), and tech stack.
 
 **Requirements for the app itself**
-- CurbCut must pass its own audit.
+- Janus must pass its own audit.
 - Run axe in the frontend's Playwright tests.
 - Support keyboard navigation and dark mode.
 - Use `prefers-reduced-motion` to disable animations.
@@ -356,7 +356,7 @@ Errors use a consistent shape: `{error: {code, message}}`. All responses use typ
 
 ## 10. Safety, abuse & cost controls (must-have — this app is public)
 
-**SSRF protection.** CurbCut opens arbitrary URLs, so:
+**SSRF protection.** Janus opens arbitrary URLs, so:
 - Allow only `http`/`https` on ports 80/443.
 - Resolve DNS and reject private, loopback, link-local, and metadata IP ranges (`10/8`, `172.16/12`, `192.168/16`, `127/8`, `169.254/16`, `::1`, `fc00::/7`, etc.).
 - Re-check after every redirect.
@@ -368,7 +368,7 @@ Errors use a consistent shape: `{error: {code, message}}`. All responses use typ
 - 20s navigation timeout.
 - Block downloads and media autoplay.
 - Respect `robots.txt`.
-- Identify the crawler with the user agent `CurbCutBot/0.1 (+https://<app>/bot)`.
+- Identify the crawler with the user agent `JanusBot/0.1 (+https://<app>/bot)`.
 
 **Rate limits** (Upstash): 3 scans/hour/IP anonymous, 10/hour/user signed in, plus a global concurrency of 2 running scans.
 
@@ -412,7 +412,7 @@ Errors use a consistent shape: `{error: {code, message}}`. All responses use typ
 ## 12. Repo structure
 
 ```
-curbcut/
+janus/
 ├── SPEC.md  CLAUDE.md  README.md  docker-compose.yml  .env.example
 ├── docs/                 # DECISIONS.md, architecture.png, demo.gif
 ├── apps/
@@ -420,7 +420,7 @@ curbcut/
 │   │   ├── app/  components/  lib/api.ts (generated types)  tests/
 │   └── api/
 │       ├── pyproject.toml  Dockerfile
-│       ├── curbcut/
+│       ├── janus/
 │       │   ├── main.py           # FastAPI app
 │       │   ├── routes/           # scans.py, events.py, examples.py, me.py
 │       │   ├── core/             # config.py, db.py, auth.py, ratelimit.py, ssrf.py, events.py
@@ -452,7 +452,7 @@ Each milestone ends with its **Definition of Done (DoD)** met and a commit.
 - LiteLLM router with fallbacks and token accounting.
 - Crews A and B with Pydantic outputs.
 - Event emission to `scan_events`.
-- **DoD:** `python -m curbcut.cli scan <url>` runs end-to-end through triage and prints clusters.
+- **DoD:** `python -m janus.cli scan <url>` runs end-to-end through triage and prints clusters.
 
 **Day 3 — Remediation loop + reporting**
 - Fix Author, Verifier (`apply_and_retest`), retry router, Reporter, Honesty Critic.

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from curbcut.llm.quota import QuotaWatcher
-from curbcut.llm.redact import REDACTED, clean_error, redact
+from janus.llm.quota import QuotaWatcher
+from janus.llm.redact import REDACTED, clean_error, redact
 
 GOOGLE = "AIza" + "S" * 35
 GEMINI_429 = (

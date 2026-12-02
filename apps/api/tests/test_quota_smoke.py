@@ -7,13 +7,13 @@ from typing import Any, cast
 
 import pytest
 
-from curbcut.core.config import Settings
-from curbcut.llm.client import CompletionRouter, RoutedLLM
-from curbcut.llm.errors import LLMUnavailableError, QuotaExhaustedError
-from curbcut.llm.ledger import TokenLedger
-from curbcut.llm.quota import QuotaWatcher, install_watcher, is_daily_quota_error, next_reset
-from curbcut.llm.router import build_router
-from curbcut.llm.smoke import check_models, render_checks
+from janus.core.config import Settings
+from janus.llm.client import CompletionRouter, RoutedLLM
+from janus.llm.errors import LLMUnavailableError, QuotaExhaustedError
+from janus.llm.ledger import TokenLedger
+from janus.llm.quota import QuotaWatcher, install_watcher, is_daily_quota_error, next_reset
+from janus.llm.router import build_router
+from janus.llm.smoke import check_models, render_checks
 from tests.llm_fakes import Events, FakeRouter, model_response
 from tests.test_llm import GOOD, MSGS, Verdict
 

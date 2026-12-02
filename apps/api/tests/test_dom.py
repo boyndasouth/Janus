@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from playwright.async_api import Browser
 
-from curbcut.core.config import Settings
-from curbcut.tools.browser import open_page
-from curbcut.tools.dom import element_snapshots
+from janus.core.config import Settings
+from janus.tools.browser import open_page
+from janus.tools.dom import element_snapshots
 
 
 async def test_snapshots_fixture_01(

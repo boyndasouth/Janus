@@ -1,6 +1,6 @@
 import httpx
 
-from curbcut.main import app
+from janus.main import app
 
 
 async def test_healthz() -> None:

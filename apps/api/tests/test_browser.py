@@ -9,9 +9,9 @@ import pytest
 from playwright.async_api import Browser
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
-from curbcut.core.config import Settings
-from curbcut.core.ssrf import UrlRejectedError
-from curbcut.tools.browser import open_page
+from janus.core.config import Settings
+from janus.core.ssrf import UrlRejectedError
+from janus.tools.browser import open_page
 
 pytestmark = pytest.mark.browser
 

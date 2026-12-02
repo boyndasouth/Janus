@@ -7,5 +7,5 @@ User-agent: some-other-bot
 Disallow: /
 
 # Relative on purpose: the test server port is random. Real sitemaps must be absolute;
-# CurbCut resolves relative ones leniently.
+# Janus resolves relative ones leniently.
 Sitemap: /sitemap.xml

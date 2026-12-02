@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from curbcut.models.agents import (
+from janus.models.agents import (
     JUDGMENT_SC,
     SCREEN_READER_KINDS,
     AuditorOutput,

@@ -9,10 +9,10 @@ import pytest_asyncio
 from PIL import Image
 from playwright.async_api import Browser
 
-from curbcut.core.config import Settings
-from curbcut.models.vision import AltFlag, ImageCapture, ImageKind
-from curbcut.tools.browser import open_page
-from curbcut.tools.vision import alt_flags, capture_images, fit_png, screenshot_element
+from janus.core.config import Settings
+from janus.models.vision import AltFlag, ImageCapture, ImageKind
+from janus.tools.browser import open_page
+from janus.tools.vision import alt_flags, capture_images, fit_png, screenshot_element
 
 # ---- alt_flags (pure) ------------------------------------------------------------------
 

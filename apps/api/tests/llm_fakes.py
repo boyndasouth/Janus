@@ -7,7 +7,7 @@ from typing import Any
 
 from litellm import ModelResponse
 
-from curbcut.core.events import ScanEvent
+from janus.core.events import ScanEvent
 
 
 def model_response(

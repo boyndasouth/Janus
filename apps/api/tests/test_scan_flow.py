@@ -17,14 +17,14 @@ import openai
 import pytest
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
-from curbcut.cli import main
-from curbcut.core.config import Settings
-from curbcut.core.ssrf import UrlRejectedError
-from curbcut.flows.run import run_scan, scan_status
-from curbcut.llm.quota import WATCHER
-from curbcut.llm.router import Family, chains, group_name, provider_of
-from curbcut.models.scan import ScanState
-from curbcut.render import render_scan
+from janus.cli import main
+from janus.core.config import Settings
+from janus.core.ssrf import UrlRejectedError
+from janus.flows.run import run_scan, scan_status
+from janus.llm.quota import WATCHER
+from janus.llm.router import Family, chains, group_name, provider_of
+from janus.models.scan import ScanState
+from janus.render import render_scan
 from tests.llm_fakes import Events, model_response
 
 _EVIDENCE = re.compile(r"^\[([^\]]+)\] (\w+)/(\S+) \|", re.M)
@@ -452,7 +452,7 @@ def test_cli_scan_no_llm(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr("curbcut.cli.get_settings", lambda: tool_settings)
+    monkeypatch.setattr("janus.cli.get_settings", lambda: tool_settings)
     code = main(
         ["scan", f"{fixture_base_url}/03-focus-trap-modal.html", "--pages", "1", "--no-llm"]
     )
@@ -473,7 +473,7 @@ def test_cli_scan_no_fix(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr("curbcut.cli.get_settings", lambda: tool_settings)
+    monkeypatch.setattr("janus.cli.get_settings", lambda: tool_settings)
     code = main(
         ["scan", f"{fixture_base_url}/01-form-labels.html", "--pages", "1", "--no-llm",
          "--no-fix", "--quiet"]
@@ -504,7 +504,7 @@ async def test_page_that_never_loads_is_not_audited(
     def timed_out(*_: Any, **__: Any) -> Any:
         raise PlaywrightTimeoutError('Timeout 20000ms exceeded.\nnavigating to "..."')
 
-    monkeypatch.setattr("curbcut.flows.scan_flow.open_page", timed_out)
+    monkeypatch.setattr("janus.flows.scan_flow.open_page", timed_out)
     events = Events()
     state = await run_scan(
         f"{fixture_base_url}/04-div-button-images.html",
@@ -635,12 +635,12 @@ def test_every_provider_exhausted_stops_with_exit_3(
 ) -> None:
     settings = _quota_settings(tool_settings)
     router = QuotaRouter(settings, {"gemini", "groq", "openrouter"})
-    monkeypatch.setattr("curbcut.cli.get_settings", lambda: settings)
+    monkeypatch.setattr("janus.cli.get_settings", lambda: settings)
 
     def build(_: Settings) -> QuotaRouter:
         return router
 
-    monkeypatch.setattr("curbcut.flows.run.build_router", build)
+    monkeypatch.setattr("janus.flows.run.build_router", build)
     code = main(["scan", f"{fixture_base_url}/04-div-button-images.html", "--pages", "1"])
     out, err = capsys.readouterr()
     assert code == 3
@@ -788,7 +788,7 @@ async def test_critic_flag_triggers_one_revision(
 async def test_report_failing_the_gate_is_withheld(
     fixture_base_url: str, tool_settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import curbcut.flows.scan_flow as scan_flow
+    import janus.flows.scan_flow as scan_flow
 
     real = scan_flow.assemble
 

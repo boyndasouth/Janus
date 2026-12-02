@@ -18,10 +18,10 @@ import asyncpg  # pyright: ignore[reportMissingTypeStubs]
 import pytest
 import pytest_asyncio
 
-from curbcut.cli import scan_command
-from curbcut.core.config import Settings
-from curbcut.core.db import PostgresEventSink, create_pool, create_scan, finish_scan
-from curbcut.core.events import emit_event, set_event_sink
+from janus.cli import scan_command
+from janus.core.config import Settings
+from janus.core.db import PostgresEventSink, create_pool, create_scan, finish_scan
+from janus.core.events import emit_event, set_event_sink
 
 DSN = os.environ.get("TEST_DATABASE_URL", "")
 pytestmark = [

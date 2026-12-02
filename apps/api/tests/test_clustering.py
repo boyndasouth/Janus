@@ -9,13 +9,13 @@ import pytest
 import pytest_asyncio
 from playwright.async_api import Browser
 
-from curbcut.agents.clustering import (
+from janus.agents.clustering import (
     baseline_clusters,
     build_cluster,
     finalize_clusters,
     finalize_triage,
 )
-from curbcut.agents.evidence import (
+from janus.agents.evidence import (
     digest,
     dismissed_ids,
     from_aria,
@@ -24,8 +24,8 @@ from curbcut.agents.evidence import (
     from_keyboard,
     from_vision,
 )
-from curbcut.core.config import Settings
-from curbcut.models.agents import (
+from janus.core.config import Settings
+from janus.models.agents import (
     ClusterDraft,
     JudgmentFinding,
     Merge,
@@ -34,14 +34,14 @@ from curbcut.models.agents import (
     TriageItem,
     VisionReview,
 )
-from curbcut.models.axe import AxeFinding, AxeNode, AxeResult
-from curbcut.models.evidence import EvidenceItem
-from curbcut.models.keyboard import BBox
-from curbcut.models.vision import CapturedImage, ImageCapture, ImageInfo
-from curbcut.tools.aria import aria_snapshot
-from curbcut.tools.axe import run_axe
-from curbcut.tools.browser import open_page
-from curbcut.tools.keyboard import keyboard_walk
+from janus.models.axe import AxeFinding, AxeNode, AxeResult
+from janus.models.evidence import EvidenceItem
+from janus.models.keyboard import BBox
+from janus.models.vision import CapturedImage, ImageCapture, ImageInfo
+from janus.tools.aria import aria_snapshot
+from janus.tools.axe import run_axe
+from janus.tools.browser import open_page
+from janus.tools.keyboard import keyboard_walk
 from tests.expected import DETERMINISTIC, ExpectedIssue, load_expected
 
 

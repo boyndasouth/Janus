@@ -35,4 +35,4 @@ ENV UV_NO_SYNC=1
 USER pwuser
 
 EXPOSE 8000
-CMD ["uv", "run", "uvicorn", "curbcut.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uv", "run", "uvicorn", "janus.main:app", "--host", "0.0.0.0", "--port", "8000"]

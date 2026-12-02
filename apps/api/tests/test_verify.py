@@ -7,10 +7,10 @@ from typing import Any
 
 from playwright.async_api import Browser
 
-from curbcut.core.config import Settings
-from curbcut.models.evidence import EvidenceItem
-from curbcut.models.remediation import FixProposal, PatchEdit, Target, Verification
-from curbcut.tools.verify import apply_and_retest
+from janus.core.config import Settings
+from janus.models.evidence import EvidenceItem
+from janus.models.remediation import FixProposal, PatchEdit, Target, Verification
+from janus.tools.verify import apply_and_retest
 
 
 def ev(eid: str, source: str, kind: str, selectors: list[str]) -> EvidenceItem:
@@ -373,8 +373,8 @@ async def test_named_icon_link_is_verified(
 async def test_combined_reaudit(
     browser: Browser, fixture_base_url: str, tool_settings: Settings
 ) -> None:
-    from curbcut.tools.browser import open_page
-    from curbcut.tools.verify import FixOnPage, reaudit_page
+    from janus.tools.browser import open_page
+    from janus.tools.verify import FixOnPage, reaudit_page
 
     def load() -> Any:
         return open_page(

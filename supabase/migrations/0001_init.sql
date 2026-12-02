@@ -1,4 +1,4 @@
--- CurbCut initial schema (SPEC §7).
+-- Janus initial schema (SPEC §7).
 --
 -- Access model:
 --   * The API and worker use the service role (bypasses RLS). The API enforces

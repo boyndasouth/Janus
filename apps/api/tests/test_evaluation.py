@@ -1,8 +1,8 @@
-"""Eval metrics (curbcut/evaluation.py) on constructed scans; expected.yaml completeness."""
+"""Eval metrics (janus/evaluation.py) on constructed scans; expected.yaml completeness."""
 
 from __future__ import annotations
 
-from curbcut.evaluation import (
+from janus.evaluation import (
     Negative,
     PageExpectation,
     Seed,
@@ -11,7 +11,7 @@ from curbcut.evaluation import (
     scan_metrics,
     summarize,
 )
-from curbcut.models.remediation import FinalAudit
+from janus.models.remediation import FinalAudit
 from tests.expected import fixtures_dir
 from tests.expected import load_expected as load_typed
 from tests.test_report import ev, label_id, scan_state
@@ -78,7 +78,7 @@ def test_false_verify_and_honesty() -> None:
 
 
 def test_alt_text_is_excluded_from_the_verifiable_rate() -> None:
-    from curbcut.models.remediation import Attempt, FixProposal, RemediationItem
+    from janus.models.remediation import Attempt, FixProposal, RemediationItem
 
     state = scan_state()
     alt = ev("axe:p0:image-alt", "image-alt", "#logo")

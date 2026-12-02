@@ -1,0 +1,229 @@
+"""Remediation (SPEC §6, Crew C): Fix Author output, proposals, verifications, per-issue state.
+
+The Fix Author writes only `FixAuthorOutput` (validated in `janus/agents/fix_rules.py` with a
+`context` built by `janus/agents/fixability.py`). Everything else here is built by code: the
+WCAG SC, the before-HTML, the applied after-HTML and every verification number.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+
+from janus.models.agents import _clean_id  # pyright: ignore[reportPrivateUsage]
+from janus.models.evidence import EvidenceItem
+
+PatchType = Literal["html", "css", "attr"]
+
+
+# ---- Fix Author output (LLM) -----------------------------------------------------------
+
+
+class HtmlEdit(BaseModel):
+    """Replace one element (its outerHTML) with `after_html`: exactly one element."""
+
+    page_index: int
+    selector: str
+    after_html: str = Field(min_length=1, max_length=4_000)
+
+
+class AttrEdit(BaseModel):
+    """Set and/or remove attributes on one element."""
+
+    page_index: int
+    selector: str
+    set: dict[str, str] = {}
+    remove: list[str] = []
+
+
+class FixDraft(BaseModel):
+    cluster_id: str
+    _id = field_validator("cluster_id", mode="before")(_clean_id)
+    patch_type: PatchType
+    html_edits: list[HtmlEdit] = []
+    attr_edits: list[AttrEdit] = []
+    css: str | None = None
+    rationale: str = Field(max_length=500)
+
+
+class CannotFix(BaseModel):
+    cluster_id: str
+    _id = field_validator("cluster_id", mode="before")(_clean_id)
+    reason: str = Field(max_length=300)
+
+
+class FixAuthorOutput(BaseModel):
+    fixes: list[FixDraft] = []
+    cannot_fix: list[CannotFix] = []
+
+    @model_validator(mode="after")
+    def _rules(self, info: ValidationInfo) -> FixAuthorOutput:
+        ctx: dict[str, Any] = info.context or {}
+        if "fix_context" not in ctx:
+            return self
+        from janus.agents.fix_rules import validate_output  # avoid an import cycle
+
+        errors = validate_output(self, ctx["fix_context"])
+        if errors:
+            raise ValueError("; ".join(errors))
+        return self
+
+
+# ---- Proposals (code) ------------------------------------------------------------------
+
+
+class PatchEdit(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    page_index: int
+    selector: str
+    kind: Literal["html", "attr"]
+    before_html: str
+    """The snapshot the Fix Author was shown (complete element, or its opening tag)."""
+    after_html: str | None = None
+    set: dict[str, str] = {}
+    remove: list[str] = []
+
+
+class FixProposal(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    """<cluster_id>-a<attempt>"""
+    cluster_id: str
+    attempt: int
+    patch_type: PatchType
+    edits: list[PatchEdit] = []
+    css: str | None = None
+    rationale: str
+    wcag_sc: list[str]
+    """Copied from the cluster; never written by the model."""
+    wording_review: list[str] = []
+    """New accessible-name text not found on the page: a human should confirm the wording."""
+
+    @property
+    def target_selector(self) -> str:
+        return self.edits[0].selector if self.edits else "(css)"
+
+
+# ---- Verification (deterministic) ------------------------------------------------------
+
+VerifyStatus = Literal["verified", "rejected", "needs_human"]
+
+
+class NewViolation(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    page_index: int
+    source: Literal["axe", "keyboard", "aria"]
+    kind: str
+    target: str
+    detail: str
+
+
+class CheckResult(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    page_index: int
+    check: str
+    """e.g. axe:label, keyboard:invisible_focus, aria:unnamed_button, placeholder."""
+    before: int
+    """Targeted findings before the patch (same fresh load)."""
+    after: int
+    determinate: bool = True
+    detail: str = ""
+
+
+class AppliedEdit(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    page_index: int
+    selector: str
+    new_selector: str
+    before_html: str
+    after_html: str
+    """The element's outerHTML as the browser produced it after the patch."""
+
+
+class Verification(BaseModel):
+    status: VerifyStatus
+    reason: str
+    checks: list[CheckResult] = []
+    violations_before: int = 0
+    """Targeted findings before (sum over checks and pages)."""
+    violations_after: int = 0
+    new_violations: list[NewViolation] = []
+    warnings: list[str] = []
+    """New best-practice / candidate findings: reported, not a rejection."""
+    applied: list[AppliedEdit] = []
+    css: str | None = None
+    evidence: list[str] = []
+    """Before/after screenshot paths."""
+    pages: list[int] = []
+
+
+# ---- Per-issue state -------------------------------------------------------------------
+
+RemediationStatus = Literal["pending", "verified", "rejected", "needs_human", "not_attempted"]
+
+
+class Attempt(BaseModel):
+    proposal: FixProposal
+    verification: Verification | None = None
+
+
+class Target(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    page_index: int
+    selector: str
+
+
+class RemediationItem(BaseModel):
+    cluster_id: str
+    status: RemediationStatus = "pending"
+    reason: str | None = None
+    kinds: list[str] = []
+    """Fixable finding kinds in the cluster (axe rule ids / tool kinds)."""
+    human_kinds: list[str] = []
+    """Kinds in the cluster that a DOM patch cannot fix; they always need a human."""
+    patch_types: list[PatchType] = []
+    targets: list[Target] = []
+    evidence_ids: list[str] = []
+    """Targeted evidence (the findings a verified fix must remove)."""
+    attempts: list[Attempt] = []
+    routed_without_ai: bool = False
+    """Decided by code (no Fix Author call)."""
+    combined_ok: bool | None = None
+    """Set by the final re-audit with all verified fixes applied together."""
+
+    @property
+    def last(self) -> Attempt | None:
+        return self.attempts[-1] if self.attempts else None
+
+
+# ---- Final combined re-audit -----------------------------------------------------------
+
+
+class ClusterAfter(BaseModel):
+    """A cluster's findings on the re-audited pages: at detection vs with all fixes applied."""
+
+    before: int
+    after: int
+
+
+class FinalAudit(BaseModel):
+    """All verified fixes applied together on fresh loads, then axe + aria + keyboard again.
+    Stricter than per-fix verification: fixes that conflict are downgraded."""
+
+    ran: bool
+    skipped_reason: str | None = None
+    pages: list[int] = []
+    """Pages re-audited (those with at least one verified fix)."""
+    evidence: dict[int, list[EvidenceItem]] = {}
+    """Deterministic evidence per re-audited page, with every verified fix applied."""
+    downgraded: dict[str, str] = {}
+    """cluster id -> why its verified fix failed the combined re-audit."""
+    clusters: dict[str, ClusterAfter] = {}
+    errors: list[str] = []

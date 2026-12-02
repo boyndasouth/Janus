@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
-from curbcut.core.config import Settings
-from curbcut.flows.run import run_scan
-from curbcut.models.scan import ScanState
+from janus.core.config import Settings
+from janus.flows.run import run_scan
+from janus.models.scan import ScanState
 from tests.llm_fakes import Events
 
 
@@ -112,9 +112,9 @@ REMEDIATION: dict[str, tuple[set[str], set[str]]] = {
 async def test_replay_remediation_and_report(
     fixture_base_url: str, tool_settings: Settings, tmp_path: Any, page: str
 ) -> None:
-    from curbcut.agents.report import assert_report_honest
-    from curbcut.evaluation import load_expected, scan_metrics
-    from curbcut.render import render_scan
+    from janus.agents.report import assert_report_honest
+    from janus.evaluation import load_expected, scan_metrics
+    from janus.render import render_scan
     from tests.expected import fixtures_dir
 
     settings = _replay_settings(tool_settings).model_copy(update={"evidence_dir": tmp_path})

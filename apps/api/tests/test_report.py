@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from curbcut.agents.clustering import baseline_clusters, finalize_triage
-from curbcut.agents.report import (
+from janus.agents.clustering import baseline_clusters, finalize_triage
+from janus.agents.report import (
     AI_BANNER,
     DISCLAIMER,
     assemble,
@@ -21,9 +21,9 @@ from curbcut.agents.report import (
     render_issues,
     report_texts,
 )
-from curbcut.core.honesty import HonestyError
-from curbcut.models.evidence import EvidenceItem
-from curbcut.models.remediation import (
+from janus.core.honesty import HonestyError
+from janus.models.evidence import EvidenceItem
+from janus.models.remediation import (
     Attempt,
     CheckResult,
     ClusterAfter,
@@ -34,8 +34,8 @@ from curbcut.models.remediation import (
     Target,
     Verification,
 )
-from curbcut.models.report import CriticResult, CriticReview, CriticViolation, ReportDraft
-from curbcut.models.scan import PageResult, ScanState
+from janus.models.report import CriticResult, CriticReview, CriticViolation, ReportDraft
+from janus.models.scan import PageResult, ScanState
 
 
 def ev(eid: str, kind: str, selector: str, impact: str = "critical", page: int = 0) -> Any:

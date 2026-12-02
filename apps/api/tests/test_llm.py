@@ -11,17 +11,17 @@ from typing import Any, cast
 import pytest
 from pydantic import BaseModel, ValidationInfo, field_validator
 
-from curbcut.core.config import Settings
-from curbcut.llm.cassette import Cassette, CassetteMode
-from curbcut.llm.client import RETRY_PROMPT, RoutedLLM, json_instructions, parse_output
-from curbcut.llm.errors import (
+from janus.core.config import Settings
+from janus.llm.cassette import Cassette, CassetteMode
+from janus.llm.client import RETRY_PROMPT, RoutedLLM, json_instructions, parse_output
+from janus.llm.errors import (
     BudgetExceededError,
     CassetteMissError,
     LLMUnavailableError,
     OutputValidationError,
 )
-from curbcut.llm.ledger import TokenLedger
-from curbcut.llm.router import LLMConfigError, build_router, chains, group_name
+from janus.llm.ledger import TokenLedger
+from janus.llm.router import LLMConfigError, build_router, chains, group_name
 from tests.llm_fakes import Events, FakeRouter, model_response
 
 

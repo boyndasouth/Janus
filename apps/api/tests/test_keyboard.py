@@ -9,10 +9,10 @@ import pytest_asyncio
 from PIL import Image
 from playwright.async_api import Browser
 
-from curbcut.core.config import Settings
-from curbcut.models.keyboard import KeyboardIssue, KeyboardWalkResult
-from curbcut.tools.browser import open_page
-from curbcut.tools.keyboard import changed_pixels, keyboard_walk
+from janus.core.config import Settings
+from janus.models.keyboard import KeyboardIssue, KeyboardWalkResult
+from janus.tools.browser import open_page
+from janus.tools.keyboard import changed_pixels, keyboard_walk
 from tests.expected import ExpectedIssue, MustNotFlag, cases, load_expected, negative_cases
 
 

@@ -6,9 +6,9 @@ import pytest
 import pytest_asyncio
 from playwright.async_api import Browser
 
-from curbcut.core.config import Settings
-from curbcut.models.axe import AxeFinding, AxeResult
-from curbcut.tools.axe import run_axe_url, wcag_sc_from_tags
+from janus.core.config import Settings
+from janus.models.axe import AxeFinding, AxeResult
+from janus.tools.axe import run_axe_url, wcag_sc_from_tags
 from tests.expected import ExpectedIssue, MustNotFlag, cases, load_expected, negative_cases
 
 pytestmark = pytest.mark.browser

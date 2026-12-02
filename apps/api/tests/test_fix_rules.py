@@ -7,14 +7,14 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from curbcut.agents.fix_rules import (
+from janus.agents.fix_rules import (
     build_proposal,
     changed_chars,
     css_rules,
     parse_fragment,
     validate_output,
 )
-from curbcut.agents.fixability import (
+from janus.agents.fixability import (
     ALT_NEEDS_VISION,
     NO_ELEMENT,
     ClusterFixContext,
@@ -23,10 +23,10 @@ from curbcut.agents.fixability import (
     check_for,
     plan_cluster,
 )
-from curbcut.models.agents import IssueCluster
-from curbcut.models.dom import ElementSnapshot
-from curbcut.models.evidence import EvidenceItem
-from curbcut.models.remediation import FixAuthorOutput
+from janus.models.agents import IssueCluster
+from janus.models.dom import ElementSnapshot
+from janus.models.evidence import EvidenceItem
+from janus.models.remediation import FixAuthorOutput
 
 EMAIL = '<input id="email" type="email">'
 FAKE_BUTTON = (
@@ -208,8 +208,8 @@ def test_div_to_native_button_keeps_existing_onclick() -> None:
 def test_svg_role_img_is_not_a_native_role_violation() -> None:
     # Naming an image is alt text, so the name must still come from the Vision Inspector.
     before = '<svg id="logo"><path d="M0 0"/></svg>'
-    after = '<svg id="logo" role="img" aria-label="CurbCut logo"><path d="M0 0"/></svg>'
-    seen = context(snap("#logo", before), alts={(0, "#logo"): "CurbCut logo"})
+    after = '<svg id="logo" role="img" aria-label="Janus logo"><path d="M0 0"/></svg>'
+    seen = context(snap("#logo", before), alts={(0, "#logo"): "Janus logo"})
     assert validate_output(fix("html", **html("#logo", after)), seen) == []
     unseen = context(snap("#logo", before))
     errors = errors_for(fix("html", **html("#logo", after)), unseen)

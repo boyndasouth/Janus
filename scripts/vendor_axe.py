@@ -17,7 +17,7 @@ from pathlib import Path
 
 AXE_VERSION = "4.14.1"
 REGISTRY = "https://registry.npmjs.org/axe-core/"
-DEST = Path(__file__).resolve().parent.parent / "apps" / "api" / "curbcut" / "vendor"
+DEST = Path(__file__).resolve().parent.parent / "apps" / "api" / "janus" / "vendor"
 
 
 def _get(url: str) -> bytes:

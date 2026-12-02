@@ -6,10 +6,10 @@ import pytest
 import pytest_asyncio
 from playwright.async_api import Browser
 
-from curbcut.core.config import Settings
-from curbcut.models.aria import AriaIssue, AriaSnapshotResult
-from curbcut.tools.aria import analyze, aria_snapshot, parse_aria_snapshot
-from curbcut.tools.browser import open_page
+from janus.core.config import Settings
+from janus.models.aria import AriaIssue, AriaSnapshotResult
+from janus.tools.aria import analyze, aria_snapshot, parse_aria_snapshot
+from janus.tools.browser import open_page
 from tests.expected import ExpectedIssue, MustNotFlag, cases, load_expected, negative_cases
 
 # Recorded from Playwright 1.65.2 on fixtures/03-focus-trap-modal.html

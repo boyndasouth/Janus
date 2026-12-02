@@ -10,7 +10,7 @@ Deviations from SPEC.md, approved dependencies, pinned versions, and why.
 | Base image | `mcr.microsoft.com/playwright/python:v1.65.2-noble` | Ubuntu 24.04 ships Python 3.12 (SPEC §5) with browsers preinstalled |
 | playwright (py) | `==1.65.2` | must exactly match the browsers in the base image |
 | uv | `ghcr.io/astral-sh/uv:0.11.33` | matches dev machine |
-| axe-core | 4.14.1 (vendored `curbcut/vendor/axe.min.js`) | via `scripts/vendor_axe.py`, sha512-verified against npm |
+| axe-core | 4.14.1 (vendored `janus/vendor/axe.min.js`) | via `scripts/vendor_axe.py`, sha512-verified against npm |
 | pydantic | `>=2.12,<2.13` | **crewai 1.15.47 requires `pydantic<2.13`** (latest is 2.14.4) |
 | httpx | `>=0.28.1,<0.29` | **crewai 1.15.47 requires `httpx~=0.28.1`** (latest is 0.29.0) |
 | litellm (Day 2) | 1.105.x | `crewai[litellm]` extra pins `>=1.105.3,<1.105.4` (latest 1.111.1) |
@@ -39,7 +39,7 @@ Deviations from SPEC.md, approved dependencies, pinned versions, and why.
   so nothing gets a made-up success criterion.
 - **expected.yaml.** One `fixtures/expected.yaml` keyed by page file name.
 - **Typecheck.** pyright (strict) rather than mypy.
-- **CLI.** Day 1 adds `python -m curbcut.cli raw <url>`; `scan` arrives in Milestone 2.
+- **CLI.** Day 1 adds `python -m janus.cli raw <url>`; `scan` arrives in Milestone 2.
 - **RLS + share links.** RLS cannot see a slug carried in a URL, so `anon` gets no table access;
   the API (service role) enforces owner/slug access. Owners can select their own rows directly.
 - **Frontend (Day 5 note).** TypeScript is now 7.0 (Go-native); verify Next 16 / typescript-eslint
@@ -49,7 +49,7 @@ Deviations from SPEC.md, approved dependencies, pinned versions, and why.
   connection resets on this machine.
 
 - **robots.txt.** Own RFC 9309 matcher (`tools/robots.py`) instead of `urllib.robotparser`,
-  which lacks `*`/`$` wildcards. Exact product-token group match (`curbcutbot`), longest match
+  which lacks `*`/`$` wildcards. Exact product-token group match (`janusbot`), longest match
   wins, Allow wins ties, 4xx = allow all, 5xx/unreachable = disallow all.
 - **Registrable domain.** tldextract with `include_psl_private_domains=True` so
   `alice.github.io` and `bob.github.io` are different sites; bundled PSL snapshot only.
@@ -156,7 +156,7 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **Shared selector JS:** `tools/dom_js.py` (`SELECTOR_JS`) is shared with `keyboard_walk`, so
   both tools produce identical selectors.
 
-### LLM layer (`curbcut/llm/`)
+### LLM layer (`janus/llm/`)
 - **Router groups are `"<family>|<model>"`** for families `text` and `vision`. Each family has
   its own ordered fallback chain, so a text-only fallback (e.g. a Groq Llama model) never
   receives images. Vision fallbacks default to the entries LiteLLM's catalog marks as
@@ -569,7 +569,7 @@ loop inside one `remediate` step.
     - two landmark clusters (template change)
   - Honesty Critic passed; no banned phrases.
 
-### Evals (`curbcut/evaluation.py`, `evals/run_evals.py`)
+### Evals (`janus/evaluation.py`, `evals/run_evals.py`)
 - `fixtures/expected.yaml` gives every seeded issue a `fix.expect` (verified / needs_human /
   not_attempted) with a reason. Fixture 07 adds two fix traps (a heading renumber that moves the
   problem; an icon link where aria-hidden is tempting).
@@ -584,3 +584,15 @@ loop inside one `remediate` step.
 ### Deferred
 - Persisting clusters, proposals, verifications, the report and scores to Postgres →
   Milestone 4 (the tables already exist).
+
+## 2026-12-02 — Rename: CurbCut → Janus
+
+- Package `curbcut` → `janus` (`git mv`, history kept: `git log --follow apps/api/janus/...`). CLI
+  `python -m janus.cli`, API `janus.main:app`, compose image `janus-api:dev`, user agent
+  `JanusBot/0.1` (robots product token `janusbot`), in-page verify globals `__janus*`.
+- No env var prefix existed (settings read plain names such as `USER_AGENT`), so no env renames.
+  A local `.env` that sets `USER_AGENT` to the old bot name overrides the new default; update it.
+- Cassette keys hash the prompt messages, but no prompt contained the old name: smoke replay
+  (22 requests) and full replay of fixtures 01–04, 06, 07 (47 requests, 8/12 verified) match the
+  pre-rename runs exactly, and replay mode raises on any miss. No cassette was re-keyed.
+- The repo folder on the dev machine is still `CurbCut/`; nothing depends on its name.

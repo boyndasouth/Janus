@@ -1,6 +1,6 @@
 import pytest
 
-from curbcut.core.config import Settings
+from janus.core.config import Settings
 
 
 def test_csv_env_vars_are_split(monkeypatch: pytest.MonkeyPatch) -> None:

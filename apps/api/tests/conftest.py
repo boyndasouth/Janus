@@ -16,8 +16,8 @@ import pytest
 import pytest_asyncio
 from playwright.async_api import Browser
 
-from curbcut.core.config import Settings
-from curbcut.tools.browser import launch_browser
+from janus.core.config import Settings
+from janus.tools.browser import launch_browser
 from tests.expected import fixtures_dir
 
 # Compose injects the developer's .env into the container. Tests must not depend on it, and
@@ -125,7 +125,7 @@ async def browser() -> AsyncIterator[Browser]:
 @pytest.fixture(autouse=True)
 def _reset_quota_watcher() -> Iterator[None]:
     """The daily-quota watcher is process-wide; keep tests independent."""
-    from curbcut.llm.quota import WATCHER
+    from janus.llm.quota import WATCHER
 
     WATCHER.clear()
     yield

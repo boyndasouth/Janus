@@ -9,18 +9,18 @@ import httpx
 import openai
 import pytest
 
-from curbcut.agents.clustering import baseline_clusters
-from curbcut.agents.crews import COMMON_RULES, Agents, load_specs, render_messages
-from curbcut.core.config import Settings
-from curbcut.llm.client import RoutedLLM
-from curbcut.llm.errors import LLMUnavailableError, OutputValidationError
-from curbcut.llm.ledger import TokenLedger
-from curbcut.models.agents import CrawlPlan, VisionReview
-from curbcut.models.aria import AriaSnapshotResult
-from curbcut.models.crawl import CrawlCandidate, CrawlResult, RobotsRules
-from curbcut.models.evidence import EvidenceItem
-from curbcut.models.keyboard import BBox, FocusStop, KeyboardWalkResult
-from curbcut.models.vision import CapturedImage, ImageCapture, ImageInfo
+from janus.agents.clustering import baseline_clusters
+from janus.agents.crews import COMMON_RULES, Agents, load_specs, render_messages
+from janus.core.config import Settings
+from janus.llm.client import RoutedLLM
+from janus.llm.errors import LLMUnavailableError, OutputValidationError
+from janus.llm.ledger import TokenLedger
+from janus.models.agents import CrawlPlan, VisionReview
+from janus.models.aria import AriaSnapshotResult
+from janus.models.crawl import CrawlCandidate, CrawlResult, RobotsRules
+from janus.models.evidence import EvidenceItem
+from janus.models.keyboard import BBox, FocusStop, KeyboardWalkResult
+from janus.models.vision import CapturedImage, ImageCapture, ImageInfo
 from tests.llm_fakes import Events, FakeRouter, model_response
 
 AGENTS = {
@@ -312,9 +312,9 @@ def test_untrusted_content_is_fenced() -> None:
 
 
 def _fix_request(previous: bool = False) -> Any:
-    from curbcut.agents.fix_author import FixRequest, ImageNote
-    from curbcut.models.dom import ElementSnapshot
-    from curbcut.models.remediation import (
+    from janus.agents.fix_author import FixRequest, ImageNote
+    from janus.models.dom import ElementSnapshot
+    from janus.models.remediation import (
         Attempt,
         FixProposal,
         PatchEdit,

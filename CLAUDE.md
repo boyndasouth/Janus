@@ -1,6 +1,6 @@
-# CLAUDE.md — CurbCut
+# CLAUDE.md — Janus
  
-CurbCut is a full-stack multi-agent web accessibility auditor. It:
+Janus is a full-stack multi-agent web accessibility auditor. It:
 - audits a live site
 - writes source-level fixes
 - verifies every fix in a headless browser
@@ -19,8 +19,9 @@ CurbCut is a full-stack multi-agent web accessibility auditor. It:
   - Reporting (`agents/report.py`, `core/honesty.py`, `agents/scoring.py`, `agents/manual_checklist.yaml`): code-built Report, AI claims validated for refs, numbers and banned phrases; Honesty Critic (1 review + 1 revision); gate over all prose, AI text withheld if it fails; template report always available. Identifiers are not claims: URLs and `#selectors` inside text, and URL/selector/id/path fields, are skipped by the gate (e.g. `https://example.com/ada-compliant-guide`).
   - Budgets: `MAX_LLM_REQUESTS_PER_SCAN` (40), fix-round/report time reserves; budget stops give `partial` with a report.
   - CLI: per-fix diffs, verification, score before → after, report summary; `--no-fix`.
-  - Evals: `curbcut/evaluation.py`, `evals/run_evals.py` (`--smoke` from cassettes), fix expectations in `fixtures/expected.yaml`, fixture 07 (fix traps). 57 cassettes (secret-scanned).
+  - Evals: `janus/evaluation.py`, `evals/run_evals.py` (`--smoke` from cassettes), fix expectations in `fixtures/expected.yaml`, fixture 07 (fix traps). 57 cassettes (secret-scanned).
   - Metrics (smoke): fix_verified_rate 0.625 over all attempts, 0.833 over verifiable attempts (target 0.70 applies here; alt-text and judgment issues excluded because they always need a human), false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0.
+- Renamed CurbCut → Janus (2026-12-02): package `janus`, image `janus-api:dev`, user agent `JanusBot`; cassette keys unchanged (details in docs/DECISIONS.md).
 - Next: **Milestone 4** (API + queue + safety, SPEC §13 Day 4). Also carry over: persist clusters, proposals, verifications, the report and scores to Postgres (tables exist; deferred from Milestone 3), upload evidence screenshots to Supabase Storage.
 - Known issues / open questions:
   - Flash-Lite as Fix Author sometimes declines fixable work (W3C BAD: removing 14 `onfocus="blur()"` handlers, which fixture 06 shows it can do). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
@@ -54,21 +55,21 @@ docker compose build api                     # rebuild after changing pyproject.
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run pyright
-uv run python -m curbcut.cli raw <url>       # deterministic tools on one page (Milestone 1)
-#   e.g. docker compose run --rm api uv run python -m curbcut.cli raw http://fixtures:8080/03-focus-trap-modal.html
-uv run python -m curbcut.cli scan <url> [--pages N] [--no-llm] [--no-fix] [--json]   # audit, fix, verify, report
-#   e.g. docker compose run --rm api uv run python -m curbcut.cli scan http://fixtures:8080/01-form-labels.html --pages 1
+uv run python -m janus.cli raw <url>         # deterministic tools on one page (Milestone 1)
+#   e.g. docker compose run --rm api uv run python -m janus.cli raw http://fixtures:8080/03-focus-trap-modal.html
+uv run python -m janus.cli scan <url> [--pages N] [--no-llm] [--no-fix] [--json]   # audit, fix, verify, report
+#   e.g. docker compose run --rm api uv run python -m janus.cli scan http://fixtures:8080/01-form-labels.html --pages 1
 #   real runs: add -e LLM_NUM_RETRIES=0 -e LLM_RATE_LIMIT_RETRIES=1 (the request budget can't see HTTP retries)
-uv run arq curbcut.worker.WorkerSettings     # worker (Milestone 4)
+uv run arq janus.worker.WorkerSettings       # worker (Milestone 4)
 
 # Dependencies: lock inside a container (host uv hits TLS resets on this machine)
 docker run --rm -v "${PWD}/apps/api:/app" -w /app ghcr.io/astral-sh/uv:0.11.33-python3.12-trixie-slim uv lock
 
 # 1-token smoke test of every configured model (text + vision); --only filters by name
-uv run python -m curbcut.cli llm-check [--only gemini]
+uv run python -m janus.cli llm-check [--only gemini]
 
 # Record / replay LLM cassettes (evals/cassettes); scan cassettes for secrets before committing
-#   docker compose run --rm -e LLM_CASSETTE_MODE=record_missing api uv run python -m curbcut.cli scan http://fixtures:8080/04-div-button-images.html --pages 1
+#   docker compose run --rm -e LLM_CASSETTE_MODE=record_missing api uv run python -m janus.cli scan http://fixtures:8080/04-div-button-images.html --pages 1
 docker compose run --rm --no-deps -v "${PWD}/scripts:/scripts:ro" api uv run python /scripts/check_cassettes.py
 
 # CrewAI/LiteLLM API spike (offline, no keys)
@@ -105,10 +106,10 @@ If a command above doesn't exist yet, create it as part of the current milestone
 These rules expand on SPEC.md §14. If they ever conflict, SPEC.md §14 wins.
  
 1. **Follow the milestone order** in SPEC.md §13. Don't start the frontend until the CLI scan works end-to-end.
-2. **Tools before agents.** Every tool in `curbcut/tools/` is a plain, typed, tested Python function before it gets wrapped for CrewAI.
+2. **Tools before agents.** Every tool in `janus/tools/` is a plain, typed, tested Python function before it gets wrapped for CrewAI.
 3. **Detection and verification are deterministic** (axe, keyboard walk, aria snapshot, contrast math). LLMs make judgments, cluster findings, write fixes, and write the report. LLMs never compute metrics or invent WCAG criteria.
-4. **Every agent output is a Pydantic model** from `curbcut/models/`. If parsing fails, retry once with the validation error included, then fail gracefully.
-5. **No hardcoded model names, keys, limits, or URLs.** Everything goes through `curbcut/core/config.py`, read from env vars. Keep `.env.example` updated. Never commit `.env`.
+4. **Every agent output is a Pydantic model** from `janus/models/`. If parsing fails, retry once with the validation error included, then fail gracefully.
+5. **No hardcoded model names, keys, limits, or URLs.** Everything goes through `janus/core/config.py`, read from env vars. Keep `.env.example` updated. Never commit `.env`.
 6. **Ask before adding any dependency** not listed in SPEC.md §5. Log approved additions in `docs/DECISIONS.md`.
 7. **Tests with every change.**
    - Unit tests never call real LLMs; use recorded cassettes.

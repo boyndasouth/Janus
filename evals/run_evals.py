@@ -28,12 +28,12 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from curbcut.core.config import Settings
-from curbcut.core.events import ScanEvent
-from curbcut.evaluation import ScanMetrics, load_expected, scan_metrics, summarize
-from curbcut.flows.run import run_scan
-from curbcut.llm.errors import CassetteMissError
-from curbcut.render import render_scan
+from janus.core.config import Settings
+from janus.core.events import ScanEvent
+from janus.evaluation import ScanMetrics, load_expected, scan_metrics, summarize
+from janus.flows.run import run_scan
+from janus.llm.errors import CassetteMissError
+from janus.render import render_scan
 
 HERE = Path(__file__).resolve().parent
 SMOKE_PAGES = ["01-form-labels.html", "03-focus-trap-modal.html", "04-div-button-images.html"]
@@ -84,7 +84,7 @@ def eval_settings(smoke: bool) -> Settings:
             "llm_vision_model": "",
             "llm_vision_fallback_models": [],
             "llm_cassette_mode": "replay",
-            "evidence_dir": Path(tempfile.gettempdir()) / "curbcut-eval-evidence",
+            "evidence_dir": Path(tempfile.gettempdir()) / "janus-eval-evidence",
         }
     return base.model_copy(update=update)
 

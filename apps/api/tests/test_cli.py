@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from curbcut.cli import main, raw_audit, render
-from curbcut.core.config import Settings
-from curbcut.core.events import ScanEvent, emit_event, set_event_sink
+from janus.cli import main, raw_audit, render
+from janus.core.config import Settings
+from janus.core.events import ScanEvent, emit_event, set_event_sink
 
 
 async def test_emit_event_uses_sink() -> None:
