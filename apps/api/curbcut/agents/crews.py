@@ -39,6 +39,7 @@ from curbcut.models.crawl import CrawlResult
 from curbcut.models.evidence import EvidenceItem
 from curbcut.models.keyboard import KeyboardWalkResult
 from curbcut.models.remediation import FixAuthorOutput
+from curbcut.models.report import CriticReview, CriticViolation, ReportDraft
 from curbcut.models.vision import CapturedImage, ImageCapture
 
 _DIR = Path(__file__).resolve().parent
@@ -322,5 +323,43 @@ class Agents:
                 "issues": [r.cluster.id for r in requests],
                 "retries": sum(r.previous is not None for r in requests),
             },
+        )
+        return result.value
+
+    # ---- Crew D: reporting -------------------------------------------------------------
+
+    async def write_report(
+        self,
+        *,
+        facts: str,
+        issues: str,
+        context: dict[str, Any],
+        critic: list[CriticViolation] | None = None,
+    ) -> ReportDraft:
+        notes = (
+            "\n".join(f"- {v.claim} ({v.rule}): {v.explanation}" for v in critic)
+            if critic
+            else "(none)"
+        )
+        result = await self._run(
+            "compliance_reporter",
+            inputs={
+                "facts": facts,
+                "issues": _clip(issues, self._settings.agent_max_input_chars * 2),
+                "critic_notes": notes,
+            },
+            response_model=ReportDraft,
+            context=context,
+            summary={"revision": critic is not None},
+        )
+        return result.value
+
+    async def critique(self, *, facts: str, claims: str, claim_ids: set[str]) -> CriticReview:
+        result = await self._run(
+            "honesty_critic",
+            inputs={"facts": facts, "claims": _clip(claims, self._settings.agent_max_input_chars)},
+            response_model=CriticReview,
+            context={"claim_ids": claim_ids},
+            summary={"claims": len(claim_ids)},
         )
         return result.value

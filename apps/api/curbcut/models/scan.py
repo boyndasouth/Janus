@@ -13,6 +13,7 @@ from curbcut.models.crawl import CrawlResult
 from curbcut.models.dom import ElementSnapshot
 from curbcut.models.evidence import EvidenceItem
 from curbcut.models.remediation import FinalAudit, RemediationItem
+from curbcut.models.report import Report
 
 
 class PageResult(BaseModel):
@@ -64,6 +65,8 @@ class ScanState(BaseModel):
     final_audit: FinalAudit | None = None
     score_before: int | None = None
     score_after: int | None = None
+    report: Report | None = None
+    critic_passes: int = 0
 
     tokens_used: int = 0
     usage: LedgerSnapshot | None = None

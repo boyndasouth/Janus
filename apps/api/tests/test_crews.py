@@ -31,6 +31,8 @@ AGENTS = {
     "auditor",
     "triage_lead",
     "fix_author",
+    "compliance_reporter",
+    "honesty_critic",
 }
 
 

@@ -40,9 +40,32 @@ def _user_text(messages: list[dict[str, Any]]) -> str:
     return str(content)
 
 
+_ISSUE_LINE = re.compile(r"^\[(c\d+)\] .* \| status (\w+)", re.M)
+_CLAIM_ID = re.compile(r"^(summary\[\d+\]|issue:c\d+|next\[\d+\]): ", re.M)
+
+
 def _reply_for(agent: str, prompt: str) -> dict[str, Any]:
     if agent == "fix_author":
         return _fix_reply(prompt, smart_fix, {})
+    if agent == "compliance_reporter":
+        issues = _ISSUE_LINE.findall(prompt)
+        revised = "(fix every one):\n-" in prompt
+        lead = "Some" if revised else "Automated checks found"
+        return {
+            "executive_summary": [
+                {"text": f"{lead} problems on the audited pages need attention.", "refs": ["scan"]},
+                {"text": "Fixes marked as verified passed re-testing in a browser.",
+                 "refs": [c for c, s in issues if s == "fixed_verified"] or ["scan"]},
+            ],
+            "issue_explanations": [
+                {"cluster_id": c, "plain_language": "People using assistive technology are "
+                 "affected by this problem.", "refs": [c]}
+                for c, _ in issues[:3]
+            ],
+            "next_steps": [{"text": "Review the issues that need a person.", "refs": ["scan"]}],
+        }  # fmt: skip
+    if agent == "honesty_critic":
+        return {"violations": []}
     if agent == "crawl_planner":
         budget = int(re.search(r"Page budget: (\d+)", prompt).group(1))  # type: ignore[union-attr]
         required = re.search(r"must be included: (.*)", prompt).group(1).split(", ")  # type: ignore[union-attr]
@@ -167,10 +190,15 @@ def _fix_reply(prompt: str, script: FixScript, attempts: dict[str, int]) -> dict
 
 class AgentScriptRouter:
     def __init__(
-        self, fail_with: Exception | None = None, fix_script: FixScript = smart_fix
+        self,
+        fail_with: Exception | None = None,
+        fix_script: FixScript = smart_fix,
+        critic_flags: list[str] | None = None,
     ) -> None:
         self.fail_with = fail_with
         self.fix_script = fix_script
+        self.critic_flags = critic_flags or []
+        self.prompts: dict[str, list[str]] = {}
         self.fix_attempts: dict[str, int] = {}
         self.fix_prompts: list[str] = []
         self.agents: list[str] = []
@@ -184,6 +212,17 @@ class AgentScriptRouter:
         assert vision == (agent == "vision_inspector"), agent
         assert model.startswith("vision|" if vision else "text|")
         prompt = _user_text(messages)
+        self.prompts.setdefault(agent, []).append(prompt)
+        if agent == "honesty_critic" and self.critic_flags:
+            ids = set(_CLAIM_ID.findall(prompt))
+            reply: dict[str, Any] = {
+                "violations": [
+                    {"claim": c, "rule": "overclaim", "explanation": "Claims too much."}
+                    for c in self.critic_flags
+                    if c in ids
+                ]
+            }
+            return model_response(json.dumps(reply))
         if agent == "fix_author":
             if messages[-1]["role"] == "user" and "### Issue" not in prompt:
                 prompt = _user_text(messages[:2])  # a validation retry: answer the same issues
@@ -251,6 +290,8 @@ async def test_fixture04_through_triage(
         "auditor",
         "triage_lead",
         "fix_author",
+        "compliance_reporter",
+        "honesty_critic",
     }
     assert set(state.usage.by_provider) == {"gemini"}
 
@@ -258,7 +299,8 @@ async def test_fixture04_through_triage(
     assert types[0] == "scan.started" and types[-1] == "scan.finished"
     steps = [p["step"] for t, _, p in events.items if t == "step.started"]
     assert steps[:6] == ["plan", "detect", "cluster", "triage", "prepare_fixes", "author_fixes"]
-    assert steps[6] == "verify_fixes" and steps[-1] == "final_audit"
+    assert steps[6] == "verify_fixes"
+    assert steps[-3:] == ["final_audit", "write_report", "honesty_check"]
 
     # remediation: the clickable div becomes a native button and verifies; alt text from the
     # Vision Inspector is applied but needs a human to confirm accuracy
@@ -276,6 +318,15 @@ async def test_fixture04_through_triage(
     assert state.score_before is not None and state.score_after is not None
     assert state.score_after > state.score_before
     assert "verify.finished" in types and "audit.final" in types
+
+    report = state.report
+    assert report is not None and report.origin == "ai"
+    assert report.critic.ran and report.critic.passes == 1 and not report.critic.violations
+    assert report.summary[0].text.startswith("Automated checks found")
+    assert report.score_before == state.score_before and report.score_after == state.score_after
+    assert [f.cluster_id for f in report.verified_fixes] == [button.cluster_id]
+    assert {"captions", "alt_accuracy"} <= {i.id for i in report.manual_checklist}
+    assert "report.final" in types and types.index("report.final") < types.index("scan.finished")
     assert "page.detected" in types and "triage.selected" in types
     assert "Flow Started" not in capsys.readouterr().out  # CrewAI console panels suppressed
 
@@ -332,6 +383,10 @@ async def test_no_llm_gives_deterministic_results(
     assert state.remediation_stopped is None and scan_status(state) == "completed"
     assert state.final_audit is not None and not state.final_audit.ran
     assert state.score_before is not None and state.score_after is None
+    report = state.report
+    assert report is not None and report.origin == "deterministic"
+    assert report.ai_banner == "AI analysis unavailable - showing automated checks."
+    assert report.verified_fixes == [] and report.manual_checklist
 
 
 @pytest.mark.browser
@@ -652,7 +707,8 @@ async def test_request_budget_stops_remediation(
         router=AgentScriptRouter(), fix=False,
     )  # fmt: skip
     assert probe.usage is not None and not probe.remediation
-    detection = probe.usage.total.requests
+    reporting = {"compliance_reporter", "honesty_critic"}
+    detection = sum(u.requests for a, u in probe.usage.by_agent.items() if a not in reporting)
     events = Events()
     state = await run_scan(
         url,
@@ -667,3 +723,57 @@ async def test_request_budget_stops_remediation(
     assert pending and all(i.status == "not_attempted" for i in pending)
     assert scan_status(state) == "partial"
     assert "remediation.stopped" in events.types()
+    report = state.report  # no request left for the Reporter: written from templates
+    assert report is not None and report.origin == "deterministic"
+    assert "request budget" in (report.origin_note or "")
+    assert report.partial_reason == state.remediation_stopped
+
+
+@pytest.mark.browser
+async def test_critic_flag_triggers_one_revision(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    router = AgentScriptRouter(critic_flags=["summary[0]"])
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        router=router,
+    )
+    report = state.report
+    assert report is not None and report.origin == "ai"
+    assert report.critic.passes == 1 and report.critic.revised
+    assert [v.claim for v in report.critic.violations] == ["summary[0]"]
+    assert report.critic.dropped == []  # the revision rewrote the flagged claim
+    assert report.summary[0].text.startswith("Some problems")
+    assert len(router.prompts["compliance_reporter"]) == 2
+    assert len(router.prompts["honesty_critic"]) == 1  # max one critic loop
+    assert "summary[0] (overclaim): Claims too much." in router.prompts["compliance_reporter"][1]
+    assert "report.revised" in events.types()
+
+
+@pytest.mark.browser
+async def test_flagged_claim_is_dropped_without_a_revision(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    url = f"{fixture_base_url}/04-div-button-images.html"
+    probe = await run_scan(
+        url, settings=_settings(tool_settings), page_budget=1, emit=Events(),
+        router=AgentScriptRouter(),
+    )  # fmt: skip
+    assert probe.usage is not None
+    # budget: everything up to and including the critic, so no revision can be sent
+    used = probe.usage.total.requests
+    state = await run_scan(
+        url,
+        settings=_settings(tool_settings, max_llm_requests_per_scan=used),
+        page_budget=1,
+        emit=Events(),
+        router=AgentScriptRouter(critic_flags=["summary[0]"]),
+    )
+    report = state.report
+    assert report is not None and report.critic.ran and not report.critic.revised
+    assert report.critic.dropped == ["summary[0]"]
+    assert not any(c.text.startswith("Automated checks found problems") for c in report.summary)

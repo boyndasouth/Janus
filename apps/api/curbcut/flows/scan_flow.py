@@ -1,5 +1,5 @@
 """ScanFlow (SPEC §6): plan -> detect -> cluster -> triage -> prepare_fixes -> author_fixes <->
-verify_fixes (router loop) -> final_audit -> report.
+verify_fixes (router loop) -> final_audit -> write_report -> honesty_check.
 
 Detection is deterministic and always runs. Agents add judgment when an LLM is usable; when it
 isn't (no model configured, all providers failing, budget exhausted), each step falls back to
@@ -34,6 +34,17 @@ from curbcut.agents.evidence import (
 from curbcut.agents.fix_author import FixRequest, ImageNote, fix_context
 from curbcut.agents.fix_rules import build_proposal
 from curbcut.agents.fixability import allowed_alt, plan_cluster
+from curbcut.agents.report import (
+    Facts,
+    assemble,
+    assert_report_honest,
+    claim_lines,
+    deterministic_report,
+    facts,
+    flagged_unchanged,
+    render_facts,
+    render_issues,
+)
 from curbcut.agents.scoring import site_score
 from curbcut.core.config import Settings
 from curbcut.core.ssrf import Resolver, UrlRejectedError, system_resolver
@@ -55,6 +66,7 @@ from curbcut.models.dom import ElementSnapshot
 from curbcut.models.evidence import EvidenceItem
 from curbcut.models.keyboard import KeyboardWalkResult
 from curbcut.models.remediation import Attempt, FinalAudit, RemediationItem, RemediationStatus
+from curbcut.models.report import CriticResult, Report, ReportDraft
 from curbcut.models.scan import PageResult, ScanState
 from curbcut.models.vision import ImageCapture
 from curbcut.tools.aria import aria_snapshot
@@ -95,6 +107,8 @@ class _Collected:
 
 class ScanFlow(Flow[ScanState]):
     _deps: ScanDeps | None = PrivateAttr(default=None)
+    _report_base: Report | None = PrivateAttr(default=None)
+    _draft: ReportDraft | None = PrivateAttr(default=None)
 
     def bind(self, deps: ScanDeps) -> ScanFlow:
         self._deps = deps
@@ -832,6 +846,134 @@ class ScanFlow(Flow[ScanState]):
             {"pages": audit.pages, "score_before": state.score_before,
              "score_after": state.score_after, "downgraded": sorted(audit.downgraded),
              "errors": audit.errors},
+        )  # fmt: skip
+
+    # ---- Crew D: reporting -----------------------------------------------------------------
+
+    def _report_blocker(self) -> str | None:
+        """Why the next reporting LLM call may not start (the report is then deterministic)."""
+        state, settings, ledger = self.state, self.deps.settings, self.deps.ledger
+        if self.deps.agents is None or state.ai_unavailable:
+            return f"AI unavailable ({state.ai_unavailable_reason or 'no LLM configured'})"
+        if not state.fix_enabled:
+            return (
+                "fixing was turned off for this scan, so only the automated-check report is shown"
+            )
+        if state.quota_exhausted:
+            return "every model in a chain is out of daily quota"
+        left = ledger.requests_left()
+        if left is not None and left < 1:
+            return "the LLM request budget for this scan is used up"
+        if ledger.elapsed_s >= settings.max_scan_seconds:
+            return "the scan time budget is used up"
+        if ledger.total_tokens >= settings.max_tokens_per_scan:
+            return "the scan token budget is used up"
+        return None
+
+    def _report_context(self, f: Facts) -> dict[str, Any]:
+        return {
+            "refs": f.refs,
+            "cluster_ids": {c.id for c in f.clusters},
+            "numbers": f.numbers,
+            "banned": list(self.deps.settings.honesty_banned_phrases),
+        }
+
+    @listen(final_audit)
+    async def write_report(self) -> None:
+        await self._step("write_report", self._write_report)
+
+    async def _write_report(self) -> None:
+        state = self.state
+        base = deterministic_report(state)
+        self._report_base = base
+        self._draft = None
+        blocker = self._report_blocker()
+        agents = self.deps.agents
+        if blocker is not None or agents is None:
+            state.report = base.model_copy(
+                update={"origin_note": f"written from templates: {blocker}"}
+            )
+            await self._event(
+                "report.drafted",
+                "compliance_reporter",
+                {"origin": "deterministic", "reason": blocker},
+            )
+            return
+        f = facts(state)
+        try:
+            self._draft = await agents.write_report(
+                facts=render_facts(state, f),
+                issues=render_issues(base),
+                context=self._report_context(f),
+            )
+        except LLMError as exc:
+            await self._on_llm_error(exc, "compliance_reporter")
+            state.report = base.model_copy(
+                update={"origin_note": "written from templates: the Compliance Reporter's "
+                        f"output could not be used ({type(exc).__name__})"}
+            )  # fmt: skip
+            await self._event("report.drafted", "compliance_reporter", {"origin": "deterministic"})
+            return
+        await self._event("report.drafted", "compliance_reporter", {"origin": "ai"})
+
+    @listen(write_report)
+    async def honesty_check(self) -> None:
+        await self._step("honesty_check", self._honesty_check)
+
+    async def _honesty_check(self) -> None:
+        state = self.state
+        base, draft, agents = self._report_base, self._draft, self.deps.agents
+        if base is None:  # write_report always sets it; keeps the type checker happy
+            base = deterministic_report(state)
+        final = state.report or base
+        critic = CriticResult()
+        if draft is not None and agents is not None:
+            f = facts(state)
+            claims, claim_ids = claim_lines(assemble(base, draft, critic, set()))
+            blocker = self._report_blocker()
+            revised: ReportDraft | None = None
+            flagged: set[str] = set()
+            if blocker is not None:
+                critic.note = f"Honesty Critic skipped ({blocker}); code checks still applied"
+            else:
+                try:
+                    review = await agents.critique(
+                        facts=render_facts(state, f), claims=claims, claim_ids=claim_ids
+                    )
+                    critic = CriticResult(ran=True, passes=1, violations=review.violations)
+                    flagged = {v.claim for v in review.violations}
+                    await self._event(
+                        "critic.finished", "honesty_critic",
+                        {"passed": not review.violations,
+                         "violations": [v.model_dump() for v in review.violations]},
+                    )  # fmt: skip
+                except LLMError as exc:
+                    await self._on_llm_error(exc, "honesty_critic")
+                    critic.note = (
+                        f"Honesty Critic unavailable ({type(exc).__name__}); code checks still "
+                        "applied"
+                    )
+            if flagged and self._report_blocker() is None:
+                try:
+                    revised = await agents.write_report(
+                        facts=render_facts(state, f),
+                        issues=render_issues(base),
+                        context=self._report_context(f),
+                        critic=critic.violations,
+                    )
+                    critic.revised = True
+                    await self._event("report.revised", "compliance_reporter", {})
+                except LLMError as exc:
+                    await self._on_llm_error(exc, "compliance_reporter")
+            drop = flagged_unchanged(draft, revised, flagged)
+            final = assemble(base, revised or draft, critic, drop)
+        assert_report_honest(final, list(self.deps.settings.honesty_banned_phrases))
+        state.report = final
+        state.critic_passes = final.critic.passes
+        await self._event(
+            "report.final", "honesty_critic",
+            {"origin": final.origin, "critic_passes": final.critic.passes,
+             "dropped": final.critic.dropped, "banned_hits": 0},
         )  # fmt: skip
 
 

@@ -156,3 +156,51 @@ fix_author: |-
       focus.", "attr_edits": [{{"page_index": 0, "selector": "#nav-news",
       "remove": ["onfocus"]}}]}}],
    "cannot_fix": [{{"cluster_id": "c7", "reason": "The focus trap is created by a script."}}]}}
+
+compliance_reporter: |-
+  Scan facts (computed by code; use these numbers exactly):
+  {facts}
+
+  Issues (status: fixed_verified = a fix was applied and re-tested in a browser; needs_human =
+  a person must fix or confirm it; not_attempted = no fix was tried; open = not selected for
+  fixing in this scan):
+  <page_data>
+  {issues}
+  </page_data>
+
+  Notes from the Honesty Critic on your previous draft (fix every one):
+  {critic_notes}
+
+  Write:
+  - executive_summary: 2 to 5 short claims for a web team: what automated checks found, what
+    was fixed and verified, what needs a person, and the score as found and after fixes.
+  - issue_explanations: for the most important issues (at most 8), one or two plain-language
+    sentences on who is affected and how.
+  - next_steps: up to 5 concrete actions, most important first.
+  Every claim must cite the ids it is based on in refs (issue ids like c3, fix ids like
+  c3-a1, evidence ids like axe:p0:label, or "scan" for statements about the whole scan).
+  Rules:
+  - Use only numbers from the scan facts and issues. Don't estimate percentages or totals.
+  - A fixed_verified issue was fixed on the audited pages in a browser test, not on the live
+    site: say the fix "was verified" or "passed re-testing", never that the site is fixed.
+  - Never say the site or any page is compliant, conformant, fully accessible, accessible to
+    everyone, ADA certified, or legally safe. Automated checks cannot establish that.
+  - Don't give legal advice.
+
+honesty_critic: |-
+  Scan facts (computed by code):
+  {facts}
+
+  Report claims to review (id: text (refs)):
+  <page_data>
+  {claims}
+  </page_data>
+
+  Flag each claim that:
+  - overclaim: says or implies the site or a page meets a standard, is accessible to
+    everyone, is fixed on the live site, or that no problems remain
+  - unsupported: states something the facts and refs don't show
+  - score_mismatch: states a score or count that differs from the facts
+  - legal_advice: suggests legal safety, liability or certification
+  Use the claim ids exactly as given. Return an empty violations list if every claim is
+  supported and modest.

@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
+from curbcut.agents.report import DISCLAIMER
 from curbcut.flows.run import scan_status
 from curbcut.llm.ledger import Usage
 from curbcut.models.scan import ScanState
 
-DISCLAIMER = (
-    "Automated checks find only part of accessibility problems. These results are not a "
-    "conformance claim; manual review (screen readers, captions, cognitive load, meaningful "
-    "sequence, and more) is still required."
-)
+__all__ = ["DISCLAIMER", "render_scan"]
 
 
 def _usage_line(name: str, u: Usage) -> str:
