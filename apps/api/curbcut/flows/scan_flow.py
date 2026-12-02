@@ -1,4 +1,5 @@
-"""ScanFlow (SPEC §6) through triage: plan -> detect -> cluster -> triage.
+"""ScanFlow (SPEC §6): plan -> detect -> cluster -> triage -> prepare_fixes -> author_fixes <->
+verify_fixes (router loop) -> final_audit -> write_report -> honesty_check.
 
 Detection is deterministic and always runs. Agents add judgment when an LLM is usable; when it
 isn't (no model configured, all providers failing, budget exhausted), each step falls back to
@@ -15,7 +16,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import httpx
-from crewai.flow.flow import Flow, listen, start
+from crewai.flow.flow import Flow, listen, or_, router, start
 from playwright.async_api import Browser
 from playwright.async_api import Error as PlaywrightError
 from pydantic import PrivateAttr
@@ -30,8 +31,25 @@ from curbcut.agents.evidence import (
     from_keyboard,
     from_vision,
 )
+from curbcut.agents.fix_author import FixRequest, ImageNote, fix_context
+from curbcut.agents.fix_rules import build_proposal
+from curbcut.agents.fixability import allowed_alt, plan_cluster
+from curbcut.agents.report import (
+    Facts,
+    assemble,
+    assert_report_honest,
+    claim_lines,
+    deterministic_report,
+    facts,
+    flagged_unchanged,
+    render_facts,
+    render_issues,
+)
+from curbcut.agents.scoring import site_score
 from curbcut.core.config import Settings
+from curbcut.core.honesty import HonestyError
 from curbcut.core.ssrf import Resolver, UrlRejectedError, system_resolver
+from curbcut.flows.remediate import alt_values, cluster_counts, fix_on_page, fix_pages, with_merged
 from curbcut.llm.client import EmitFn
 from curbcut.llm.errors import (
     BudgetExceededError,
@@ -45,15 +63,20 @@ from curbcut.llm.ledger import TokenLedger
 from curbcut.models.agents import CrawlPlan, PageTarget, SpecialistReview, TriageDraft, VisionReview
 from curbcut.models.aria import AriaSnapshotResult
 from curbcut.models.axe import AxeResult
+from curbcut.models.dom import ElementSnapshot
 from curbcut.models.evidence import EvidenceItem
 from curbcut.models.keyboard import KeyboardWalkResult
+from curbcut.models.remediation import Attempt, FinalAudit, RemediationItem, RemediationStatus
+from curbcut.models.report import CriticResult, Report, ReportDraft
 from curbcut.models.scan import PageResult, ScanState
 from curbcut.models.vision import ImageCapture
 from curbcut.tools.aria import aria_snapshot
 from curbcut.tools.axe import run_axe
 from curbcut.tools.browser import open_page
 from curbcut.tools.crawl import crawl
+from curbcut.tools.dom import element_snapshots
 from curbcut.tools.keyboard import keyboard_walk
+from curbcut.tools.verify import VERIFY_ERRORS, apply_and_retest, reaudit_page
 from curbcut.tools.vision import capture_images
 
 _TOOL_ERRORS: tuple[type[Exception], ...] = (
@@ -85,6 +108,8 @@ class _Collected:
 
 class ScanFlow(Flow[ScanState]):
     _deps: ScanDeps | None = PrivateAttr(default=None)
+    _report_base: Report | None = PrivateAttr(default=None)
+    _draft: ReportDraft | None = PrivateAttr(default=None)
 
     def bind(self, deps: ScanDeps) -> ScanFlow:
         self._deps = deps
@@ -368,6 +393,7 @@ class ScanFlow(Flow[ScanState]):
                 if isinstance(result, VisionReview) and got.images:
                     extra += from_vision(n, got.images, result)
                     page.images_reviewed = len(result.images)
+                    page.image_judgments = list(result.images)
                     page.notes += [
                         f"vision_inspector, page {n}: {i.selector} - {i.verdict}: {i.rationale}"
                         for i in result.images
@@ -454,6 +480,518 @@ class ScanFlow(Flow[ScanState]):
                 "origin": "triage_lead" if draft else "baseline",
             },
         )
+
+    # ---- Crew C: remediation (router loop, scripts/loop_test.py) ------------------------
+
+    @listen(triage)
+    async def prepare_fixes(self) -> None:
+        await self._step("prepare_fixes", self._prepare_fixes)
+
+    async def _prepare_fixes(self) -> None:
+        state, settings = self.state, self.deps.settings
+        if not state.fix_enabled:
+            return
+        by_id = {c.id: c for c in state.clusters}
+        evidence = {e.id: e for p in state.pages for e in p.evidence}
+        alts = alt_values(state.pages)
+        for t in state.triaged:
+            if not t.selected:
+                continue
+            state.remediation[t.cluster_id] = plan_cluster(
+                with_merged(by_id, t), evidence, alt_values=alts,
+                max_pages=settings.verify_max_pages_per_fix,
+            )  # fmt: skip
+
+        pending = [i for i in state.remediation.values() if i.status == "pending"]
+        urls = {p.page_index: p.url for p in state.pages if p.status == "audited"}
+        load_errors: dict[int, str] = {}
+        snaps: dict[tuple[int, str], ElementSnapshot] = {}
+        for n in sorted({t.page_index for i in pending for t in i.targets}):
+            selectors = [t.selector for i in pending for t in i.targets if t.page_index == n]
+            await self._event(
+                "tool.started", "fix_author", {"tool": "element_snapshots", "page": n}
+            )
+            try:
+                async with open_page(
+                    urls[n], browser=self.deps.browser, settings=settings,
+                    resolver=self.deps.resolver,
+                ) as session:  # fmt: skip
+                    for snap in await element_snapshots(
+                        session.page, n, selectors, settings=settings
+                    ):
+                        snaps[(n, snap.selector)] = snap
+            except _TOOL_ERRORS as exc:
+                load_errors[n] = f"{type(exc).__name__}: {str(exc).splitlines()[0][:200]}"
+                await self._event(
+                    "tool.failed", "fix_author", {"tool": "element_snapshots", "page": n,
+                                                  "error": load_errors[n]},
+                )  # fmt: skip
+        state.element_snapshots = list(snaps.values())
+
+        for item in pending:
+            usable = [
+                t for t in item.targets
+                if (s := snaps.get((t.page_index, t.selector))) is not None and s.patchable
+            ]  # fmt: skip
+            if not usable:
+                pages = sorted({t.page_index for t in item.targets})
+                why = "; ".join(load_errors[p] for p in pages if p in load_errors)
+                self._settle(
+                    item,
+                    "needs_human",
+                    f"the page could not be loaded to prepare a fix ({why})"
+                    if why
+                    else "the affected element could not be found exactly once on a fresh load",
+                )
+            elif len(usable) < len(item.targets):
+                skipped = [t.selector for t in item.targets if t not in usable]
+                item.targets = usable
+                item.reason = f"not patchable on a fresh load: {', '.join(skipped)}"
+        for item in state.remediation.values():
+            await self._event(
+                "fix.prepared",
+                "fix_author",
+                {
+                    "cluster_id": item.cluster_id,
+                    "fixable": item.status == "pending",
+                    "status": item.status,
+                    "reason": item.reason,
+                    "targets": len(item.targets),
+                },
+            )
+
+    def _settle(self, item: RemediationItem, status: RemediationStatus, reason: str) -> None:
+        item.status = status
+        item.reason = reason
+
+    def _fix_blocker(self) -> tuple[str, bool] | None:
+        """Why no Fix Author call may start now: (reason, is a budget stop)."""
+        state, settings, ledger = self.state, self.deps.settings, self.deps.ledger
+        if self.deps.agents is None or state.ai_unavailable:
+            why = state.ai_unavailable_reason or "no LLM configured"
+            return f"AI unavailable, and fixes are written by AI ({why})", False
+        if state.partial_reason:
+            return state.partial_reason, True
+        left = ledger.requests_left()
+        if left is not None and left < 1:
+            return "the LLM request budget for this scan is used up", True
+        need = settings.fix_round_reserve_s + settings.report_reserve_s
+        if ledger.elapsed_s + need > settings.max_scan_seconds:
+            return "not enough scan time left for another fix round", True
+        try:
+            ledger.check()
+        except BudgetExceededError as exc:
+            return str(exc), True
+        return None
+
+    async def _stop_remediation(
+        self, reason: str, budget: bool, items: list[RemediationItem]
+    ) -> None:
+        for item in items:
+            if item.status == "rejected" and item.last and item.last.verification:
+                self._settle(
+                    item,
+                    "needs_human",
+                    f"fix rejected ({item.last.verification.reason}); not retried: {reason}",
+                )
+            elif item.status in ("pending", "rejected"):
+                self._settle(item, "not_attempted", f"not attempted: {reason}")
+        if items and budget and self.state.remediation_stopped is None:
+            self.state.remediation_stopped = reason
+            await self._event(
+                "remediation.stopped", "flow",
+                {"reason": reason, "issues": [i.cluster_id for i in items]},
+            )  # fmt: skip
+
+    def _fix_request(self, item: RemediationItem) -> FixRequest:
+        state = self.state
+        by_id = {c.id: c for c in state.clusters}
+        evidence = {e.id: e for p in state.pages for e in p.evidence}
+        snaps = {(s.page_index, s.selector): s for s in state.element_snapshots}
+        judgments = {(p.page_index, j.selector): j for p in state.pages for j in p.image_judgments}
+        images: list[ImageNote] = []
+        for t in item.targets:
+            j = judgments.get((t.page_index, t.selector))
+            alt = allowed_alt(j.verdict, j.suggested_alt) if j else None
+            if j is not None and alt is not None:
+                images.append(ImageNote(t.page_index, t.selector, j.verdict, j.description, alt))
+        triaged = next((t for t in state.triaged if t.cluster_id == item.cluster_id), None)
+        return FixRequest(
+            cluster=by_id[item.cluster_id],
+            plan=item,
+            evidence=[evidence[e] for e in item.evidence_ids if e in evidence],
+            snapshots=[snaps[(t.page_index, t.selector)] for t in item.targets
+                       if (t.page_index, t.selector) in snaps],
+            why=triaged.rationale if triaged and triaged.origin == "triage_lead" else "",
+            images=images,
+            previous=item.last if item.status == "rejected" else None,
+        )  # fmt: skip
+
+    @listen(or_(prepare_fixes, "retry"))
+    async def author_fixes(self) -> None:
+        await self._step("author_fixes", self._author_fixes)
+
+    async def _author_fixes(self) -> None:
+        state, settings = self.state, self.deps.settings
+        max_attempts = 1 + settings.fix_max_retries
+        todo = [
+            i for i in state.remediation.values()
+            if i.status in ("pending", "rejected") and len(i.attempts) < max_attempts
+            and (i.last is None or i.last.verification is not None)
+        ]  # fmt: skip
+        if not todo:
+            return
+        counted = False
+        size = max(1, settings.fix_batch_size)
+        batches = [todo[n : n + size] for n in range(0, len(todo), size)]
+        for b, batch in enumerate(batches):
+            blocker = self._fix_blocker()
+            if blocker is not None:
+                rest = [i for later in batches[b:] for i in later]
+                await self._stop_remediation(*blocker, rest)
+                return
+            agents = self.deps.agents
+            if agents is None:  # _fix_blocker already refused this; keeps the type checker happy
+                return
+            requests = [self._fix_request(i) for i in batch]
+            if not counted:
+                state.fix_rounds += 1
+                counted = True
+            try:
+                out = await agents.author_fixes(requests)
+            except LLMError as exc:
+                await self._on_llm_error(exc, "fix_author")
+                if isinstance(exc, OutputValidationError):
+                    first = exc.error.splitlines()[0][:300]
+                    for item in batch:
+                        self._settle(
+                            item, "needs_human",
+                            f"the Fix Author's output failed validation twice: {first}",
+                        )  # fmt: skip
+                    continue
+                rest = [i for later in batches[b:] for i in later]
+                await self._stop_remediation(*(self._fix_blocker() or (str(exc), True)), rest)
+                return
+            drafts = {d.cluster_id: d for d in out.fixes}
+            cannot = {c.cluster_id: c.reason for c in out.cannot_fix}
+            ctx = fix_context(requests, settings)
+            for item, request in zip(batch, requests, strict=True):
+                draft = drafts.get(item.cluster_id)
+                if draft is None:
+                    self._settle(
+                        item, "needs_human",
+                        f"Fix Author: {cannot.get(item.cluster_id, 'no fix was proposed')}",
+                    )  # fmt: skip
+                    await self._event(
+                        "fix.needs_human", "fix_author",
+                        {"cluster_id": item.cluster_id, "reason": item.reason},
+                    )  # fmt: skip
+                    continue
+                proposal = build_proposal(
+                    draft, ctx.clusters[item.cluster_id], request.cluster, len(item.attempts) + 1
+                )
+                item.attempts.append(Attempt(proposal=proposal))
+                await self._event(
+                    "fix.proposed", "fix_author",
+                    {"cluster_id": item.cluster_id, "attempt": proposal.attempt,
+                     "patch_type": proposal.patch_type, "edits": len(proposal.edits),
+                     "wording_review": proposal.wording_review},
+                )  # fmt: skip
+
+    @router(author_fixes)
+    async def verify_fixes(self) -> str:
+        return await self._step("verify_fixes", self._verify_fixes)
+
+    async def _verify_fixes(self) -> str:
+        state, settings = self.state, self.deps.settings
+        max_attempts = 1 + settings.fix_max_retries
+        urls = {p.page_index: p.url for p in state.pages if p.status == "audited"}
+        evidence = {e.id: e for p in state.pages for e in p.evidence}
+        waiting = [i for i in state.remediation.values() if i.last and i.last.verification is None]
+        limit = asyncio.Semaphore(max(1, settings.verify_parallelism))
+
+        async def one(item: RemediationItem) -> None:
+            last = item.last
+            if last is None:
+                return
+            proposal = last.proposal
+            async with limit:
+                await self._event(
+                    "verify.started", "verifier",
+                    {"cluster_id": item.cluster_id, "attempt": proposal.attempt},
+                )  # fmt: skip
+                verification = await apply_and_retest(
+                    urls,
+                    proposal,
+                    [evidence[e] for e in item.evidence_ids if e in evidence],
+                    item.targets,
+                    browser=self.deps.browser,
+                    settings=settings,
+                    resolver=self.deps.resolver,
+                    evidence_dir=settings.evidence_dir / state.scan_id,
+                )
+            last.verification = verification
+            if verification.status == "verified" and item.human_kinds:
+                self._settle(
+                    item, "needs_human",
+                    f"fix verified for {', '.join(item.kinds)}, but "
+                    f"{', '.join(item.human_kinds)} still needs a human",
+                )  # fmt: skip
+            elif verification.status == "rejected" and len(item.attempts) >= max_attempts:
+                self._settle(
+                    item, "needs_human",
+                    f"fix rejected {len(item.attempts)} times; last: {verification.reason}",
+                )  # fmt: skip
+            else:
+                self._settle(item, verification.status, verification.reason)
+            await self._event(
+                "verify.finished", "verifier",
+                {"cluster_id": item.cluster_id, "attempt": proposal.attempt,
+                 "status": verification.status, "before": verification.violations_before,
+                 "after": verification.violations_after,
+                 "new": len(verification.new_violations)},
+            )  # fmt: skip
+            if item.status == "needs_human":
+                await self._event(
+                    "fix.needs_human", "verifier",
+                    {"cluster_id": item.cluster_id, "reason": item.reason},
+                )  # fmt: skip
+
+        await asyncio.gather(*(one(i) for i in waiting))
+        retry = [i for i in state.remediation.values() if i.status == "rejected"]
+        if not retry:
+            return "report"
+        blocker = self._fix_blocker()
+        if state.fix_rounds >= max_attempts:  # safety net: the loop always ends
+            blocker = ("fix round limit reached", False)
+        if blocker is not None:
+            await self._stop_remediation(*blocker, retry)
+            return "report"
+        await self._event("fix.retry", "flow", {"cluster_ids": [i.cluster_id for i in retry]})
+        return "retry"
+
+    @listen("report")
+    async def final_audit(self) -> None:
+        await self._step("final_audit", self._final_audit)
+
+    async def _final_audit(self) -> None:
+        state, settings = self.state, self.deps.settings
+        audited = [p for p in state.pages if p.status == "audited"]
+        state.score_before = site_score([p.evidence for p in audited])
+        verified = [i for i in state.remediation.values() if i.status == "verified"]
+        if not verified:
+            state.final_audit = FinalAudit(ran=False, skipped_reason="no verified fixes")
+            return
+        if self.deps.ledger.elapsed_s >= settings.max_scan_seconds:
+            state.final_audit = FinalAudit(
+                ran=False, skipped_reason="the scan time budget ran out before the re-audit"
+            )
+            return
+        audit = FinalAudit(ran=True)
+        evidence = {e.id: e for p in audited for e in p.evidence}
+        urls = {p.page_index: p.url for p in audited}
+        for n in sorted({n for i in verified for n in fix_pages(i)} & set(urls)):
+            survivors = [i for i in verified if n in fix_pages(i)]
+            for _ in range(2):  # a second pass without fixes that failed together
+                fixes = [fix_on_page(i, n, evidence) for i in survivors]
+
+                def load(url: str = urls[n]) -> Any:
+                    return open_page(
+                        url, browser=self.deps.browser, settings=settings,
+                        resolver=self.deps.resolver,
+                    )  # fmt: skip
+
+                try:
+                    result = await reaudit_page(load, fixes, page_index=n, settings=settings)
+                except VERIFY_ERRORS as exc:
+                    audit.errors.append(f"page {n}: {type(exc).__name__}: {str(exc)[:200]}")
+                    break
+                failed = dict(result.failed)
+                if result.new:
+                    news = ", ".join(f"{f.source} '{f.kind}' on {f.selector}" for f in result.new)
+                    failed |= {
+                        i.cluster_id: f"with all fixes applied together, new violations "
+                        f"appeared ({news})"
+                        for i in survivors
+                    }
+                for cid, why in failed.items():
+                    audit.downgraded[cid] = why
+                survivors = [i for i in survivors if i.cluster_id not in failed]
+                if not failed:
+                    audit.pages.append(n)
+                    audit.evidence[n] = (
+                        from_axe(n, result.after.axe)
+                        + from_aria(n, result.after.aria)
+                        + (from_keyboard(n, result.after.keyboard) if result.after.keyboard else [])
+                    )
+                    break
+                if not survivors:
+                    break
+        for item in verified:
+            if item.cluster_id in audit.downgraded:
+                item.combined_ok = False
+                self._settle(
+                    item, "needs_human",
+                    f"verified alone, but {audit.downgraded[item.cluster_id]}",
+                )  # fmt: skip
+            elif all(n in audit.pages for n in fix_pages(item)):
+                item.combined_ok = True
+        audit.clusters = cluster_counts(state.clusters, audited, audit.evidence)
+        state.final_audit = audit
+        if not audit.errors:
+            state.score_after = site_score(
+                [
+                    audit.evidence[p.page_index] if p.page_index in audit.evidence else p.evidence
+                    for p in audited
+                ]
+            )
+        await self._event(
+            "audit.final", "verifier",
+            {"pages": audit.pages, "score_before": state.score_before,
+             "score_after": state.score_after, "downgraded": sorted(audit.downgraded),
+             "errors": audit.errors},
+        )  # fmt: skip
+
+    # ---- Crew D: reporting -----------------------------------------------------------------
+
+    def _report_blocker(self) -> str | None:
+        """Why the next reporting LLM call may not start (the report is then deterministic)."""
+        state, settings, ledger = self.state, self.deps.settings, self.deps.ledger
+        if self.deps.agents is None or state.ai_unavailable:
+            return f"AI unavailable ({state.ai_unavailable_reason or 'no LLM configured'})"
+        if not state.fix_enabled:
+            return (
+                "fixing was turned off for this scan, so only the automated-check report is shown"
+            )
+        if state.quota_exhausted:
+            return "every model in a chain is out of daily quota"
+        left = ledger.requests_left()
+        if left is not None and left < 1:
+            return "the LLM request budget for this scan is used up"
+        if ledger.elapsed_s >= settings.max_scan_seconds:
+            return "the scan time budget is used up"
+        if ledger.total_tokens >= settings.max_tokens_per_scan:
+            return "the scan token budget is used up"
+        return None
+
+    def _report_context(self, f: Facts) -> dict[str, Any]:
+        return {
+            "refs": f.refs,
+            "cluster_ids": {c.id for c in f.clusters},
+            "numbers": f.numbers,
+            "banned": list(self.deps.settings.honesty_banned_phrases),
+        }
+
+    @listen(final_audit)
+    async def write_report(self) -> None:
+        await self._step("write_report", self._write_report)
+
+    async def _write_report(self) -> None:
+        state = self.state
+        base = deterministic_report(state)
+        self._report_base = base
+        self._draft = None
+        blocker = self._report_blocker()
+        agents = self.deps.agents
+        if blocker is not None or agents is None:
+            state.report = base.model_copy(update={"origin_note": blocker})
+            await self._event(
+                "report.drafted",
+                "compliance_reporter",
+                {"origin": "deterministic", "reason": blocker},
+            )
+            return
+        f = facts(state)
+        try:
+            self._draft = await agents.write_report(
+                facts=render_facts(state, f),
+                issues=render_issues(base),
+                context=self._report_context(f),
+            )
+        except LLMError as exc:
+            await self._on_llm_error(exc, "compliance_reporter")
+            state.report = base.model_copy(
+                update={"origin_note": "the Compliance Reporter's output could not be "
+                        f"used ({type(exc).__name__})"}
+            )  # fmt: skip
+            await self._event("report.drafted", "compliance_reporter", {"origin": "deterministic"})
+            return
+        await self._event("report.drafted", "compliance_reporter", {"origin": "ai"})
+
+    @listen(write_report)
+    async def honesty_check(self) -> None:
+        await self._step("honesty_check", self._honesty_check)
+
+    async def _honesty_check(self) -> None:
+        state = self.state
+        base, draft, agents = self._report_base, self._draft, self.deps.agents
+        if base is None:  # write_report always sets it; keeps the type checker happy
+            base = deterministic_report(state)
+        final = state.report or base
+        critic = CriticResult()
+        if draft is not None and agents is not None:
+            f = facts(state)
+            claims, claim_ids = claim_lines(assemble(base, draft, critic, set()))
+            blocker = self._report_blocker()
+            revised: ReportDraft | None = None
+            flagged: set[str] = set()
+            if blocker is not None:
+                critic.note = f"Honesty Critic skipped ({blocker}); code checks still applied"
+            else:
+                try:
+                    review = await agents.critique(
+                        facts=render_facts(state, f), claims=claims, claim_ids=claim_ids
+                    )
+                    critic = CriticResult(ran=True, passes=1, violations=review.violations)
+                    flagged = {v.claim for v in review.violations}
+                    await self._event(
+                        "critic.finished", "honesty_critic",
+                        {"passed": not review.violations,
+                         "violations": [v.model_dump() for v in review.violations]},
+                    )  # fmt: skip
+                except LLMError as exc:
+                    await self._on_llm_error(exc, "honesty_critic")
+                    critic.note = (
+                        f"Honesty Critic unavailable ({type(exc).__name__}); code checks still "
+                        "applied"
+                    )
+            if flagged and self._report_blocker() is None:
+                try:
+                    revised = await agents.write_report(
+                        facts=render_facts(state, f),
+                        issues=render_issues(base),
+                        context=self._report_context(f),
+                        critic=critic.violations,
+                    )
+                    critic.revised = True
+                    await self._event("report.revised", "compliance_reporter", {})
+                except LLMError as exc:
+                    await self._on_llm_error(exc, "compliance_reporter")
+            drop = flagged_unchanged(draft, revised, flagged)
+            final = assemble(base, revised or draft, critic, drop)
+        banned = list(self.deps.settings.honesty_banned_phrases)
+        try:
+            assert_report_honest(final, banned)
+        except HonestyError as exc:
+            # never publish it; the template report is checked the same way below
+            await self._event("report.withheld", "honesty_critic", {"error": str(exc)[:300]})
+            final = base.model_copy(
+                update={
+                    "origin_note": "the AI-written report was withheld because it failed the "
+                    "honesty check",
+                    "critic": critic.model_copy(
+                        update={"note": "AI-written text withheld: it failed the honesty check"}
+                    ),
+                }
+            )
+            assert_report_honest(final, banned)
+        state.report = final
+        state.critic_passes = final.critic.passes
+        await self._event(
+            "report.final", "honesty_critic",
+            {"origin": final.origin, "critic_passes": final.critic.passes,
+             "dropped": final.critic.dropped, "banned_hits": 0},
+        )  # fmt: skip
 
 
 def _counts(result: object) -> dict[str, Any]:

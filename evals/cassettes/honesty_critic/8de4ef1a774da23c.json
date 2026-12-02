@@ -1,0 +1,12 @@
+{
+  "key": "8de4ef1a774da23cf64d8d5b120f93ff3b4b6815693bdfea6b50405d1494d07a",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"violations\": []}",
+  "prompt_tokens": 768,
+  "completion_tokens": 5,
+  "recorded_at": "2026-12-02T19:42:40.920418Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (2): <origin>/, <origin>/contact.html\nIssues found: 1; selected for fixing: 1; fix verified in a browser: 0; need a person: 1; not attempted: 0\nAutomated-check score as found: 100. With the verified fixes applied: not measured.\n\nReport claims to review (i"
+}

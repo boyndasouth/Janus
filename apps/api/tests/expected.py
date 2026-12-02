@@ -21,6 +21,12 @@ def fixtures_dir() -> Path:
     return Path(__file__).resolve().parents[3] / "fixtures"
 
 
+class FixExpectation(BaseModel):
+    expect: Literal["verified", "needs_human", "not_attempted"]
+    """What remediation should end with for this seeded issue."""
+    reason: str
+
+
 class ExpectedIssue(BaseModel):
     id: str
     detector: Detector
@@ -31,6 +37,7 @@ class ExpectedIssue(BaseModel):
     wcag_sc: list[str] = []
     impact: str | None = None
     notes: str | None = None
+    fix: FixExpectation | None = None
 
 
 class MustNotFlag(BaseModel):

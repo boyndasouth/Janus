@@ -30,6 +30,9 @@ AGENTS = {
     "vision_inspector",
     "auditor",
     "triage_lead",
+    "fix_author",
+    "compliance_reporter",
+    "honesty_critic",
 }
 
 
@@ -303,3 +306,104 @@ def test_untrusted_content_is_fenced() -> None:
         "vision_inspector",
     ):
         assert "<page_data>" in specs[name].task, name
+
+
+# ---- Fix Author ----------------------------------------------------------------------------
+
+
+def _fix_request(previous: bool = False) -> Any:
+    from curbcut.agents.fix_author import FixRequest, ImageNote
+    from curbcut.models.dom import ElementSnapshot
+    from curbcut.models.remediation import (
+        Attempt,
+        FixProposal,
+        PatchEdit,
+        RemediationItem,
+        Target,
+        Verification,
+    )
+
+    evidence = [
+        EvidenceItem(
+            id="axe:p0:label", source="axe", page_index=0, page_url="u", kind="label",
+            wcag_sc=["4.1.2"], confidence="violation", impact="critical", selectors=["#email"],
+            instances=1, detail="Form elements must have labels",
+        )
+    ]  # fmt: skip
+    [cluster] = baseline_clusters(evidence)
+    plan = RemediationItem(
+        cluster_id=cluster.id,
+        kinds=["label"],
+        patch_types=["html", "attr"],
+        targets=[Target(page_index=0, selector="#email")],
+        evidence_ids=["axe:p0:label"],
+    )
+    snap = ElementSnapshot(
+        page_index=0, selector="#email", matches=1, outer_html='<input id="email" type="email">',
+        complete=True, parent_tag='<div class="field">', context_text="Email",
+    )  # fmt: skip
+    prior = None
+    if previous:
+        proposal = FixProposal(
+            id=f"{cluster.id}-a1", cluster_id=cluster.id, attempt=1, patch_type="attr",
+            edits=[PatchEdit(page_index=0, selector="#email", kind="attr", before_html="",
+                             set={"title": "Email"})],
+            rationale="r", wcag_sc=["4.1.2"],
+        )  # fmt: skip
+        prior = Attempt(
+            proposal=proposal,
+            verification=Verification(status="rejected", reason="axe:label still fails (1 → 1)"),
+        )
+    image = ImageNote(0, "#logo", "not_descriptive", "A red kayak", "Red kayak")
+    return FixRequest(
+        cluster=cluster, plan=plan, evidence=evidence, snapshots=[snap], why="Blocks forms",
+        images=[image], previous=prior,
+    )  # fmt: skip
+
+
+async def test_fix_author_prompt_and_validation_retry() -> None:
+    request = _fix_request(previous=True)
+    cid = request.cluster.id
+    bad = {
+        "fixes": [
+            {
+                "cluster_id": cid,
+                "patch_type": "html",
+                "rationale": "r",
+                "html_edits": [
+                    {
+                        "page_index": 0,
+                        "selector": "#email",
+                        "after_html": '<label for="email">Email</label><input id="email">',
+                    }
+                ],
+            }
+        ]
+    }  # noqa: E501
+    good = {"fixes": [{"cluster_id": cid, "patch_type": "html", "rationale": "wrap",
+                       "html_edits": [{"page_index": 0, "selector": "#email",
+                                       "after_html": '<label>Email <input id="email" type="email"></label>'}]}]}  # noqa: E501  # fmt: skip
+    agents, router, events = _agents(_reply(bad), _reply(good))
+    out = await agents.author_fixes([request])
+    assert out.fixes[0].html_edits[0].after_html.startswith("<label>Email")
+    first, retry = router.calls
+    prompt = first["messages"][1]["content"]
+    assert "<page_data>" in prompt and '<input id="email" type="email">' in prompt
+    assert "nearby text: Email" in prompt
+    assert "alt to use: 'Red kayak'" in prompt
+    assert "Previous attempt 1 (attr) was rejected" in prompt
+    assert "axe:label still fails (1 → 1)" in prompt
+    assert "Allowed patch_type: html, attr" in prompt
+    assert "Never insert a <label> next to the input" in first["messages"][0]["content"] + prompt
+    assert "exactly one element" in retry["messages"][-1]["content"]
+    assert ("agent.finished", "fix_author") in [(t, a) for t, a, _ in events.items]
+
+
+async def test_fix_author_rejects_twice() -> None:
+    request = _fix_request()
+    bad = {"fixes": [{"cluster_id": request.cluster.id, "patch_type": "attr", "rationale": "r",
+                      "attr_edits": [{"page_index": 0, "selector": "#email",
+                                      "set": {"aria-hidden": "true"}}]}]}  # fmt: skip
+    agents, _, _ = _agents(_reply(bad), _reply(bad))
+    with pytest.raises(OutputValidationError, match="aria-hidden"):
+        await agents.author_fixes([request])

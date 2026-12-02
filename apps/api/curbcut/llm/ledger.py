@@ -48,10 +48,12 @@ class TokenLedger:
         *,
         max_tokens: int | None,
         max_seconds: float | None,
+        max_requests: int | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._max_tokens = max_tokens
         self._max_seconds = max_seconds
+        self._max_requests = max_requests
         self._clock = clock
         self._started = clock()
         self._total = Usage()
@@ -67,12 +69,23 @@ class TokenLedger:
     def elapsed_s(self) -> float:
         return self._clock() - self._started
 
+    @property
+    def requests(self) -> int:
+        """LLM calls made so far, failed ones included (validation retries are calls too;
+        LiteLLM's internal HTTP retries are not visible here)."""
+        return self._total.requests + self._total.failures
+
+    def requests_left(self) -> int | None:
+        return None if self._max_requests is None else max(0, self._max_requests - self.requests)
+
     def check(self) -> None:
-        """Raise BudgetExceededError if the scan is over its token or time budget."""
+        """Raise BudgetExceededError if the scan is over its token, time or request budget."""
         if self._max_tokens is not None and self._total.total_tokens >= self._max_tokens:
             raise BudgetExceededError("tokens", self._total.total_tokens, self._max_tokens)
         if self._max_seconds is not None and self.elapsed_s >= self._max_seconds:
             raise BudgetExceededError("time", round(self.elapsed_s, 1), self._max_seconds)
+        if self._max_requests is not None and self.requests >= self._max_requests:
+            raise BudgetExceededError("requests", self.requests, self._max_requests)
 
     def record(
         self,

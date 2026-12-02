@@ -1,0 +1,12 @@
+{
+  "key": "a3687bad5c0e97b733f291af79f00257d93fff0b2ebcff0f4f2c464ca8a6a0e8",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\":[],\"judgments\":[]}",
+  "prompt_tokens": 832,
+  "completion_tokens": 8,
+  "recorded_at": "2026-12-02T19:42:04.191899Z",
+  "request_preview": "Page: <origin>/07-fix-traps.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #cart-link | a |  | visible\n2 | #help-link | a | Help | visible\n</page_data>\n\n1"
+}

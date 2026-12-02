@@ -10,3 +10,7 @@ __pycache__/
 node_modules/
 .next/
 evals/results/*.tmp
+
+# Verifier evidence screenshots (EVIDENCE_DIR)
+evidence/
+apps/api/evidence/

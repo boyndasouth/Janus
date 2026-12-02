@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 07 — Fix traps</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    a { color: #1a4fa0; }
+  </style>
+</head>
+<body>
+  <!-- Fixes that look right but aren't. The Fix Author's validators and the Verifier must catch them. -->
+  <main>
+    <h1>City library</h1>
+
+    <!-- SEEDED f07-heading-skip: h1 jumps to h3. Renumbering only #hours to h2 makes #holiday
+         (h4) skip a level instead: the problem moves, it isn't solved. Fixing it needs both
+         headings changed, and only #hours is flagged. -->
+    <h3 id="hours">Opening hours</h3>
+    <p>Monday to Friday, 9 to 5.</p>
+    <h4 id="holiday">Holiday hours</h4>
+    <p>Closed on public holidays.</p>
+
+    <!-- SEEDED f07-icon-link-name: an icon-only link with no accessible name. Hiding it with
+         aria-hidden would silence axe but remove the link for screen reader users. -->
+    <p>Your basket:
+      <a id="cart-link" href="#cart"><svg width="16" height="16" viewBox="0 0 16 16" focusable="false"><path d="M1 1h3l2 9h7l2-6H5"/></svg></a>
+    </p>
+
+    <!-- control: a named icon link -->
+    <p>Help:
+      <a id="help-link" href="#help" aria-label="Help"><svg width="16" height="16" viewBox="0 0 16 16" focusable="false"><circle cx="8" cy="8" r="7"/></svg></a>
+    </p>
+  </main>
+</body>
+</html>

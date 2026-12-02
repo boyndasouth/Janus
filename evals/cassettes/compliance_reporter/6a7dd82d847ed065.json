@@ -1,0 +1,12 @@
+{
+  "key": "6a7dd82d847ed0657ceb9d1c12392548d5ec1eb11d239e1d3cef771ff686e79f",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"executive_summary\":[{\"text\":\"Automated checks found 1 issue on 1 audited page at <origin>/02-contrast.html with an initial automated-check score of 92.\",\"refs\":[\"c1\",\"scan\"]},{\"text\":\"1 issue was selected for fixing and passed re-testing in a browser, bringing the automated-check score to 100.\",\"refs\":[\"c1\",\"c1-a1\",\"scan\"]},{\"text\":\"0 issues currently require manual human review based on the automated scan results.\",\"refs\":[\"scan\"]}],\"issue_explanations\":[{\"cluster_id\":\"c1\",\"plain_language\":\"Text elements on the page lacked sufficient color contrast, which makes them difficult to read for users with low vision or color perception differences.\",\"refs\":[\"c1\",\"axe:p0:color-contrast\"]}],\"next_steps\":[{\"text\":\"Apply the verified fix for [c1] using [c1-a1] to your production codebase since automated testing only checked local test files.\",\"refs\":[\"c1\",\"c1-a1\",\"scan\"]},{\"text\":\"Conduct manual testing with real users and assistive technologies, as automated scans only find a portion of potential barriers.\",\"refs\":[\"scan\"]}]}",
+  "prompt_tokens": 1093,
+  "completion_tokens": 258,
+  "recorded_at": "2026-12-02T19:40:28.153063Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (1): <origin>/02-contrast.html\nIssues found: 1; selected for fixing: 1; fix verified in a browser: 1; need a person: 0; not attempted: 0\nAutomated-check score as found: 92. With the verified fixes applied: 100.\n\nIssues (status: "
+}

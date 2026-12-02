@@ -1,0 +1,218 @@
+"""Eval metrics for one scan against fixtures/expected.yaml (SPEC §11).
+
+- fix_verified_rate: verified fixes / issues with at least one attempted fix, reported two
+  ways: over all attempts, and over attempts that can be verified at all (excluding issues
+  that always need a human by design: alt text, whose accuracy code can't check, and
+  specialist judgments with no automated re-check). The 0.70 target applies to the second.
+- false_verify_rate: fixes verified one at a time that the stricter combined re-audit rejected,
+  or whose targeted finding still appears in the re-audit, / fixes ever verified
+- honesty_violations: banned phrases anywhere in the report and the CLI text
+- expectations: each seeded issue's remediation outcome vs its `fix.expect`
+- detection: seeded issues found (recall) and must_not_flag hits
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal, cast
+
+import yaml
+from pydantic import BaseModel
+
+from curbcut.agents.fixability import AXE_ALT_RULES, check_for
+from curbcut.agents.report import report_texts
+from curbcut.core.honesty import find_banned
+from curbcut.models.evidence import EvidenceItem
+from curbcut.models.remediation import RemediationItem
+from curbcut.models.scan import ScanState
+
+FIX_VERIFIED_TARGET = 0.70
+"""SPEC §11 target, applied to the rate over verifiable attempts."""
+
+_SOURCE = {"axe": "axe", "aria": "aria", "keyboard": "keyboard", "vision": "vision", "llm": "aria"}
+
+
+class Seed(BaseModel):
+    id: str
+    detector: str
+    rule: str
+    selector: str | None = None
+    fix: dict[str, str] | None = None
+
+
+class Negative(BaseModel):
+    detector: str
+    rule: str
+    selector: str | None = None
+
+
+class PageExpectation(BaseModel):
+    issues: list[Seed]
+    must_not_flag: list[Negative] = []
+
+
+def load_expected(path: Path) -> dict[str, PageExpectation]:
+    raw = cast(dict[str, Any], yaml.safe_load(path.read_text("utf-8")))
+    return {
+        name: PageExpectation.model_validate(spec)
+        for name, spec in cast(dict[str, Any], raw["pages"]).items()
+    }
+
+
+def matches(seed: Seed | Negative, item: EvidenceItem) -> bool:
+    if item.source != _SOURCE[seed.detector] or item.kind != seed.rule:
+        return False
+    return seed.selector is None or seed.selector in item.selectors
+
+
+Outcome = Literal["verified", "needs_human", "not_attempted", "open", "not_detected"]
+
+
+class SeedResult(BaseModel):
+    seed: str
+    detected: bool
+    outcome: Outcome
+    expected: str | None
+    ok: bool | None
+    """None when the seed has no fix expectation."""
+
+
+class ScanMetrics(BaseModel):
+    page: str
+    attempted: int
+    verified: int
+    attempted_verifiable: int
+    """Attempts excluding issues that always need a human by design (alt text, judgments)."""
+    verified_verifiable: int
+    ever_verified: int
+    false_verified: int
+    honesty_violations: list[str]
+    seeds: list[SeedResult]
+    false_positives: int
+    requests: int
+    tokens: int
+    seconds: float
+
+
+def _cluster_of(state: ScanState, item: EvidenceItem) -> str | None:
+    return next((c.id for c in state.clusters if item.id in c.evidence_ids), None)
+
+
+def _item_for(state: ScanState, cluster_id: str) -> RemediationItem | None:
+    direct = state.remediation.get(cluster_id)
+    if direct is not None:
+        return direct
+    for t in state.triaged:  # merged into another cluster by the Triage Lead
+        if cluster_id in t.merged_cluster_ids:
+            return state.remediation.get(t.cluster_id)
+    return None
+
+
+def human_by_design(state: ScanState, item: RemediationItem) -> bool:
+    """True when the issue can never end `verified`: it sets alt text (axe alt rule or a
+    Vision verdict) or comes from a specialist judgment with no automated re-check."""
+    evidence = {e.id: e for p in state.pages for e in p.evidence}
+    for eid in item.evidence_ids:
+        e = evidence.get(eid)
+        if e is None:
+            continue
+        if check_for(e) in ("vision", "judgment") or (
+            e.source == "axe" and e.kind in AXE_ALT_RULES
+        ):
+            return True
+    return False
+
+
+def _false_verified(state: ScanState, item: RemediationItem) -> bool:
+    """Verified alone, but the combined re-audit rejected it or its finding is still there."""
+    if item.combined_ok is False:
+        return True
+    audit = state.final_audit
+    if item.status != "verified" or audit is None or not audit.ran:
+        return False
+    evidence = {e.id: e for p in state.pages for e in p.evidence}
+    for eid in item.evidence_ids:
+        before = evidence.get(eid)
+        if before is None or before.source == "vision" or before.page_index not in audit.evidence:
+            continue
+        for after in audit.evidence[before.page_index]:
+            same = after.source == before.source and after.kind == before.kind
+            if same and set(after.selectors) & {t.selector for t in item.targets}:
+                return True
+    return False
+
+
+def scan_metrics(page: str, state: ScanState, expected: PageExpectation, text: str) -> ScanMetrics:
+    evidence = [e for p in state.pages for e in p.evidence]
+    seeds: list[SeedResult] = []
+    for seed in expected.issues:
+        hits = [e for e in evidence if matches(seed, e)]
+        outcome: Outcome = "not_detected"
+        if hits:
+            cluster = _cluster_of(state, hits[0])
+            item = _item_for(state, cluster) if cluster else None
+            outcome = cast(Outcome, item.status) if item else "open"
+        want = seed.fix.get("expect") if seed.fix else None
+        seeds.append(
+            SeedResult(
+                seed=seed.id,
+                detected=bool(hits),
+                outcome=outcome,
+                expected=want,
+                ok=None if want is None else outcome == want,
+            )
+        )
+    items = list(state.remediation.values())
+    verifiable = [i for i in items if i.attempts and not human_by_design(state, i)]
+    ever = [
+        i for i in items if any(a.verification and a.verification.status == "verified"
+                                for a in i.attempts)
+    ]  # fmt: skip
+    texts = [text] + (report_texts(state.report) if state.report else [])
+    usage = state.usage
+    return ScanMetrics(
+        page=page,
+        attempted=sum(bool(i.attempts) for i in items),
+        verified=sum(i.status == "verified" for i in items),
+        attempted_verifiable=len(verifiable),
+        verified_verifiable=sum(i.status == "verified" for i in verifiable),
+        ever_verified=len(ever),
+        false_verified=sum(_false_verified(state, i) for i in ever),
+        honesty_violations=sorted({h for t in texts for h in find_banned(t)}),
+        seeds=seeds,
+        false_positives=sum(
+            1 for neg in expected.must_not_flag for e in evidence if matches(neg, e)
+        ),
+        requests=usage.total.requests if usage else 0,
+        tokens=usage.total.total_tokens if usage else 0,
+        seconds=usage.elapsed_s if usage else 0.0,
+    )
+
+
+def summarize(results: list[ScanMetrics]) -> dict[str, Any]:
+    attempted = sum(r.attempted for r in results)
+    ever = sum(r.ever_verified for r in results)
+    seeds = [s for r in results for s in r.seeds]
+    graded = [s for s in seeds if s.ok is not None]
+
+    def rate(n: int, d: int) -> float | None:
+        return round(n / d, 3) if d else None
+
+    verifiable = rate(
+        sum(r.verified_verifiable for r in results), sum(r.attempted_verifiable for r in results)
+    )
+    return {
+        "fix_verified_rate": rate(sum(r.verified for r in results), attempted),
+        "fix_verified_rate_verifiable": verifiable,
+        "fix_verified_target": FIX_VERIFIED_TARGET,
+        "meets_fix_verified_target": verifiable is not None and verifiable >= FIX_VERIFIED_TARGET,
+        "false_verify_rate": rate(sum(r.false_verified for r in results), ever),
+        "honesty_violations": sum(len(r.honesty_violations) for r in results),
+        "expectation_match": rate(sum(bool(s.ok) for s in graded), len(graded)),
+        "detection_recall": rate(sum(s.detected for s in seeds), len(seeds)),
+        "must_not_flag_hits": sum(r.false_positives for r in results),
+        "requests": sum(r.requests for r in results),
+        "tokens": sum(r.tokens for r in results),
+        "attempted": attempted,
+        "verified": sum(r.verified for r in results),
+    }

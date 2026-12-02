@@ -1,0 +1,12 @@
+{
+  "key": "74027fb4e84b3275cc234e1bc5f08b2923094868c0a3ad8e2b2363c2a7d683ae",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"clusters\": [\n    {\n      \"title\": \"Insufficient Color Contrast\",\n      \"root_cause\": \"The text and link elements have a color contrast ratio that falls below the minimum threshold required by WCAG 1.4.3 against their background, making them difficult to read for users with visual impairments.\",\n      \"evidence_ids\": [\n        \"axe:p0:color-contrast\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 525,
+  "completion_tokens": 100,
+  "recorded_at": "2026-12-02T19:31:33.684326Z",
+  "request_preview": "Site: <origin>/02-contrast.html\nPages audited:\npage 0: <origin>/02-contrast.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:color-contrast] axe/color-contrast | violation | serious | SC 1.4.3 | page 0 | 2x | targets: #low-contrast-text, #footer-link | Elements must meet minimum color c"
+}

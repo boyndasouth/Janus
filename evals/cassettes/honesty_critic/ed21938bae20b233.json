@@ -1,0 +1,12 @@
+{
+  "key": "ed21938bae20b2337f42c34b93664cd6e3a9e16524c8b5d6c9511242017656f9",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"violations\": []}",
+  "prompt_tokens": 861,
+  "completion_tokens": 5,
+  "recorded_at": "2026-12-02T19:45:54.110966Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/04-div-button-images.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 1; need a person: 1; not attempted: 0\nAutomated-check score as found: 77. With the verified fixes applied: 85.\n\nReport claims to review (id: text ("
+}

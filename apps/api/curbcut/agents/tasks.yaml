@@ -105,3 +105,102 @@ triage_lead: |-
   If two clusters describe the same underlying problem (for example an axe image-alt cluster
   and a vision alt-text cluster on the same images), add a merge from the weaker cluster into
   the stronger one.
+
+fix_author: |-
+  Write a fix for each issue below. Each issue lists the elements you may change (inside
+  <page_data>), the patch types allowed for it, and the findings the fix must remove.
+
+  {issues}
+
+  Patch types:
+  - "attr": set or remove attributes on one element. Use for names (aria-label,
+    aria-labelledby pointing at existing visible text), lang, removing a harmful attribute
+    such as onfocus="blur()", tabindex, or alt text.
+  - "html": replace one element with after_html, which must be exactly ONE element (no
+    siblings, no text outside it). Only for elements shown as "full element". Keep its id,
+    classes, other attributes, event handlers and content unless the fix needs them changed.
+  - "css": one or more plain rules whose selectors are selectors you were shown, optionally
+    with a pseudo-class such as :focus-visible. Use for colour contrast and focus indicators.
+
+  Rules:
+  - Prefer native HTML over ARIA: turn a clickable div into a <button type="button">, not
+    role="button". Never add a role that a native element provides.
+  - To label a form control, wrap it: <label>Visible text <input …></label> (an html edit of
+    the input), or point aria-labelledby at an id of existing visible text (an attr edit).
+    Never insert a <label> next to the input: that is two elements and will be rejected.
+  - Never hide a problem: no aria-hidden, role="presentation"/"none", hidden, inert,
+    tabindex="-1" on controls, display:none, visibility:hidden or opacity:0, and never remove
+    an image or control.
+  - Alt text: use exactly the "alt to use" text the Vision Inspector gave for that image. If
+    there is none, put the issue in cannot_fix.
+  - Label and link wording: prefer text that already appears on the page (nearby text,
+    placeholder, title). Keep names short.
+  - Colour contrast: change only color or background-color on the shown selector; keep the
+    design close to the original.
+  - Focus indicators: add a visible outline (for example `outline: 3px solid <a colour
+    from the page>` with `outline-offset: 2px`) on :focus-visible.
+  - No <script>, <style> or <iframe>, no new event handler attributes, no javascript: URLs.
+  - Use only selectors and page numbers from <page_data>. Use one patch_type per issue.
+  - If a previous attempt was rejected, read the Verifier's reason and change the approach.
+  - If an issue can't be fixed with these patch types (it needs a script, a design decision
+    or content only the site owner has), put it in cannot_fix with a short reason.
+
+  Example output:
+  {{"fixes": [
+    {{"cluster_id": "c2", "patch_type": "html", "rationale": "Wrap the input in a label using
+      the visible text next to it.", "html_edits": [{{"page_index": 0, "selector": "#email",
+      "after_html": "<label>Email <input id=\"email\" type=\"email\"></label>"}}]}},
+    {{"cluster_id": "c4", "patch_type": "css", "rationale": "Restore a visible focus ring.",
+      "css": "#nav-home:focus-visible {{ outline: 3px solid #1a4fa0; outline-offset: 2px; }}"}},
+    {{"cluster_id": "c5", "patch_type": "attr", "rationale": "Stop the link from discarding
+      focus.", "attr_edits": [{{"page_index": 0, "selector": "#nav-news",
+      "remove": ["onfocus"]}}]}}],
+   "cannot_fix": [{{"cluster_id": "c7", "reason": "The focus trap is created by a script."}}]}}
+
+compliance_reporter: |-
+  Scan facts (computed by code; use these numbers exactly):
+  {facts}
+
+  Issues (status: fixed_verified = a fix was applied and re-tested in a browser; needs_human =
+  a person must fix or confirm it; not_attempted = no fix was tried; open = not selected for
+  fixing in this scan):
+  <page_data>
+  {issues}
+  </page_data>
+
+  Notes from the Honesty Critic on your previous draft (fix every one):
+  {critic_notes}
+
+  Write:
+  - executive_summary: 2 to 5 short claims for a web team: what automated checks found, what
+    was fixed and verified, what needs a person, and the score as found and after fixes.
+  - issue_explanations: for the most important issues (at most 8), one or two plain-language
+    sentences on who is affected and how.
+  - next_steps: up to 5 concrete actions, most important first.
+  Every claim must cite the ids it is based on in refs (issue ids like c3, fix ids like
+  c3-a1, evidence ids like axe:p0:label, or "scan" for statements about the whole scan).
+  Rules:
+  - Use only numbers from the scan facts and issues. Don't estimate percentages or totals.
+  - A fixed_verified issue was fixed on the audited pages in a browser test, not on the live
+    site: say the fix "was verified" or "passed re-testing", never that the site is fixed.
+  - Never say the site or any page is compliant, conformant, fully accessible, accessible to
+    everyone, ADA certified, or legally safe. Automated checks cannot establish that.
+  - Don't give legal advice.
+
+honesty_critic: |-
+  Scan facts (computed by code):
+  {facts}
+
+  Report claims to review (id: text (refs)):
+  <page_data>
+  {claims}
+  </page_data>
+
+  Flag each claim that:
+  - overclaim: says or implies the site or a page meets a standard, is accessible to
+    everyone, is fixed on the live site, or that no problems remain
+  - unsupported: states something the facts and refs don't show
+  - score_mismatch: states a score or count that differs from the facts
+  - legal_advice: suggests legal safety, liability or certification
+  Use the claim ids exactly as given. Return an empty violations list if every claim is
+  supported and modest.

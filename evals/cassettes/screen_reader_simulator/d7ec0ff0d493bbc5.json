@@ -1,0 +1,12 @@
+{
+  "key": "d7ec0ff0d493bbc5d77be64699b12407e3afd9648710471ca3a16751cf595bac",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\":[{\"evidence_ids\":[\"aria:p0:0\"],\"title\":\"Skipped heading level\",\"user_impact\":\"When listening to headings to navigate the page, the jump from level 1 to level 3 can make the document structure confusing and give the false impression that content has been missed.\",\"severity\":\"minor\",\"false_positive\":false},{\"evidence_ids\":[\"aria:p0:1\"],\"title\":\"Unnamed link\",\"user_impact\":\"When navigating by links, a screen reader announces this link as just a link with no name or purpose, making it impossible to know where it leads.\",\"severity\":\"serious\",\"false_positive\":false}],\"judgments\":[]}",
+  "prompt_tokens": 1142,
+  "completion_tokens": 138,
+  "recorded_at": "2026-12-02T19:42:04.672460Z",
+  "request_preview": "Page: <origin>/07-fix-traps.html\n\nAutomated accessibility-tree findings (evidence):\n[aria:p0:0] aria/skipped_heading_level | best_practice | minor | SC none (best practice) | page 0 | 1x | targets: - | Heading level jumps from h1 to h3. (name: \"Opening hours\")\n[aria:p0:1] aria/unnamed_link | violati"
+}

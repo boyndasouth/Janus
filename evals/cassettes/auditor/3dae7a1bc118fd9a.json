@@ -1,0 +1,12 @@
+{
+  "key": "3dae7a1bc118fd9ac5dbe861f7523a55f0459a7bb000095cc1bda88c904608ed",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"clusters\":[{\"title\":\"Navigation elements lose keyboard focus\",\"root_cause\":\"Scripts are explicitly calling blur() on navigation links immediately upon receiving focus, preventing keyboard users from interacting with them.\",\"evidence_ids\":[\"kb:p0:0\",\"kb:p0:1\"]}]}",
+  "prompt_tokens": 636,
+  "completion_tokens": 57,
+  "recorded_at": "2026-12-02T19:41:26.327026Z",
+  "request_preview": "Site: <origin>/06-focus-removed.html\nPages audited:\npage 0: <origin>/06-focus-removed.html\n\nAutomated findings across all pages (evidence):\n[kb:p0:0] keyboard/focus_removed | violation | serious | SC 2.1.1,2.4.7,3.2.1 | page 0 | 1x | targets: #nav-news | 'News' loses keyboard focus as soon as it rec"
+}

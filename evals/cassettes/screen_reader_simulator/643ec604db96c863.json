@@ -1,0 +1,12 @@
+{
+  "key": "643ec604db96c86386982b33b0bc08e0d9b790646cd68436892d65fbc349e58e",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": []\n}",
+  "prompt_tokens": 989,
+  "completion_tokens": 16,
+  "recorded_at": "2026-12-02T19:31:32.750712Z",
+  "request_preview": "Page: <origin>/02-contrast.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- main:\n  - heading \"Our services\" [level=1]\n  - paragraph: We help small teams build accessible websites. This paragraph is light grey on whit"
+}
