@@ -1,0 +1,109 @@
+# Lint, typecheck, tests, drift checks, smoke evals (replayed; no LLM calls) and a secret scan.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md"]
+  pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Secret-scan self-test (planted fake keys must be found)
+        run: python3 scripts/check_secrets.py --self-test
+      - name: Secret scan of tracked files
+        run: python3 scripts/check_secrets.py
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Same base as apps/api/Dockerfile: Python 3.12 + Chromium preinstalled.
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.65.2-noble
+      options: --shm-size=1g
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      UV_PYTHON_DOWNLOADS: never
+      UV_PYTHON: python3.12
+      UV_FROZEN: "1"
+      UV_CACHE_DIR: /tmp/uv-cache
+      UV_LINK_MODE: copy
+      PYTHONUNBUFFERED: "1"
+      FIXTURES_DIR: ${{ github.workspace }}/fixtures
+      TEST_DATABASE_URL: postgresql://postgres@postgres:5432/postgres
+      TEST_REDIS_URL: redis://redis:6379/15
+      LLM_CASSETTE_MODE: "off"
+      CREWAI_DISABLE_TELEMETRY: "true"
+      LITELLM_LOCAL_MODEL_COST_MAP: "true"
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/0.11.33/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/uv-cache
+          key: uv-${{ runner.os }}-${{ hashFiles('apps/api/uv.lock') }}
+      - name: Install dependencies
+        run: uv sync --group dev
+      - name: Init test database (auth stub + migrations)
+        run: uv run python ../../scripts/ci_init_test_db.py "$TEST_DATABASE_URL"
+      - name: Ruff
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Pyright
+        run: uv run pyright
+      - name: Pytest (unit, browser, db, redis; includes the OpenAPI drift test)
+        run: uv run pytest -q
+      - name: Cassette secret scan
+        run: uv run python ../../scripts/check_cassettes.py ../../evals/cassettes
+      - name: Smoke evals (replayed from cassettes, no provider calls)
+        run: uv run python ../../evals/run_evals.py --smoke --out /tmp/smoke.json
+      - name: Eval gate
+        run: python3 ../../scripts/check_eval_gate.py /tmp/smoke.json
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Vitest (includes the lib/api.ts drift test)
+        run: npm test

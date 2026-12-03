@@ -935,3 +935,15 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **Supabase:** free projects pause after about 1 week of low database activity (pricing page, pausing guide). They can be restored from the dashboard for up to a year, and a warning email arrives about a week before. A daily GitHub Actions `keepalive` calls `/healthz`, which reads the `scans` table. The free plan allows 2 active projects (dev + `janus-prod`).
 - **GitHub Actions:** standard runners are free on public repositories. Private repositories get 2,000 min/month on GitHub Free; an unconfirmed report says this is now expressed as a dollar allowance. The CI budget is estimated in the CI commit.
 - **Langfuse Hobby:** to be recorded when the account is created (checkpoint H0).
+
+### CI (`.github/workflows/ci.yml`)
+- Three jobs, none of which has provider keys or makes real LLM calls:
+  - **`secrets`:** `scripts/check_secrets.py`, standard library only, so it needs no setup. It first runs a self-test that must find planted fake keys, then scans every tracked file. It reports file, line and pattern name, never the value. `--history` scans every commit's added lines; it runs once by hand before the repo's visibility changes, not in CI.
+  - **`backend`:**
+    - Runs in the same Playwright image as `apps/api/Dockerfile`, so Chromium is preinstalled, with Postgres 16 and Redis 7 as service containers.
+    - The test DB gets the auth stub plus migrations from `scripts/ci_init_test_db.py`: asyncpg, because the image has no `psql`.
+    - Steps: ruff, pyright, the full pytest suite (browser, db, redis and the OpenAPI drift test), the cassette secret scan, smoke evals from cassettes (`_NoNetwork` router), and `scripts/check_eval_gate.py`.
+    - The eval gate fails CI on any honesty violation, any false verify, an unmatched fixture expectation, or a verifiable fix rate under target.
+  - **`web`:** Node 24, `npm ci`, then lint, typecheck and Vitest (including the `lib/api.ts` drift test).
+- Not in CI: `scripts/e2e_web.sh` (needs a live Supabase project), real-LLM evals, and the Docker image build (prod images are built on the VM).
+- **Minutes:** measured locally, backend pytest takes ~3.6 min. The estimate is ~10 min for backend (image pull, uv sync, tests, evals), ~3 min for web and under 1 min for secrets, about 14 runner-minutes per run. `cancel-in-progress` and `paths-ignore` for docs keep the count down. That is unlimited on a public repo, and roughly 140 runs/month inside a private repo's 2,000 free minutes.
