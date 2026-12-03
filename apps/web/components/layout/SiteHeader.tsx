@@ -7,6 +7,9 @@ import { AuthMenu } from "./AuthMenu";
 export function SiteHeader() {
   return (
     <header className="border-b border-rule">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="flex items-center gap-2 no-underline">
           <JanusMark className="text-2xl" />

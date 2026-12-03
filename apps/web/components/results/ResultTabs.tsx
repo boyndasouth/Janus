@@ -46,6 +46,7 @@ export function ResultTabs({
 
   return (
     <Tabs.Root value={tab} onValueChange={setTab} className="mt-10">
+      <h2 className="sr-only">Results</h2>
       <Tabs.List aria-label="Results" className="flex flex-wrap gap-1 border-b border-rule">
         <Tabs.Trigger value="issues" className={trigger}>Issues ({clusters.length})</Tabs.Trigger>
         <Tabs.Trigger value="fixes" className={trigger}>Fixes ({fixes})</Tabs.Trigger>

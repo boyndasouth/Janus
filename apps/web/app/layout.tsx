@@ -47,9 +47,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-dvh flex-col bg-paper text-ink antialiased">
-        <a href="#main" className="skip-link">
-          Skip to content
-        </a>
         <SiteHeader />
         <main id="main" tabIndex={-1} className="flex-1">
           {children}
