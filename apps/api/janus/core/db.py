@@ -6,6 +6,7 @@ statement cache is disabled by default (DB_STATEMENT_CACHE_SIZE=0).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import secrets
@@ -51,17 +52,22 @@ async def create_scan(
     page_budget: int,
     user_id: str | None = None,
     status: ScanStatus = "running",
+    normalized_url: str | None = None,
 ) -> str:
-    """Insert the scans row (scan_events rows reference it). Returns the share slug."""
+    """Insert the scans row (scan_events rows reference it). Returns the share slug.
+    `normalized_url` is the 24h cache key (defaults to `start_url`)."""
     slug = new_share_slug()
     await pool.execute(  # pyright: ignore[reportUnknownMemberType]
         """
-        insert into public.scans (id, user_id, start_url, status, page_budget, share_slug)
-        values ($1::uuid, $2::uuid, $3, $4, $5, $6)
+        insert into public.scans (id, user_id, start_url, normalized_url, status, page_budget,
+                                  share_slug, started_at)
+        values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7,
+                case when $5 = 'running' then now() end)
         """,
         scan_id,
         user_id,
         start_url,
+        normalized_url or start_url,
         status,
         page_budget,
         slug,
@@ -95,13 +101,22 @@ async def finish_scan(
 
 class PostgresEventSink:
     """Appends each ScanEvent to scan_events. A failed insert is logged, never fatal: losing
-    one progress row must not fail an otherwise good scan."""
+    one progress row must not fail an otherwise good scan.
+
+    Inserts from one process are serialized, so their bigserial ids commit in order. The SSE
+    endpoint reads `id > cursor`; without this, a row that got a lower id but committed after a
+    higher one could be skipped by a reader that already moved past it."""
 
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
+        self._lock = asyncio.Lock()
         self.failures = 0
 
     async def __call__(self, event: ScanEvent) -> None:
+        async with self._lock:
+            await self._insert(event)
+
+    async def _insert(self, event: ScanEvent) -> None:
         try:
             await self._pool.execute(  # pyright: ignore[reportUnknownMemberType]
                 """

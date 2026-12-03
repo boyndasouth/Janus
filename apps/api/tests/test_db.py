@@ -131,3 +131,42 @@ async def test_cli_scan_command_persists_events(
     ]
     assert types[0] == "scan.started" and types[-1] == "scan.finished"
     assert {"ai.unavailable", "step.started", "tool.finished", "triage.selected"} <= set(types)
+    assert "persist.failed" not in types
+    # Results are persisted during the scan (Milestone 4), not only the events.
+    [counts] = await _rows(
+        pool,
+        """
+        select (select count(*) from public.pages where scan_id = $1::uuid) as pages,
+               (select count(*) from public.issue_clusters where scan_id = $1::uuid) as clusters,
+               (select count(*) from public.reports where scan_id = $1::uuid) as reports,
+               (select score_before from public.scans where id = $1::uuid) as score_before
+        """,
+        scan_id,
+    )
+    assert counts["pages"] == 1 and counts["clusters"] == len(state.clusters)
+    assert counts["reports"] == 1 and counts["score_before"] == state.score_before
+
+
+async def test_create_scan_sets_cache_key_and_start_time(pool: asyncpg.Pool) -> None:
+    running, queued = str(uuid.uuid4()), str(uuid.uuid4())
+    await create_scan(pool, scan_id=running, start_url="https://a.gov/x", page_budget=2)
+    await create_scan(
+        pool,
+        scan_id=queued,
+        start_url="https://A.gov:443/x",
+        normalized_url="https://a.gov/x",
+        page_budget=5,
+        status="queued",
+    )
+    rows = {
+        str(r["id"]): r
+        for r in await _rows(
+            pool,
+            "select id, normalized_url, started_at from public.scans where id = any($1::uuid[])",
+            [running, queued],
+        )
+    }
+    assert rows[running]["normalized_url"] == "https://a.gov/x"  # defaults to start_url
+    assert rows[running]["started_at"] is not None
+    assert rows[queued]["normalized_url"] == "https://a.gov/x"
+    assert rows[queued]["started_at"] is None  # set by the worker when the job starts

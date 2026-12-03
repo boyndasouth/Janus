@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
@@ -131,7 +131,8 @@ class Settings(BaseSettings):
     verify_max_pages_per_fix: int = 2
     verify_parallelism: int = 2
     evidence_dir: Path = Path("evidence")
-    """Before/after screenshots (local; Supabase Storage in Milestone 4)."""
+    """Local working dir for before/after screenshots; uploaded to Supabase Storage (and the
+    local copy removed) when SUPABASE_URL is set."""
 
     # Reporting
     honesty_banned_phrases: Annotated[list[str], NoDecode] = [
@@ -155,6 +156,55 @@ class Settings(BaseSettings):
     db_pool_max_size: int = 5
     db_command_timeout_s: float = 10.0
 
+    # Supabase (Auth JWT verification + Storage). Empty URL = no auth, local evidence only.
+    supabase_url: str = ""
+    supabase_service_role_key: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY", "supabase_service_role_key"
+        ),
+    )
+    """Secret (sb_secret_…) or legacy service_role key; server-side only (Storage)."""
+    supabase_jwt_secret: str = ""
+    """Legacy HS256 secret. Tokens signed with asymmetric keys are verified via JWKS."""
+    supabase_jwt_audience: str = "authenticated"
+    jwks_cache_s: float = 600.0
+    supabase_http_timeout_s: float = 10.0
+
+    # Evidence screenshots (Supabase Storage when SUPABASE_URL is set)
+    evidence_bucket: str = "evidence"
+    evidence_signed_url_ttl_s: int = 3_600
+    evidence_retention_days_anon: int = 7
+
+    # API
+    cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+    rate_limit_anon_per_hour: int = 3
+    rate_limit_user_per_hour: int = 10
+    scan_cache_hours: float = 24.0
+    """The same normalized URL within this window returns the existing scan."""
+    trusted_proxy_hops: int = 0
+    """Proxies in front of the API that append to X-Forwarded-For (0 = use the socket peer)."""
+    ip_hash_salt: str = ""
+    """Secret salt for hashing client IPs in rate-limit keys (raw IPs are never stored)."""
+    max_queue_depth: int = 20
+    """Queued scans beyond this are refused (503 queue_full)."""
+    sse_poll_s: float = 1.0
+    sse_heartbeat_s: float = 15.0
+    sse_max_seconds: float = 900.0
+    sse_batch_size: int = 200
+
+    # Queue / worker (arq). Local Redis in dev and tests; Upstash only when deployed.
+    redis_url: str = ""
+    arq_queue_name: str = "arq:queue"
+    arq_poll_delay_s: float = 15.0
+    """Seconds between queue polls. 15 keeps an idle worker within Upstash's free tier
+    (see docs/DECISIONS.md); compose sets 0.5 for the local Redis."""
+    worker_max_jobs: int = 1
+    """Scans one worker runs at once (global concurrency = workers x this; SPEC max 2)."""
+    job_timeout_grace_s: float = 120.0
+    """Added to MAX_SCAN_SECONDS for the job timeout (browser start, persistence, uploads)."""
+    worker_heartbeat_s: float = 30.0
+
     # SSRF
     ssrf_allowed_ports: Annotated[list[int], NoDecode] = [80, 443]
     ssrf_dev_allow_hosts: Annotated[list[str], NoDecode] = []
@@ -169,6 +219,7 @@ class Settings(BaseSettings):
         "honesty_banned_phrases",
         "ssrf_allowed_ports",
         "ssrf_dev_allow_hosts",
+        "cors_allowed_origins",
         mode="before",
     )
     @classmethod
@@ -176,6 +227,19 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [part.strip() for part in value.split(",") if part.strip()]
         return value
+
+    @field_validator("supabase_url", mode="after")
+    @classmethod
+    def _no_trailing_slash(cls, value: str) -> str:
+        return value.strip().rstrip("/")
+
+    @property
+    def supabase_issuer(self) -> str:
+        return f"{self.supabase_url}/auth/v1"
+
+    @property
+    def supabase_jwks_url(self) -> str:
+        return f"{self.supabase_url}/auth/v1/.well-known/jwks.json"
 
     @field_validator("llm_primary_model", "llm_vision_model", mode="before")
     @classmethod

@@ -21,16 +21,17 @@ from typing import TextIO
 from pydantic import BaseModel, ConfigDict
 
 from janus.core.config import Settings, get_settings
-from janus.core.db import PostgresEventSink, create_pool, create_scan, finish_scan
+from janus.core.db import PostgresEventSink, create_pool, create_scan
 from janus.core.events import EventSink, ScanEvent, emit_event, fanout_sink, set_event_sink
 from janus.core.ssrf import UrlRejectedError
-from janus.flows.run import run_scan, scan_status
+from janus.flows.run import run_scan
 from janus.llm.smoke import check_models, render_checks
 from janus.models.aria import AriaSnapshotResult
 from janus.models.axe import AxeResult
 from janus.models.keyboard import KeyboardWalkResult
 from janus.models.scan import ScanState
 from janus.render import DISCLAIMER, render_scan
+from janus.scan_runner import run_persisted_scan
 from janus.tools.aria import aria_snapshot
 from janus.tools.axe import run_axe
 from janus.tools.browser import launch_browser, open_page
@@ -164,29 +165,15 @@ async def scan_command(
     try:
         await create_scan(pool, scan_id=scan_id, start_url=url, page_budget=page_budget)
         set_event_sink(fanout_sink(*sinks, PostgresEventSink(pool)))
-        try:
-            state = await run_scan(
-                url,
-                settings=settings,
-                page_budget=page_budget,
-                scan_id=scan_id,
-                use_llm=use_llm,
-                fix=fix,
-            )
-        except Exception as exc:
-            await finish_scan(
-                pool, scan_id=scan_id, status="failed", error=f"{type(exc).__name__}: {exc}"[:500]
-            )
-            raise
-        usage = state.usage
-        await finish_scan(
-            pool,
+        return await run_persisted_scan(
+            url,
+            pool=pool,
+            settings=settings,
             scan_id=scan_id,
-            status="partial" if scan_status(state) == "partial" else "completed",
-            tokens_used=state.tokens_used,
-            cost_estimate_usd=usage.total.cost_usd if usage else 0.0,
+            page_budget=page_budget,
+            use_llm=use_llm,
+            fix=fix,
         )
-        return state
     finally:
         set_event_sink(None)
         await pool.close()

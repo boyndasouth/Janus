@@ -1,5 +1,17 @@
-# Local dev stack. Day 1: api + a static fixture server.
-# redis + worker are added in Milestone 4 (arq queue).
+# Local dev stack: api + worker (arq) + local redis + static fixture servers.
+# Supabase (Postgres/Auth/Storage) is the cloud project from .env. Upstash is used only in
+# deployed environments: here REDIS_URL is overridden to the local redis container.
+x-janus-env: &janus-env
+  # Dev only: lets the CLI and worker reach the fixtures containers. Never set in production.
+  SSRF_DEV_ALLOW_HOSTS: "fixtures,fixtures-site"
+  # CrewAI's anonymous telemetry off. Not OTEL_SDK_DISABLED: Langfuse (Day 6) uses OTel.
+  CREWAI_DISABLE_TELEMETRY: "true"
+  # Use LiteLLM's bundled model/cost map instead of fetching it from GitHub at import.
+  LITELLM_LOCAL_MODEL_COST_MAP: "true"
+  # Local queue/rate limits (overrides the Upstash URL in .env); fast polling is free here.
+  REDIS_URL: "redis://redis:6379/0"
+  ARQ_POLL_DELAY_S: "0.5"
+
 services:
   api:
     build:
@@ -13,12 +25,8 @@ services:
       - path: .env
         required: false
     environment:
-      # Dev only: lets the CLI reach the fixtures container. Never set in production.
-      SSRF_DEV_ALLOW_HOSTS: "fixtures,fixtures-site"
-      # CrewAI's anonymous telemetry off. Not OTEL_SDK_DISABLED: Langfuse (Day 6) uses OTel.
-      CREWAI_DISABLE_TELEMETRY: "true"
-      # Use LiteLLM's bundled model/cost map instead of fetching it from GitHub at import.
-      LITELLM_LOCAL_MODEL_COST_MAP: "true"
+      <<: *janus-env
+      DB_POOL_MAX_SIZE: "4"
     volumes:
       - ./apps/api:/app
       - ./fixtures:/fixtures:ro
@@ -27,6 +35,32 @@ services:
     depends_on:
       - fixtures
       - fixtures-site
+      - redis
+
+  # Runs queued scans (same image, second entrypoint: arq). Concurrency = WORKER_MAX_JOBS.
+  worker:
+    image: janus-api:dev
+    command: ["uv", "run", "arq", "janus.worker.WorkerSettings"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *janus-env
+      DB_POOL_MAX_SIZE: "3"
+    volumes:
+      - ./apps/api:/app
+      - ./fixtures:/fixtures:ro
+      - ./evals:/evals
+    shm_size: "1gb"
+    depends_on:
+      - api
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
 
   fixtures:
     image: janus-api:dev
@@ -59,6 +93,19 @@ services:
       - ./scripts/test_db_init.sh:/docker-entrypoint-initdb.d/10-janus.sh:ro
     tmpfs:
       - /var/lib/postgresql/data
+
+  # Apply supabase/migrations to the Supabase project in DATABASE_URL (each file once).
+  #   docker compose --profile tools run --rm migrate
+  migrate:
+    profiles: ["tools"]
+    image: postgres:17
+    entrypoint: ["sh", "/scripts/apply_migrations.sh"]
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./supabase:/supabase:ro
+      - ./scripts:/scripts:ro
 
   # One-off: validate supabase/migrations against a throwaway Postgres + RLS assertions.
   #   docker compose --profile tools run --rm migrations-check

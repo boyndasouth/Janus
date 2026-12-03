@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -48,6 +48,7 @@ from janus.agents.report import (
 from janus.agents.scoring import site_score
 from janus.core.config import Settings
 from janus.core.honesty import HonestyError
+from janus.core.persist import NullRecorder, ScanRecorder
 from janus.core.ssrf import Resolver, UrlRejectedError, system_resolver
 from janus.flows.remediate import alt_values, cluster_counts, fix_on_page, fix_pages, with_merged
 from janus.llm.client import EmitFn
@@ -96,6 +97,8 @@ class ScanDeps:
     agents: Agents | None = None
     """None when no LLM is configured: deterministic results only."""
     resolver: Resolver = system_resolver
+    recorder: ScanRecorder = field(default_factory=NullRecorder)
+    """Persists the state after every step (pages, clusters, fixes, report, scores)."""
 
 
 @dataclass
@@ -162,6 +165,7 @@ class ScanFlow(Flow[ScanState]):
         await self._event("step.started", "flow", {"step": name})
         result = await body()
         self._sync_usage()
+        await self.deps.recorder.sync(self.state, name)
         await self._event(
             "step.finished",
             "flow",

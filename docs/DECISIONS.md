@@ -68,7 +68,8 @@ Deviations from SPEC.md, approved dependencies, pinned versions, and why.
   bind-mounted `/app`, so `uv run` must not re-sync (which needed network on every call).
 - **Migrations check.** `docker compose --profile tools run --rm migrations-check` applies
   migrations to Postgres 16 with a Supabase `auth` stub and asserts the RLS model. Applying to
-  the real project is done via the Supabase SQL editor (no Supabase CLI dependency).
+  the real project: `docker compose --profile tools run --rm migrate` (Milestone 4; psql, no
+  Supabase CLI dependency).
 
 ### Free-tier limits
 To be confirmed at account setup (Gemini, Groq, Cerebras, Supabase, Upstash, Langfuse, backend host).
@@ -596,3 +597,194 @@ loop inside one `remediate` step.
   (22 requests) and full replay of fixtures 01–04, 06, 07 (47 requests, 8/12 verified) match the
   pre-rename runs exactly, and replay mode raises on any miss. No cassette was re-keyed.
 - The repo folder on the dev machine is still `CurbCut/`; nothing depends on its name.
+
+## 2026-12-02 — Milestone 4 (API + queue + safety)
+
+### Dependencies (approved)
+- `arq>=0.28,<0.29` (SPEC §5). It brings `redis` 5.3.1 and `hiredis` 3.5.0 (arq's own
+  `redis[hiredis]` requirement; manylinux wheels, built only inside the image).
+- `pyjwt[crypto]>=2.15,<3` (not in SPEC §5; approved for Supabase JWT verification). PyJWT 2.15.1
+  and `cryptography` 50.0.2 were already in the lock transitively; now they are direct.
+- No sse-starlette, slowapi or supabase-py: SSE, rate limiting and Storage calls are small
+  hand-written modules on FastAPI/redis/httpx.
+
+### Cloud setup checks (2026-12-02)
+- **Supabase Postgres** via the **session pooler** (`aws-0-<region>.pooler.supabase.com:5432`,
+  user `postgres.<ref>`), server 17.12, `max_connections` 60. The direct `db.<ref>` host is
+  IPv6-only on the free tier and unreachable from Docker Desktop on Windows.
+- **Session pooler client limit: 15** (`pool_size`), confirmed by opening connections until the
+  pooler refused (`EMAXCONNSESSION max clients reached in session mode`). Budget: API pool 4 +
+  worker pool 3 = 7 in compose, leaving 8 for `cli scan`, the `migrate` service and manual
+  checks. Tests never use Supabase (they use the local `test-db`).
+- **Upstash** over TLS (`rediss://`): PING OK. Only for deployed environments.
+- **Supabase JWT**: the project's JWKS (`/auth/v1/.well-known/jwks.json`) serves an ES256 key,
+  so new sessions are signed with asymmetric keys. The legacy HS256 secret is also configured and
+  still verified as a fallback (tokens issued before the switch).
+- **Storage spike**: the `sb_secret_…` key works with only the `apikey` header
+  (`GET /storage/v1/bucket` → 200), so no service_role JWT is needed.
+
+### Free-tier limits (Upstash Redis, checked 2026-12-02)
+- 500K commands/month, 256 MB data, one free database (upstash.com/pricing/redis).
+- arq 0.28 worker, idle: one `ZRANGEBYSCORE` per poll (`Worker._poll_iteration`), plus
+  `ZCARD` + `PSETEX` per `health_check_interval`. While it runs `max_jobs` scans, it skips the
+  poll command.
+- At arq's default `poll_delay` 0.5 s: 2.63M s/month ÷ 0.5 ≈ 5.26M commands/month, about 10× the
+  free tier, from an idle worker alone.
+- **`ARQ_POLL_DELAY_S=15` on Upstash** (approved): 2.63M ÷ 15 ≈ 175K polls + 1.5K health checks
+  (interval 3600 s) ≈ **177K/month idle (35% of the cap)**. That leaves ~320K/month for
+  enqueue/run/finish (~20–25 commands per scan, measured in the worker commit) and rate
+  limiting (6 per request): enough for several thousand scans a month (measured below).
+- The cost of 15 s polling: a queued scan waits up to 15 s before it starts. The API includes
+  this in `estimated_start_seconds`.
+- Locally compose overrides `REDIS_URL` to the `redis` container and `ARQ_POLL_DELAY_S=0.5`.
+
+### Day 6 option: Redis inside the backend container instead of Upstash
+- Pros: no command cap and no polling cost (poll at 0.5 s); no network hop per command; no TLS or
+  credentials to manage; one fewer external service.
+- Cons:
+  - State is in memory only. A container restart loses queued jobs and rate-limit windows. The
+    worker's startup reconciler re-enqueues `queued` scans from Postgres, so no scan is lost, but
+    rate limits reset on restart.
+  - ~10–30 MB of RAM on a host where Chromium already needs ~1 GB.
+  - API and worker must run in that same container (honcho or a shell script), so it supports a
+    single instance only. Scaling out later means moving back to a managed Redis.
+- Decide on Day 6 with the chosen host's RAM and restart behaviour.
+
+### Migrations (`supabase/migrations/0002_m4_persistence.sql`, `scripts/apply_migrations.sh`)
+- `migrate` compose service (profile `tools`, `postgres:17` = Supabase's server major) applies
+  each migration file once, in its own transaction, and records it in
+  `janus_meta.schema_migrations` (not in `public`, so PostgREST does not expose it). Idempotent.
+- Applied 0001 + 0002 to the Supabase project on 2026-12-02. The project had no tables before,
+  so nothing was converted or lost.
+- 0002 keys persisted rows by the flow's own ids (`ref`: cluster `c3`, proposal `c3-a1`) with
+  unique constraints, so every write is an idempotent upsert. The full Pydantic models are kept
+  in `detail`/`edits`/`checks`; the SPEC §7 columns stay as the queryable summary.
+- Schema fixes against the M3 models: `issue_clusters.wcag_sc` text → `text[]` (several SCs, or
+  none for best practice); `fix_proposals.patch_type` check `aria_attr` → `attr` (the Fix
+  Author's type); verifications keep every evidence path (`evidence` jsonb), `evidence_url`
+  is the first one.
+- New scan columns: `normalized_url` (24h cache key, NOT NULL; backfilled from `start_url`),
+  `started_at`, `heartbeat_at` (worker liveness).
+- Upgrade tested against rows in the 0001 shape (CLI test rows): pages get `page_index`, a
+  single SC becomes a one-element array, `aria_attr` proposals become `attr`.
+
+### Persistence during the scan (`core/persist.py`, `scan_runner.py`)
+- `ScanFlow._step` calls `deps.recorder.sync(state, step)` after every step (plan … honesty_check,
+  each verify round included), and `run_persisted_scan` syncs once more at the end. Each sync is
+  one transaction that upserts the whole snapshot: pages, clusters (and deletes clusters that
+  were merged away since the last sync), proposals + verifications, report, scores, tokens.
+- Recorder failures are logged and emitted as `persist.failed`, never fatal (same rule as the
+  scan_events sink). The final sync repairs anything missed in between.
+- Cluster status: verified → `fixed_verified`; needs_human/rejected → `needs_human`; selected
+  but not fixed → `not_attempted`; not selected → `open`. `axe_violation_count` = failed axe WCAG
+  rules on the page (best-practice/candidate findings excluded). Proposal before/after HTML is
+  what the Verifier applied when it ran, otherwise the first proposed edit.
+- CLI (`cli scan` with `DATABASE_URL`) and the worker share `run_persisted_scan`. Evals and
+  tests without a database use `NullRecorder`.
+
+### Evidence screenshots → Supabase Storage (`core/storage.py`, `core/retention.py`)
+- Private bucket `evidence` (created by `SupabaseStorage.ensure_bucket` at worker startup;
+  idempotent). Objects are `<scan_id>/<file>.png`, uploaded with `x-upsert` after each verify
+  round by the recorder; rows store object paths, the API signs them on read (one batch
+  `POST /object/sign/{bucket}` per request, TTL `EVIDENCE_SIGNED_URL_TTL_S`).
+- Round trip checked against the project on 2026-12-02: create bucket (second call reports it
+  exists), upload, batch sign (a missing object maps to None), fetch the signed URL (200), public
+  URL refused (400), list, delete.
+- Retention: a daily worker cron deletes anonymous, non-example scans' objects older than
+  `EVIDENCE_RETENTION_DAYS_ANON` (7) by listing each scan's prefix, then clears the rows'
+  `evidence`/`evidence_url`. Signed-in users' evidence is kept.
+- Without `SUPABASE_URL` (CLI, tests) nothing is uploaded and the files stay in `EVIDENCE_DIR`.
+
+### API: scans, access, safety (`routes/`, `core/repo.py`, `core/ratelimit.py`)
+- **Access.** A scan is readable by its signed-in owner (bearer token) or with its share slug
+  (`?slug=` for EventSource, or `X-Share-Slug`); compared in constant time. Anything else is the
+  same 404 as a missing scan. The API uses the service role, so these checks are in code.
+- **POST order:** auth → SSRF (`validate_url`; the worker validates again) → page budget
+  (anon 5, signed in 15; larger requests are capped, not refused) → 24 h cache → rate limit →
+  queue depth → insert + enqueue (`_job_id = scan_id`, so a job is never queued twice).
+  Failures after the rate-limit check refund the request's entry. An enqueue failure marks
+  the row `failed` ("could not be queued").
+- **Cache.** Key = the URL as normalized by `validate_url` (lowercase host, default port and
+  fragment dropped; query kept). Reused if queued/running/completed/partial, newer than
+  `SCAN_CACHE_HOURS`, covers the requested pages, and is anonymous or the caller's own: another
+  user's scan is never handed out. A hit returns 200 `cached: true` and costs no rate limit.
+- **Rate limits.** Redis sliding log per salted IP hash (`IP_HASH_SALT`) or per user id; 6
+  commands per request (MULTI, 4 commands, EXEC; +2 when refused); refused requests are not
+  counted; `Retry-After` = when the oldest counted scan leaves the window. Redis unavailable →
+  503 (fails closed). Behind a proxy,
+  `TRUSTED_PROXY_HOPS` picks the X-Forwarded-For entry the outermost trusted proxy added.
+  Supabase anonymous sign-ins (`is_anonymous`) get anonymous limits.
+- **Queue.** Global concurrency = worker `max_jobs` (`WORKER_MAX_JOBS`, default 1; SPEC allows
+  up to 2). `MAX_QUEUE_DEPTH` (20) queued scans → 503 `queue_full`. Position and
+  `estimated_start_seconds` come from Postgres (no Redis commands): scans ahead fill the worker
+  slots at the median recent scan duration (default `MAX_SCAN_SECONDS`), running scans need
+  their remaining time, plus one poll interval.
+- `error` on a scan is shown to anyone who can read it; the worker stores plain messages.
+
+### Worker (`janus/worker.py`)
+- `arq janus.worker.WorkerSettings`; options built by `worker_options(settings)` (also used by
+  tests). Job id = scan id. `max_jobs = WORKER_MAX_JOBS` (1), `job_timeout = MAX_SCAN_SECONDS +
+  JOB_TIMEOUT_GRACE_S`, `keep_result` 60 s, `health_check_interval` 3600 s.
+- **Never retried** (each run spends LLM quota): `retry_jobs=False`, so a cancelled job
+  (timeout, SIGTERM) is failed, not re-queued; the runner marks the row failed in a shielded
+  write before the cancellation propagates. If the process dies outright, arq hands the job out
+  again once its in-progress lock expires (`job_try` 2, hence `max_tries=2`): that try only
+  marks the scan failed ("worker restarted"), emitting `scan.failed` once.
+- **Claim:** `queued → running` in one UPDATE; a row that is not queued is skipped (duplicate
+  delivery). Heartbeat every `WORKER_HEARTBEAT_S` (30 s) into `scans.heartbeat_at`.
+- **Startup reconciler:** `running` scans with a heartbeat older than 3× the interval are failed
+  ("worker stopped responding"); `queued` scans whose arq job is missing are re-enqueued
+  (Redis data loss, e.g. in-container Redis on restart).
+- **Event ordering:** `PostgresEventSink` serializes inserts per process, so ids commit in
+  order and the SSE `id > cursor` tail cannot skip a late-committing row.
+- **Failures are a code plus a plain message** (`janus/core/failures.py`, pre-merge fix): the
+  `scan.failed` payload is `{code, message}` and the scan row's `error` is the same message.
+  Codes: `url_rejected` ("The URL cannot be scanned: <SSRF reason>"), `internal`, `stopped`,
+  `worker_restarted`, `worker_unresponsive`. `persist.failed` is `{stage, code:
+  "persist_failed", message}`. Exception text, class names and tracebacks go to the server log
+  only (`log.exception` in `flows/run.py`). A URL rejected inside the worker now also emits
+  `scan.failed`. Test: `test_failed_scan_events_carry_a_code_and_plain_message` reads the SSE
+  stream of a failing scan and checks for tracebacks, file paths and `*Error`/`*Exception`.
+  Other progress events (page load errors, agent failures) still carry short exception
+  summaries such as `TimeoutError: …`.
+- Local evidence copies are deleted after the job when Storage is configured. Evidence
+  retention runs daily at 03:17 (arq cron).
+
+### SSE (`core/sse.py`, `routes/events.py`)
+- `StreamingResponse` (no sse-starlette). Frames: `retry: 3000`, then `id/event: scan_event/data`
+  per `scan_events` row, `: ping` every `SSE_HEARTBEAT_S` of silence, and finally
+  `event: end` with the scan's status.
+- Cursor = max(`Last-Event-ID`, `?since_id=`); reads `id > cursor` in batches of
+  `SSE_BATCH_SIZE` (a full batch is re-read at once, otherwise wait `SSE_POLL_S`). No connection
+  is held between polls.
+- The stream closes on the scan's **final row status**, not on the `scan.finished` event: the
+  worker writes the last results and the status just after that event, so `end` means the
+  results are complete. One more read after the final status drains late rows.
+- `SSE_MAX_SECONDS` (900) closes without `end`; EventSource reconnects with Last-Event-ID.
+- Access is the same owner-or-slug rule; EventSource cannot send headers, so the frontend uses
+  `?slug=` (an owner's scan also has a slug).
+- OpenAPI documents the frame data as `ScanEventOut`, so the frontend gets a generated type.
+
+### DoD and real run (2026-12-02, `scripts/dod_m4.sh`)
+- Stack: api + worker + local redis + fixtures; Supabase cloud (pooler, Storage). The DoD worker
+  replays cassettes (`LLM_CASSETTE_MODE=replay`, model `gemini/recorded`, like `--smoke`).
+- `curl -XPOST /api/scans` (fixture 01, 1 page) → 201 queued, position 1. SSE: 72
+  `scan_event` frames from `scan.started` to `scan.finished`, then `end: completed`;
+  `Last-Event-ID: 10` resumed at id 11. Results: completed, score 31 → 96, 3 verified + 1
+  needs human, AI report (critic 1 pass), 8 signed evidence URLs (first fetched: 200 image/png);
+  without the slug → 404.
+- Rate limit: fixtures 03 and 04 → 201 (3 new scans counted), the next new URL → 429
+  `rate_limited`, Retry-After 3519. 03 and 04 completed in ~39 s each.
+- **Measured Redis commands** (local Redis, `INFO commandstats` over the run): ~100 commands
+  for 3 scans + 4 rate-limit checks + health checks. Rate limiting accounts for 26, so
+  **~24 commands per scan** (enqueue, claim, in-progress lock, result, cleanup). Polling cost is
+  separate (one `ZRANGEBYSCORE` per poll while idle). Upstash budget at 15 s polling: ~177K idle
+  + ~30 per scan → ~10K scans/month before the 500K cap.
+- **Real-LLM end-to-end via the API** (fixture 01 `?e2e=real-llm`, 1 page; worker with
+  `LLM_NUM_RETRIES=0`, `LLM_RATE_LIMIT_RETRIES=1`, `MAX_LLM_REQUESTS_PER_SCAN=20`,
+  `MAX_SCAN_SECONDS=600`): completed in 51 s, **7 requests** (keyboard navigator, screen
+  reader simulator, auditor, triage lead, fix author, reporter, honesty critic; all Gemini
+  3.5 Flash-Lite, no fallback, no retries), 11,201 tokens, score 31 → 96, 2 verified + 1 needs
+  human (label/name mismatch), AI report, 0 banned phrases, no quota or budget events.
+- Smoke evals after the milestone: unchanged (fix_verified_rate 0.625 / verifiable 0.833,
+  false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0, 22 replayed requests).
