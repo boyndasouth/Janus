@@ -27,6 +27,8 @@ services:
     environment:
       <<: *janus-env
       DB_POOL_MAX_SIZE: "4"
+      # e2e runs set SCAN_CACHE_HOURS=0 in the shell so every scan is new (scripts/e2e_web.sh)
+      SCAN_CACHE_HOURS: ${SCAN_CACHE_HOURS:-24}
     volumes:
       - ./apps/api:/app
       - ./fixtures:/fixtures:ro
