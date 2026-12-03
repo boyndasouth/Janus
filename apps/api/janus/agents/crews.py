@@ -11,7 +11,7 @@ from __future__ import annotations
 import base64
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import Any, cast
@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from janus.agents.evidence import digest
 from janus.agents.fix_author import FixRequest, fix_context, render_requests
 from janus.core.config import Settings
-from janus.core.failures import describe_llm_error
+from janus.core.failures import INVALID_OUTPUT, describe_llm_error
 from janus.llm.client import EmitFn, LLMResult, Messages, RoutedLLM, json_instructions
 from janus.llm.errors import LLMError
 from janus.llm.router import Family
@@ -134,6 +134,7 @@ class Agents:
         summary: dict[str, Any],
         images: Sequence[CapturedImage] = (),
         family: Family = "text",
+        max_attempts: int = 2,
     ) -> LLMResult[T]:
         messages = render_messages(self._specs[name], inputs, response_model, images)
         await self._emit(self._scan_id, "agent.started", name, summary)
@@ -144,6 +145,7 @@ class Agents:
                 response_model=response_model,
                 family=family,
                 context=context,
+                max_attempts=max_attempts,
             )
         except LLMError as exc:
             log.warning("agent %s failed: %s: %s", name, type(exc).__name__, exc)
@@ -315,18 +317,49 @@ class Agents:
     # ---- Crew C: remediation -----------------------------------------------------------
 
     async def author_fixes(self, requests: list[FixRequest]) -> FixAuthorOutput:
-        """One Fix Author call for a batch of issues; validated against what it was shown."""
-        result = await self._run(
+        """One Fix Author call for a batch of issues, validated against what it was shown.
+
+        Each draft is validated on its own: valid drafts are kept, and the issues whose draft
+        broke a rule get one more call with their errors, unless the first call already used
+        the one retry on a malformed reply. That call gets no retry of its own, so a batch
+        costs at most two calls, as before. Drafts still invalid stay in `output.invalid`."""
+        result = await self._author("fix_author", requests, validation_retry=False)
+        out = result.value
+        if not out.invalid:
+            return out
+        await self._emit(
+            self._scan_id,
+            "llm.invalid_output",
             "fix_author",
+            {"attempt": result.attempts, **INVALID_OUTPUT.payload(), "fields": ["fixes"]},
+        )
+        if result.attempts > 1:  # the retry budget is spent
+            return out
+        retry = [replace(r, invalid=out.invalid[r.cluster.id]) for r in requests
+                 if r.cluster.id in out.invalid]  # fmt: skip
+        try:
+            second = await self._author("fix_author", retry, validation_retry=True)
+        except LLMError as exc:  # keep the valid drafts; the invalid ones need a human
+            log.warning("fix_author validation retry failed: %s", type(exc).__name__)
+            return out
+        out.merge_retry(second.value)
+        return out
+
+    async def _author(
+        self, name: str, requests: list[FixRequest], *, validation_retry: bool
+    ) -> LLMResult[FixAuthorOutput]:
+        return await self._run(
+            name,
             inputs={"issues": render_requests(requests, self._settings)},
             response_model=FixAuthorOutput,
             context={"fix_context": fix_context(requests, self._settings)},
             summary={
                 "issues": [r.cluster.id for r in requests],
                 "retries": sum(r.previous is not None for r in requests),
-            },
+            }
+            | ({"validation_retry": True} if validation_retry else {}),
+            max_attempts=1 if validation_retry else 2,
         )
-        return result.value
 
     # ---- Crew D: reporting -------------------------------------------------------------
 

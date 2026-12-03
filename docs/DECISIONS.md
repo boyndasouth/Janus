@@ -986,3 +986,37 @@ worker, Chromium (~1 GB per scan) and Redis.
 
 - **The miss is fixture 05.** Flash-Lite twice proposed an html edit of `<html>`, which it was shown only as an opening tag. The whole Fix Author batch then failed validation, so all five issues went to needs-a-human, including `lang` and `<main>`, which are expected to verify. This is left visible as a known issue. A batch where one fix is invalid could keep its valid fixes, but that changes the LLM retry layer and is not in this milestone.
 - **Latency:** in a replayed run, `median_page_seconds` measures the tools only. The real-model runs that recorded these took 25–62 s per fixture page.
+
+### One invalid fix no longer sinks the Fix Author batch
+- **Validation per draft.** `FixAuthorOutput` now validates each `FixDraft` on its own (`fix_rules.split_errors`).
+  - Output-level errors still fail the whole reply and use the client's one retry: unknown or repeated cluster ids, and malformed JSON or schema.
+  - A draft that breaks a rule is removed from `fixes`, and its errors go to `output.invalid`.
+- **One validation retry for the invalid issues only** (`Agents.author_fixes`). The retry is a fresh Fix Author call for just those issues, with each issue's errors in its `<page_data>`.
+- **The retry budget is unchanged: at most 2 calls per batch.**
+  - The retry call gets no retry of its own (`RoutedLLM.complete(max_attempts=1)`).
+  - It is skipped when the first call already used the retry on a malformed reply.
+  - Its answers are merged into the valid drafts (`merge_retry`).
+- **What a still-invalid issue gets:** needs-a-human with the public `invalid_output` message. The others go on to verification.
+- **Events:**
+  - `llm.invalid_output` (`fields: ["fixes"]`) marks a draft-level failure.
+  - The retry's `agent.*` events carry `validation_retry: true`. This is a new `AgentPayload` field, with OpenAPI and `lib/api.ts` regenerated.
+- **Tests:** per-draft validation and merging (`test_fix_rules`); the retry, budget and no-retry-of-a-retry (`test_crews`); and a fixture 01 flow where the label draft is invalid while the placeholder fix still verifies, with the retry either failing or correcting it (`test_scan_flow`).
+- **Fixture 05 re-recorded (4 + 2 real requests):**
+  - Flash-Lite's `<html>` edit is dropped. `lang` and the heading fix now verify; before, 0 of 5 were attempted.
+  - Its retry reply for the two landmark issues was malformed, so those need a human.
+- **Cassette cleanup:** cassettes that no replay loads any more were removed, checked by running the full eval in replay with a load tracker and then the whole test suite.
+- **Full eval after this change:**
+
+| Metric | Value |
+|---|---|
+| Fix-verified rate, all attempts | 0.688 |
+| Fix-verified rate, verifiable attempts | 0.846 |
+| Expectation match | 0.897 |
+| Precision | 0.923 |
+| Recall | 1.0 |
+| False verifies | 0 |
+| Honesty violations | 0 |
+
+- **Remaining fixture 05 mismatches:**
+  - The `<main>` landmark issues need a human; they are expected to verify.
+  - `f05-heading-skip` (the aria duplicate of the heading skip) is graded `not_attempted` but came out `verified`, because the Auditor clustered it with the axe finding this time. The expectation is left as written.

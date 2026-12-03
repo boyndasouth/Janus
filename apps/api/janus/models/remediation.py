@@ -9,7 +9,15 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from janus.models.agents import _clean_id  # pyright: ignore[reportPrivateUsage]
 from janus.models.evidence import EvidenceItem
@@ -56,18 +64,39 @@ class CannotFix(BaseModel):
 class FixAuthorOutput(BaseModel):
     fixes: list[FixDraft] = []
     cannot_fix: list[CannotFix] = []
+    _invalid: dict[str, str] = PrivateAttr(default_factory=dict[str, str])
+
+    @property
+    def invalid(self) -> dict[str, str]:
+        """cluster id -> validation errors of a draft that broke the rules. Such drafts are
+        removed from `fixes`, so one bad fix does not sink the rest of the batch."""
+        return self._invalid
 
     @model_validator(mode="after")
     def _rules(self, info: ValidationInfo) -> FixAuthorOutput:
         ctx: dict[str, Any] = info.context or {}
         if "fix_context" not in ctx:
             return self
-        from janus.agents.fix_rules import validate_output  # avoid an import cycle
+        from janus.agents.fix_rules import split_errors  # avoid an import cycle
 
-        errors = validate_output(self, ctx["fix_context"])
-        if errors:
-            raise ValueError("; ".join(errors))
+        whole, per_draft = split_errors(self, ctx["fix_context"])
+        if whole:  # the output itself is wrong (unknown or repeated ids): retry it all
+            raise ValueError("; ".join(whole))
+        self.fixes = [d for d in self.fixes if d.cluster_id not in per_draft]
+        self._invalid = {cid: "; ".join(errors) for cid, errors in per_draft.items()}
         return self
+
+    def merge_retry(self, retry: FixAuthorOutput) -> None:
+        """Take the retry's answers for the clusters that were invalid here."""
+        retried = set(self._invalid)
+        self.fixes += [d for d in retry.fixes if d.cluster_id in retried]
+        self.cannot_fix += [c for c in retry.cannot_fix if c.cluster_id in retried]
+        answered = {d.cluster_id for d in retry.fixes} | {c.cluster_id for c in retry.cannot_fix}
+        self._invalid = {
+            cid: retry.invalid.get(cid, error)
+            for cid, error in self._invalid.items()
+            if cid in retry.invalid or cid not in answered
+        }
 
 
 # ---- Proposals (code) ------------------------------------------------------------------

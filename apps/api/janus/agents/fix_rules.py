@@ -472,20 +472,31 @@ def _duplicate_labels(
     return errors
 
 
-def validate_output(output: FixAuthorOutput, ctx: FixContext) -> list[str]:
-    errors: list[str] = []
+def split_errors(
+    output: FixAuthorOutput, ctx: FixContext
+) -> tuple[list[str], dict[str, list[str]]]:
+    """(errors in the output as a whole, rule errors per draft's cluster id)."""
+    whole: list[str] = []
     ids = [d.cluster_id for d in output.fixes] + [c.cluster_id for c in output.cannot_fix]
     unknown = sorted({i for i in ids if i not in ctx.clusters})
     if unknown:
-        errors.append(f"unknown cluster ids (fix only the issues given): {unknown}")
+        whole.append(f"unknown cluster ids (fix only the issues given): {unknown}")
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:
-        errors.append(f"give at most one fix or cannot_fix per issue: {dupes}")
+        whole.append(f"give at most one fix or cannot_fix per issue: {dupes}")
+    per_draft: dict[str, list[str]] = {}
     for draft in output.fixes:
         cluster = ctx.clusters.get(draft.cluster_id)
         if cluster is not None:
-            errors += [f"[{draft.cluster_id}] {e}" for e in _check_draft(draft, cluster, ctx)]
-    return errors
+            errors = _check_draft(draft, cluster, ctx)
+            if errors:
+                per_draft[draft.cluster_id] = [f"[{draft.cluster_id}] {e}" for e in errors]
+    return whole, per_draft
+
+
+def validate_output(output: FixAuthorOutput, ctx: FixContext) -> list[str]:
+    whole, per_draft = split_errors(output, ctx)
+    return whole + [e for errors in per_draft.values() for e in errors]
 
 
 # ---- building proposals (code) ----------------------------------------------------------

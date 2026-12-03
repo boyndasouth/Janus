@@ -166,18 +166,21 @@ class RoutedLLM:
         response_model: type[T],
         family: Family = "text",
         context: dict[str, Any] | None = None,
+        max_attempts: int = 2,
     ) -> LLMResult[T]:
+        """`max_attempts` 1 turns off the validation retry (the caller is already a retry)."""
         conversation = list(messages)
-        for attempt in (1, 2):
+        last = max(1, min(2, max_attempts))
+        for attempt in range(1, last + 1):
             reply = await self._call(agent, family, conversation, response_model)
             try:
                 value = parse_output(reply.content, response_model, context)
             except (ValidationError, ValueError) as exc:
                 error = _short_error(exc)
                 log.info("%s: invalid output (attempt %d): %s", agent, attempt, error)
-                if attempt == 2:
+                if attempt == last:
                     await self._emit(
-                        self._scan_id, "llm.invalid_output", agent, _invalid_output(2, exc)
+                        self._scan_id, "llm.invalid_output", agent, _invalid_output(attempt, exc)
                     )
                     raise OutputValidationError(agent, error) from None
                 await self._emit(

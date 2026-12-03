@@ -712,6 +712,17 @@ class ScanFlow(Flow[ScanState]):
             ctx = fix_context(requests, settings)
             for item, request in zip(batch, requests, strict=True):
                 draft = drafts.get(item.cluster_id)
+                if draft is None and item.cluster_id in out.invalid:
+                    self._settle(
+                        item, "needs_human",
+                        f"the Fix Author's fix for this issue failed validation twice. "
+                        f"{INVALID_OUTPUT.message}",
+                    )  # fmt: skip
+                    await self._event(
+                        "fix.needs_human", "fix_author",
+                        {"cluster_id": item.cluster_id, "reason": item.reason},
+                    )  # fmt: skip
+                    continue
                 if draft is None:
                     self._settle(
                         item, "needs_human",

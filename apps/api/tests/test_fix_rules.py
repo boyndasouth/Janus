@@ -389,9 +389,36 @@ def test_validation_runs_through_pydantic_context() -> None:
         "fixes": [{"cluster_id": "c1", "patch_type": "html", "rationale": "r",
                    **html("#email", '<input id="email" aria-hidden="true">')}]
     }  # fmt: skip
-    with pytest.raises(ValidationError, match="aria-hidden"):
-        FixAuthorOutput.model_validate(data, context={"fix_context": ctx})
-    FixAuthorOutput.model_validate(data)  # no context: shape only
+    out = FixAuthorOutput.model_validate(data, context={"fix_context": ctx})
+    assert out.fixes == [] and "aria-hidden" in out.invalid["c1"]  # dropped, not fatal
+    assert FixAuthorOutput.model_validate(data).fixes  # no context: shape only
+    unknown = {"fixes": [{**data["fixes"][0], "cluster_id": "c9"}]}
+    with pytest.raises(ValidationError, match="unknown cluster ids"):
+        FixAuthorOutput.model_validate(unknown, context={"fix_context": ctx})
+
+
+def test_one_invalid_draft_keeps_the_others() -> None:
+    ctx = context(snap("#email", EMAIL), snap("#name", '<input id="name">'))
+    ctx.clusters["c2"] = ClusterFixContext(
+        cluster_id="c2", patch_types=frozenset({"attr"}),
+        snapshots={(0, "#name"): snap("#name", '<input id="name">')},
+    )  # fmt: skip
+    data = {"fixes": [
+        {"cluster_id": "c1", "patch_type": "attr", "rationale": "r",
+         **attr("#email", set={"aria-hidden": "true"})},
+        {"cluster_id": "c2", "patch_type": "attr", "rationale": "r",
+         **attr("#name", set={"aria-label": "Name"})},
+    ]}  # fmt: skip
+    out = FixAuthorOutput.model_validate(data, context={"fix_context": ctx})
+    assert [d.cluster_id for d in out.fixes] == ["c2"]
+    assert list(out.invalid) == ["c1"]
+    retry = FixAuthorOutput.model_validate(
+        {"fixes": [{"cluster_id": "c1", "patch_type": "attr", "rationale": "r",
+                    **attr("#email", set={"aria-label": "Email"})}]},
+        context={"fix_context": ctx},
+    )  # fmt: skip
+    out.merge_retry(retry)
+    assert sorted(d.cluster_id for d in out.fixes) == ["c1", "c2"] and out.invalid == {}
 
 
 # ---- proposals ----------------------------------------------------------------------------

@@ -286,6 +286,17 @@
               }
             ],
             "title": "Stops"
+          },
+          "validation_retry": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Retry"
           }
         },
         "title": "AgentPayload",

@@ -35,6 +35,8 @@ class FixRequest:
     """The Triage Lead's rationale."""
     images: list[ImageNote] = field(default_factory=list[ImageNote])
     previous: Attempt | None = None
+    invalid: str | None = None
+    """Validation errors of this issue's draft in the same round (the validation retry)."""
 
 
 def editable_snapshots(snapshots: list[ElementSnapshot]) -> dict[tuple[int, str], ElementSnapshot]:
@@ -135,6 +137,12 @@ def render_request(r: FixRequest, settings: Settings) -> str:
         )
     if r.previous is not None:
         page_data += _previous_lines(r.previous, settings)
+    if r.invalid:
+        page_data += [
+            "Your fix for this issue broke the rules and was not applied:",
+            f"  {_clip(r.invalid, settings.fix_feedback_chars)}",
+            "  Write a corrected fix, or put the issue in cannot_fix.",
+        ]
     lines += ["<page_data>", *page_data, "</page_data>"]
     return "\n".join(lines)
 

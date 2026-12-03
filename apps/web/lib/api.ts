@@ -264,6 +264,8 @@ export interface components {
             snapshot_chars?: number | null;
             /** Stops */
             stops?: number | null;
+            /** Validation Retry */
+            validation_retry?: boolean | null;
         };
         /**
          * AgentStartedEvent

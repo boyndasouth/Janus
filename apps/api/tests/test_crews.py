@@ -415,6 +415,38 @@ async def test_fix_author_rejects_twice() -> None:
     bad = {"fixes": [{"cluster_id": request.cluster.id, "patch_type": "attr", "rationale": "r",
                       "attr_edits": [{"page_index": 0, "selector": "#email",
                                       "set": {"aria-hidden": "true"}}]}]}  # fmt: skip
-    agents, _, _ = _agents(_reply(bad), _reply(bad))
-    with pytest.raises(OutputValidationError, match="aria-hidden"):
-        await agents.author_fixes([request])
+    agents, router, events = _agents(_reply(bad), _reply(bad))
+    out = await agents.author_fixes([request])
+    assert out.fixes == [] and "aria-hidden" in out.invalid[request.cluster.id]
+    _, retry = router.calls  # one validation retry, only for the invalid issue
+    assert "broke the rules and was not applied" in retry["messages"][-1]["content"]
+    assert "aria-hidden" in retry["messages"][-1]["content"]
+    assert "llm.invalid_output" in events.types()
+
+
+async def test_malformed_reply_spends_the_retry() -> None:
+    """A reply that is not valid as a whole is retried by the client; a draft still invalid
+    after that is not retried again."""
+    request = _fix_request()
+    cid = request.cluster.id
+    hiding = {"fixes": [{"cluster_id": cid, "patch_type": "attr", "rationale": "r",
+                         "attr_edits": [{"page_index": 0, "selector": "#email",
+                                         "set": {"aria-hidden": "true"}}]}]}  # fmt: skip
+    agents, router, _ = _agents(_reply({"fixes": [{"cluster_id": "c99"}]}), _reply(hiding))
+    out = await agents.author_fixes([request])
+    assert len(router.calls) == 2 and cid in out.invalid
+
+
+async def test_validation_retry_gets_no_retry_of_its_own() -> None:
+    """A batch costs at most two Fix Author calls, as before per-draft validation."""
+    request = _fix_request()
+    cid = request.cluster.id
+    hiding = {"fixes": [{"cluster_id": cid, "patch_type": "attr", "rationale": "r",
+                         "attr_edits": [{"page_index": 0, "selector": "#email",
+                                         "set": {"aria-hidden": "true"}}]}]}  # fmt: skip
+    malformed = {"fixes": [{"cluster_id": "c99"}]}
+    agents, router, events = _agents(_reply(hiding), _reply(malformed), _reply(hiding))
+    out = await agents.author_fixes([request])
+    assert len(router.calls) == 2
+    assert out.fixes == [] and cid in out.invalid
+    assert ("agent.failed", "fix_author") in [(t, a) for t, a, _ in events.items]

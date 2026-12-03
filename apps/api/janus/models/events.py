@@ -247,6 +247,8 @@ class AgentPayload(_Payload):
     clusters: int | None = None
     issues: list[str] | None = None
     retries: int | None = None
+    validation_retry: bool | None = None
+    """Fix Author: a second call only for the issues whose draft broke a rule."""
     revision: bool | None = None
     claims: int | None = None
     served_model: str | None = None

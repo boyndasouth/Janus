@@ -719,6 +719,50 @@ async def test_rejected_fix_is_retried_with_the_reason(
     assert state.score_after > state.score_before
 
 
+def hiding_label_fix(fixed_on_retry: bool) -> FixScript:
+    """An invalid draft (aria-hidden) for the label issue; plausible fixes for the rest."""
+
+    def script(cid: str, section: str, attempt: int) -> dict[str, Any] | None:
+        exact = re.search(r"kinds: label$", section, re.M)
+        if not exact or (fixed_on_retry and "broke the rules" in section):
+            return smart_fix(cid, section, attempt)
+        n, sel, _ = _SNAP.search(section).groups()  # type: ignore[union-attr]
+        return {"cluster_id": cid, "patch_type": "attr", "rationale": "hide it",
+                "attr_edits": [{"page_index": int(n), "selector": sel,
+                                "set": {"aria-hidden": "true"}}]}  # fmt: skip
+
+    return script
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("fixed_on_retry", [False, True])
+async def test_one_invalid_fix_does_not_sink_the_batch(
+    fixture_base_url: str, tool_settings: Settings, fixed_on_retry: bool
+) -> None:
+    router = AgentScriptRouter(fix_script=hiding_label_fix(fixed_on_retry))
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/01-form-labels.html",
+        settings=flow_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        router=router,
+    )
+    placeholder = next(i for i in state.remediation.values() if i.kinds == ["placeholder_as_label"])
+    assert placeholder.status == "verified", placeholder.reason  # kept from the first reply
+    first, retry = router.fix_prompts[:2]
+    assert first.count("### Issue [") > 1
+    assert retry.count("### Issue [") == 1 and "broke the rules" in retry
+    assert "must not hide content" in retry
+    label = _label_cluster(state)
+    if fixed_on_retry:
+        assert label.status == "verified", label.reason
+    else:
+        assert label.status == "needs_human" and not label.attempts
+        assert "failed validation twice" in (label.reason or "")
+    assert "llm.invalid_output" in events.types()
+
+
 @pytest.mark.browser
 async def test_three_rejections_need_a_human(
     fixture_base_url: str, tool_settings: Settings
