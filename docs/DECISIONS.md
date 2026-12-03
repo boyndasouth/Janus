@@ -853,3 +853,48 @@ loop inside one `remediate` step.
   service_role JWT, or when the secret key is present at all.
 - `next dev` writes AGENTS.md agent rules; disabled (`agentRules: false`,
   `experimental.agentUpgrade: false`). Next 16 ships its docs in `node_modules/next/dist/docs`.
+
+### Live view, results and pages
+- **SSE**: EventSource with `?slug=` (no headers), `since_id` on (re)connect, dedupe by id; the
+  browser's own Last-Event-ID retry covers drops, and a stream the browser gave up on (server
+  close without `end`) reconnects from the last id after 3 s. The page refetches the summary and
+  issues (debounced) on `step.finished`, `verify.finished`, `audit.final`, `scan.finished` and
+  `end`; the report once the stream ends.
+- **Agent graph**: React Flow, lazy-loaded, drawn as a left-to-right pipeline (crawl → three
+  specialists → Auditor → Triage → Fix Author ⇄ Verifier → Reporter ⇄ Critic). The canvas is
+  `aria-hidden` with nothing focusable inside (no selection, drag, pan, zoom, controls; the
+  attribution link would be a focusable element inside aria-hidden), so screen readers read the
+  states once from a hidden list. React Flow asks that only Pro subscribers hide its
+  attribution; we credit it with a visible link in the figure caption instead (portfolio, not
+  commercial). The e2e test checks: canvas hidden, 0 focusables, each agent name once.
+- **Live region**: one polite region; milestones only (started, detection done, verification
+  results batched per 5 s, finished/failed). The timeline is not a live region.
+- **Diffs**: jsdiff word diff in a two-column table (`th` Before/After), `<del>`/`<ins>` with
+  strike/underline plus tint. Attribute-only edits list the attributes set/removed instead of an
+  identical before/after pair. Evidence screenshots: signed URLs from `/issues`, labelled from the
+  object name (`-before`/`-after`); a broken image refetches `/issues` once (never in a loop).
+- **Eval table**: `/how-it-works` reads `evals/results/latest.json` from disk
+  (`EVALS_RESULTS_PATH`; compose mounts `./evals/results`), not via a static import.
+- **Skip link** lives inside the banner landmark (axe `region` flagged it outside landmarks on the
+  404 page).
+
+### Browser e2e (`apps/api/tests_e2e`, `scripts/e2e_web.sh`)
+- Python Playwright in `janus-api:dev` (approved: no extra browser download). An in-process TCP
+  forwarder maps `localhost:3000 → web:3000` and `localhost:8000 → api:8000`, so the page, CORS
+  origin and `NEXT_PUBLIC_API_URL` are exactly what a person on the host gets (Next 16 dev also
+  blocks dev resources for a non-localhost origin like `web:3000`).
+- The script runs the API with `SCAN_CACHE_HOURS=0` (compose now interpolates it; default 24) so
+  each run's scan is new, uses a replaying worker (`--no-deps`, or compose recreates `api` with the
+  default cache), clears the local rate-limit keys, and restores the normal worker only after the
+  queue has drained, so the real-LLM worker never inherits a test scan.
+- Result (2026-12-03): 16 passed, ~2 min of tests (dev-server compile included).
+
+### Manual DoD (left to the owner)
+1. **GitHub login → dashboard → sign out.** `docker compose up -d web api worker`, open
+   http://localhost:3000, "Sign in with GitHub", approve; you land back on the page you started
+   from, the header shows "Your scans" and "Sign out". Run a scan (it is stored under your
+   account; up to 15 pages), open "Your scans": the scan is listed with a share link. "Sign out"
+   returns to `/` with "You are signed out."; `/dashboard` then shows the sign-in prompt.
+   (Supabase Redirect URLs already include `http://localhost:3000/**`.)
+2. **Hot reload.** With `web` running, edit a visible string (e.g. the hero sentence in
+   `apps/web/app/page.tsx`), save, and watch the browser update within ~2–4 s without a reload.
