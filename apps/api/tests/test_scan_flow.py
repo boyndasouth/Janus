@@ -492,6 +492,16 @@ def test_cli_scan_rejects_bad_page_count(capsys: pytest.CaptureFixture[str]) -> 
     assert "--pages must be between 1 and" in capsys.readouterr().err
 
 
+def test_cli_example_needs_a_database(
+    tool_settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings = tool_settings.model_copy(update={"database_url": ""})
+    monkeypatch.setattr("janus.cli.get_settings", lambda: settings)
+    with pytest.raises(SystemExit):
+        main(["scan", "https://example.org/", "--example"])
+    assert "--example needs DATABASE_URL" in capsys.readouterr().err
+
+
 def test_state_defaults() -> None:
     assert ScanState().page_budget == 2 and ScanState().pages == []
 

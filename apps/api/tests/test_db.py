@@ -55,10 +55,8 @@ async def test_scan_row_and_events_roundtrip(pool: asyncpg.Pool) -> None:
     sink = PostgresEventSink(pool)
     set_event_sink(sink)
     try:
-        await emit_event(scan_id, "scan.started", "flow", {"url": "https://a.gov/", "n": 1})
-        await emit_event(
-            scan_id, "tool.finished", "auditor", {"tool": "run_axe", "nested": {"x": [1]}}
-        )
+        await emit_event(scan_id, "scan.started", "flow", STARTED)
+        await emit_event(scan_id, "audit.final", "verifier", AUDIT)
     finally:
         set_event_sink(None)
     await finish_scan(
@@ -76,10 +74,20 @@ async def test_scan_row_and_events_roundtrip(pool: asyncpg.Pool) -> None:
     )
     assert [(e["type"], e["agent"]) for e in events] == [
         ("scan.started", "flow"),
-        ("tool.finished", "auditor"),
+        ("audit.final", "verifier"),
     ]
-    assert json.loads(events[1]["payload"]) == {"tool": "run_axe", "nested": {"x": [1]}}
+    assert json.loads(events[1]["payload"]) == AUDIT  # nested JSON round-trips
     assert sink.failures == 0
+
+
+STARTED = {"url": "https://a.gov/", "page_budget": 1, "ai": False}
+AUDIT = {
+    "pages": [0],
+    "score_before": 50,
+    "score_after": 80,
+    "downgraded": [],
+    "errors": [{"page": 1, "code": "page_timeout", "message": "The page took too long."}],
+}
 
 
 async def test_sink_failure_is_not_fatal(pool: asyncpg.Pool) -> None:
@@ -87,7 +95,7 @@ async def test_sink_failure_is_not_fatal(pool: asyncpg.Pool) -> None:
     set_event_sink(sink)
     try:
         # no scans row: the foreign key rejects the insert
-        await emit_event(str(uuid.uuid4()), "scan.started", "flow", {})
+        await emit_event(str(uuid.uuid4()), "scan.started", "flow", STARTED)
     finally:
         set_event_sink(None)
     assert sink.failures == 1
@@ -170,3 +178,17 @@ async def test_create_scan_sets_cache_key_and_start_time(pool: asyncpg.Pool) -> 
     assert rows[running]["started_at"] is not None
     assert rows[queued]["normalized_url"] == "https://a.gov/x"
     assert rows[queued]["started_at"] is None  # set by the worker when the job starts
+
+
+async def test_example_scans_are_marked(pool: asyncpg.Pool) -> None:
+    plain, example = str(uuid.uuid4()), str(uuid.uuid4())
+    await create_scan(pool, scan_id=plain, start_url="https://a.gov/", page_budget=1)
+    await create_scan(
+        pool, scan_id=example, start_url="https://a.gov/", page_budget=1, is_example=True
+    )
+    rows = await _rows(
+        pool,
+        "select id::text, is_example from public.scans where id = any($1::uuid[])",
+        [plain, example],
+    )
+    assert {r["id"]: r["is_example"] for r in rows} == {plain: False, example: True}

@@ -7,7 +7,7 @@ from typing import Any
 
 from litellm import ModelResponse
 
-from janus.core.events import ScanEvent
+from janus.core.events import ScanEvent, check_event
 
 
 def model_response(
@@ -49,6 +49,7 @@ class Events:
     async def __call__(
         self, scan_id: str, type: str, agent: str, payload: dict[str, Any] | None = None
     ) -> ScanEvent:
+        check_event(type, payload or {})  # strict in tests (conftest): schema + registered type
         self.items.append((type, agent, payload or {}))
         return ScanEvent(
             scan_id=scan_id, ts=datetime.now(UTC), type=type, agent=agent, payload=payload or {}

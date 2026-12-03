@@ -53,16 +53,18 @@ async def create_scan(
     user_id: str | None = None,
     status: ScanStatus = "running",
     normalized_url: str | None = None,
+    is_example: bool = False,
 ) -> str:
     """Insert the scans row (scan_events rows reference it). Returns the share slug.
-    `normalized_url` is the 24h cache key (defaults to `start_url`)."""
+    `normalized_url` is the 24h cache key (defaults to `start_url`). Example scans are listed by
+    GET /api/examples once they complete."""
     slug = new_share_slug()
     await pool.execute(  # pyright: ignore[reportUnknownMemberType]
         """
         insert into public.scans (id, user_id, start_url, normalized_url, status, page_budget,
-                                  share_slug, started_at)
+                                  share_slug, started_at, is_example)
         values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7,
-                case when $5 = 'running' then now() end)
+                case when $5 = 'running' then now() end, $8)
         """,
         scan_id,
         user_id,
@@ -71,6 +73,7 @@ async def create_scan(
         status,
         page_budget,
         slug,
+        is_example,
     )
     return slug
 

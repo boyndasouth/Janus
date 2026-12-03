@@ -808,3 +808,21 @@ loop inside one `remediate` step.
   every failure site and checks events, share-readable data, type coverage (every registered
   type must be emitted by some scenario) and that the details reach the server log.
 - CLI output loses the raw exception text in these places; it is in the log (stderr) instead.
+
+### Typed event payloads (OpenAPI)
+- `models/events.py`: one Pydantic payload model per event type (`PAYLOADS`, extra fields
+  forbidden); `core/events.EVENT_TYPES` is derived from it. The SSE route documents its frame
+  data as `ScanEventFrame`, a union of `<Type>Event` frames discriminated by `type`, so
+  `openapi-typescript` gives the frontend a narrowing TS union (no hand-written event types).
+  `ScanEventOut` (untyped payload) is gone.
+- `emit_event` and the test `Events` fake validate every payload against its schema: strict
+  (raise) in tests, a logged warning in production (the stream never stops for a schema slip).
+  The whole suite therefore checks every payload that any test emits.
+- Rows written before a schema change keep their old shape: the frontend treats payload fields
+  as possibly missing.
+
+### Example scans (dev)
+- `janus.cli scan --example` saves the row with `is_example = true` (needs DATABASE_URL);
+  `scripts/seed_examples.sh` seeds fixtures 01/03/04 with replayed LLM responses. The mini-site
+  is left out: its crawl-planner cassette no longer matches the request (re-recording would use
+  quota). Day 6 replaces these with real example sites.

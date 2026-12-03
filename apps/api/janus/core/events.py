@@ -6,11 +6,16 @@ rows that the API's SSE endpoint tails). `fanout_sink` combines them.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from janus.models.events import PAYLOADS, validate_payload
+
+log = logging.getLogger(__name__)
 
 
 class ScanEvent(BaseModel):
@@ -24,27 +29,33 @@ class ScanEvent(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict[str, Any])
 
 
-EVENT_TYPES: frozenset[str] = frozenset(
-    {
-        "scan.started", "scan.finished", "scan.failed", "ai.unavailable", "budget.exceeded",
-        "step.started", "step.finished", "tool.started", "tool.finished", "tool.failed",
-        "crawl.planned", "page.not_audited", "page.detected", "cluster.created",
-        "triage.selected", "fix.prepared", "remediation.stopped", "fix.needs_human",
-        "fix.proposed", "verify.started", "verify.finished", "fix.retry", "audit.final",
-        "report.drafted", "critic.finished", "report.revised", "report.withheld", "report.final",
-        "agent.started", "agent.finished", "agent.failed", "llm.invalid_output",
-        "llm.unavailable", "llm.fallback", "provider.exhausted", "persist.failed",
-    }
-)  # fmt: skip
-"""Every event type the live UI may receive. Payloads never carry exception text: failures use
-`{code, message}` from core/failures.py (tests/test_event_leaks.py checks every type)."""
+EVENT_TYPES: frozenset[str] = frozenset(PAYLOADS)
+"""Every event type the live UI may receive (payload schemas: models/events.py). Payloads never
+carry exception text: failures use `{code, message}` from core/failures.py
+(tests/test_event_leaks.py checks every type)."""
 
 STRICT = False
-"""Tests set this: emitting an unregistered type raises instead of passing through."""
+"""Tests set this: an unregistered type or a payload that does not match its schema raises.
+In production both are logged and the event is still written."""
 
 
 class UnknownEventTypeError(ValueError):
     pass
+
+
+def check_event(type: str, payload: dict[str, Any]) -> None:
+    """Raise (STRICT) or log when `type` is unregistered or `payload` misses its schema."""
+    if type not in EVENT_TYPES:
+        if STRICT:
+            raise UnknownEventTypeError(type)
+        log.warning("unregistered event type %s", type)
+        return
+    try:
+        validate_payload(type, payload)
+    except ValueError as exc:  # pydantic.ValidationError
+        if STRICT:
+            raise
+        log.warning("event %s payload does not match its schema: %s", type, exc)
 
 
 EventSink = Callable[[ScanEvent], Awaitable[None]]
@@ -75,8 +86,7 @@ def set_event_sink(sink: EventSink | None) -> None:
 async def emit_event(
     scan_id: str, type: str, agent: str, payload: dict[str, Any] | None = None
 ) -> ScanEvent:
-    if STRICT and type not in EVENT_TYPES:
-        raise UnknownEventTypeError(type)
+    check_event(type, payload or {})
     event = ScanEvent(
         scan_id=scan_id, ts=datetime.now(UTC), type=type, agent=agent, payload=payload or {}
     )
