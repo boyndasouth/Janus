@@ -18,6 +18,9 @@ dependencies = [
     # Milestone 2: orchestration + LLM routing (litellm comes from the extra, pinned by crewai)
     "crewai[litellm]==1.15.47",
     "asyncpg>=0.32,<0.33",
+    # Milestone 4: job queue (SPEC §5) + Supabase JWT verification (JWKS/ES256 + HS256)
+    "arq>=0.28,<0.29",
+    "pyjwt[crypto]>=2.15,<3",
 ]
 
 [dependency-groups]

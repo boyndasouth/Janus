@@ -596,3 +596,55 @@ loop inside one `remediate` step.
   (22 requests) and full replay of fixtures 01–04, 06, 07 (47 requests, 8/12 verified) match the
   pre-rename runs exactly, and replay mode raises on any miss. No cassette was re-keyed.
 - The repo folder on the dev machine is still `CurbCut/`; nothing depends on its name.
+
+## 2026-12-02 — Milestone 4 (API + queue + safety)
+
+### Dependencies (approved)
+- `arq>=0.28,<0.29` (SPEC §5). It brings `redis` 5.3.1 and `hiredis` 3.5.0 (arq's own
+  `redis[hiredis]` requirement; manylinux wheels, built only inside the image).
+- `pyjwt[crypto]>=2.15,<3` (not in SPEC §5; approved for Supabase JWT verification). PyJWT 2.15.1
+  and `cryptography` 50.0.2 were already in the lock transitively; now they are direct.
+- No sse-starlette, slowapi or supabase-py: SSE, rate limiting and Storage calls are small
+  hand-written modules on FastAPI/redis/httpx.
+
+### Cloud setup checks (2026-12-02)
+- **Supabase Postgres** via the **session pooler** (`aws-0-<region>.pooler.supabase.com:5432`,
+  user `postgres.<ref>`), server 17.12, `max_connections` 60. The direct `db.<ref>` host is
+  IPv6-only on the free tier and unreachable from Docker Desktop on Windows.
+- **Session pooler client limit: 15** (`pool_size`), confirmed by opening connections until the
+  pooler refused (`EMAXCONNSESSION max clients reached in session mode`). Budget: API pool 4 +
+  worker pool 3 = 7 in compose, leaving 8 for `cli scan`, the `migrate` service and manual
+  checks. Tests never use Supabase (they use the local `test-db`).
+- **Upstash** over TLS (`rediss://`): PING OK. Only for deployed environments.
+- **Supabase JWT**: the project's JWKS (`/auth/v1/.well-known/jwks.json`) serves an ES256 key,
+  so new sessions are signed with asymmetric keys. The legacy HS256 secret is also configured and
+  still verified as a fallback (tokens issued before the switch).
+- **Storage spike**: the `sb_secret_…` key works with only the `apikey` header
+  (`GET /storage/v1/bucket` → 200), so no service_role JWT is needed.
+
+### Free-tier limits (Upstash Redis, checked 2026-12-02)
+- 500K commands/month, 256 MB data, one free database (upstash.com/pricing/redis).
+- arq 0.28 worker, idle: one `ZRANGEBYSCORE` per poll (`Worker._poll_iteration`), plus
+  `ZCARD` + `PSETEX` per `health_check_interval`. While it runs `max_jobs` scans, it skips the
+  poll command.
+- At arq's default `poll_delay` 0.5 s: 2.63M s/month ÷ 0.5 ≈ 5.26M commands/month, about 10× the
+  free tier, from an idle worker alone.
+- **`ARQ_POLL_DELAY_S=15` on Upstash** (approved): 2.63M ÷ 15 ≈ 175K polls + 1.5K health checks
+  (interval 3600 s) ≈ **177K/month idle (35% of the cap)**. That leaves ~320K/month for
+  enqueue/run/finish (~20–25 commands per scan, measured in the worker commit) and rate
+  limiting (4 per new scan): enough for several thousand scans a month.
+- The cost of 15 s polling: a queued scan waits up to 15 s before it starts. The API includes
+  this in `estimated_start_seconds`.
+- Locally compose overrides `REDIS_URL` to the `redis` container and `ARQ_POLL_DELAY_S=0.5`.
+
+### Day 6 option: Redis inside the backend container instead of Upstash
+- Pros: no command cap and no polling cost (poll at 0.5 s); no network hop per command; no TLS or
+  credentials to manage; one fewer external service.
+- Cons:
+  - State is in memory only. A container restart loses queued jobs and rate-limit windows. The
+    worker's startup reconciler re-enqueues `queued` scans from Postgres, so no scan is lost, but
+    rate limits reset on restart.
+  - ~10–30 MB of RAM on a host where Chromium already needs ~1 GB.
+  - API and worker must run in that same container (honcho or a shell script), so it supports a
+    single instance only. Scaling out later means moving back to a managed Redis.
+- Decide on Day 6 with the chosen host's RAM and restart behaviour.
