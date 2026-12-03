@@ -633,7 +633,7 @@ loop inside one `remediate` step.
 - **`ARQ_POLL_DELAY_S=15` on Upstash** (approved): 2.63M ÷ 15 ≈ 175K polls + 1.5K health checks
   (interval 3600 s) ≈ **177K/month idle (35% of the cap)**. That leaves ~320K/month for
   enqueue/run/finish (~20–25 commands per scan, measured in the worker commit) and rate
-  limiting (4 per new scan): enough for several thousand scans a month.
+  limiting (6 per request): enough for several thousand scans a month (measured below).
 - The cost of 15 s polling: a queued scan waits up to 15 s before it starts. The API includes
   this in `estimated_start_seconds`.
 - Locally compose overrides `REDIS_URL` to the `redis` container and `ARQ_POLL_DELAY_S=0.5`.
@@ -708,9 +708,10 @@ loop inside one `remediate` step.
   fragment dropped; query kept). Reused if queued/running/completed/partial, newer than
   `SCAN_CACHE_HOURS`, covers the requested pages, and is anonymous or the caller's own: another
   user's scan is never handed out. A hit returns 200 `cached: true` and costs no rate limit.
-- **Rate limits.** Redis sliding log per salted IP hash (`IP_HASH_SALT`) or per user id; 4
-  commands per request; refused requests are not counted; `Retry-After` = when the oldest
-  counted scan leaves the window. Redis unavailable → 503 (fails closed). Behind a proxy,
+- **Rate limits.** Redis sliding log per salted IP hash (`IP_HASH_SALT`) or per user id; 6
+  commands per request (MULTI, 4 commands, EXEC; +2 when refused); refused requests are not
+  counted; `Retry-After` = when the oldest counted scan leaves the window. Redis unavailable →
+  503 (fails closed). Behind a proxy,
   `TRUSTED_PROXY_HOPS` picks the X-Forwarded-For entry the outermost trusted proxy added.
   Supabase anonymous sign-ins (`is_anonymous`) get anonymous limits.
 - **Queue.** Global concurrency = worker `max_jobs` (`WORKER_MAX_JOBS`, default 1; SPEC allows
@@ -756,3 +757,27 @@ loop inside one `remediate` step.
 - Access is the same owner-or-slug rule; EventSource cannot send headers, so the frontend uses
   `?slug=` (an owner's scan also has a slug).
 - OpenAPI documents the frame data as `ScanEventOut`, so the frontend gets a generated type.
+
+### DoD and real run (2026-12-02, `scripts/dod_m4.sh`)
+- Stack: api + worker + local redis + fixtures; Supabase cloud (pooler, Storage). The DoD worker
+  replays cassettes (`LLM_CASSETTE_MODE=replay`, model `gemini/recorded`, like `--smoke`).
+- `curl -XPOST /api/scans` (fixture 01, 1 page) → 201 queued, position 1. SSE: 72
+  `scan_event` frames from `scan.started` to `scan.finished`, then `end: completed`;
+  `Last-Event-ID: 10` resumed at id 11. Results: completed, score 31 → 96, 3 verified + 1
+  needs human, AI report (critic 1 pass), 8 signed evidence URLs (first fetched: 200 image/png);
+  without the slug → 404.
+- Rate limit: fixtures 03 and 04 → 201 (3 new scans counted), the next new URL → 429
+  `rate_limited`, Retry-After 3519. 03 and 04 completed in ~39 s each.
+- **Measured Redis commands** (local Redis, `INFO commandstats` over the run): ~100 commands
+  for 3 scans + 4 rate-limit checks + health checks. Rate limiting accounts for 26, so
+  **~24 commands per scan** (enqueue, claim, in-progress lock, result, cleanup). Polling cost is
+  separate (one `ZRANGEBYSCORE` per poll while idle). Upstash budget at 15 s polling: ~177K idle
+  + ~30 per scan → ~10K scans/month before the 500K cap.
+- **Real-LLM end-to-end via the API** (fixture 01 `?e2e=real-llm`, 1 page; worker with
+  `LLM_NUM_RETRIES=0`, `LLM_RATE_LIMIT_RETRIES=1`, `MAX_LLM_REQUESTS_PER_SCAN=20`,
+  `MAX_SCAN_SECONDS=600`): completed in 51 s, **7 requests** (keyboard navigator, screen
+  reader simulator, auditor, triage lead, fix author, reporter, honesty critic; all Gemini
+  3.5 Flash-Lite, no fallback, no retries), 11,201 tokens, score 31 → 96, 2 verified + 1 needs
+  human (label/name mismatch), AI report, 0 banned phrases, no quota or budget events.
+- Smoke evals after the milestone: unchanged (fix_verified_rate 0.625 / verifiable 0.833,
+  false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0, 22 replayed requests).

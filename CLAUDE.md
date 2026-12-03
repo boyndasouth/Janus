@@ -10,7 +10,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
 `SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
  
 ## Current status
-- Milestone: **3 — Remediation loop + reporting — DONE** (DoD met 2026-12-02: fixture 01 scan → 3 fixes verified in a browser with before/after counts, score 31 → 96, AI report with 0 banned phrases). Branch `milestone-3` merged into `main`.
+- Milestone: **4 — API + queue + safety — DONE on branch `milestone-4`** (not merged; DoD met 2026-12-02: `curl` created a scan, SSE streamed 72 live events and closed with `end: completed`, Last-Event-ID resumed; the 4th new anonymous scan in an hour got 429 with Retry-After — `scripts/dod_m4.sh`). Milestone 3 is merged into `main`.
 - Done (Milestones 1–2 + pre-Milestone-3 fixes): tools, fixtures 01–06 + mini-site, `cli raw`, migration + RLS check; CrewAI 1.15.47 ScanFlow through triage, LiteLLM layer (fallback chains, budgets, ledger, per-provider daily quotas, cassettes, `cli llm-check`), YAML agents with context validators, Postgres event sink. Details in docs/DECISIONS.md.
 - Done (Milestone 3, details in docs/DECISIONS.md):
   - Retry design: router loop (`scripts/loop_test.py`, crewai 1.15.47). Flow: `triage → prepare_fixes → author_fixes ⇄ verify_fixes → final_audit → write_report → honesty_check`.
@@ -22,15 +22,27 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Evals: `janus/evaluation.py`, `evals/run_evals.py` (`--smoke` from cassettes), fix expectations in `fixtures/expected.yaml`, fixture 07 (fix traps). 57 cassettes (secret-scanned).
   - Metrics (smoke): fix_verified_rate 0.625 over all attempts, 0.833 over verifiable attempts (target 0.70 applies here; alt-text and judgment issues excluded because they always need a human), false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0.
 - Renamed CurbCut → Janus (2026-12-02): package `janus`, image `janus-api:dev`, user agent `JanusBot`; cassette keys unchanged (details in docs/DECISIONS.md).
-- Next: **Milestone 4** (API + queue + safety, SPEC §13 Day 4). Also carry over: persist clusters, proposals, verifications, the report and scores to Postgres (tables exist; deferred from Milestone 3), upload evidence screenshots to Supabase Storage.
+- Done (Milestone 4, details in docs/DECISIONS.md):
+  - API (`janus/main.py`, `routes/`, `core/repo.py`, `models/api.py`): all SPEC §8 routes except the stretch PR route; `{error: {code, message}}` everywhere (422 included); owner-or-share-slug access (`?slug=` or `X-Share-Slug`), 404 otherwise; `/healthz` with db/redis status; OpenAPI exported to `apps/api/openapi.json` (drift test).
+  - Auth (`core/auth.py`, PyJWT): Supabase ES256/RS256 via cached JWKS (the project serves ES256) + legacy HS256 fallback; pinned algorithms; anonymous Supabase sessions get anonymous limits.
+  - Safety: SSRF at the API boundary (and again in the worker), pages 5 anon / 15 signed in, 24 h URL cache (own or anonymous scans only, free), Redis sliding-log rate limits 3/h per salted IP hash and 10/h per user (fail closed), queue depth cap, queue position + `estimated_start_seconds`.
+  - Worker (`janus/worker.py`, arq 0.28): job id = scan id, `WORKER_MAX_JOBS` 1, timeout = MAX_SCAN_SECONDS + grace, never retried (a crash's second try only marks the scan failed), heartbeat + startup reconciler (stale running → failed, orphaned queued → re-enqueued), daily evidence retention.
+  - SSE (`core/sse.py`, `routes/events.py`): `scan_events` tail by id cursor, Last-Event-ID / `since_id`, heartbeats, `end` event on the scan's final status.
+  - Persistence (`core/persist.py`, `scan_runner.py`, migration 0002): pages, clusters, proposals, verifications, report, scores written after every flow step (idempotent upserts) + a final sync; CLI and worker share `run_persisted_scan`.
+  - Evidence: private Supabase Storage bucket `evidence`, uploaded per verify round, signed URLs on read, anonymous scans' screenshots purged after 7 days.
+  - Supabase: session pooler (limit 15 clients: api 4 + worker 3 in compose), migrations 0001+0002 applied via `migrate`. Upstash only when deployed (`ARQ_POLL_DELAY_S=15` ≈ 177K of 500K commands/month idle); local Redis in compose.
+  - Real-LLM end-to-end via the API (fixture 01, `LLM_NUM_RETRIES=0`): completed in 51 s, 7 requests (all Gemini Flash-Lite), score 31 → 96, 2 verified + 1 needs human, AI report, 0 banned phrases. Smoke evals unchanged (0.625 / 0.833, false_verify 0.0).
+- Next: **Milestone 5** (frontend, SPEC §13 Day 5): `npm run gen:api` from `apps/api/openapi.json`; EventSource on `/api/scans/{id}/events?slug=`.
 - Known issues / open questions:
   - Flash-Lite as Fix Author sometimes declines fixable work (W3C BAD: removing 14 `onfocus="blur()"` handlers, which fixture 06 shows it can do). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
   - The gate skips id-style `#selectors` and URLs inside text; class selectors (`.ada-compliant`) in prose are still scanned.
   - The request budget counts logical calls (including validation retries) but not LiteLLM's internal HTTP retries; real runs use `LLM_NUM_RETRIES=0`.
   - Fixture 05 has fix expectations but no recorded cassettes.
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
-  - Applying the migration needs a Supabase project; free-tier limits still to be recorded in docs/DECISIONS.md.
-  - Dev disk is nearly full (C: ~5 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
+  - Free-tier limits recorded so far: Upstash, Supabase session pooler. Still to record: Supabase DB/Storage quotas, Langfuse, the backend host (Day 6).
+  - test-db outlives a test run: API/worker tests use unique URLs and the worker e2e test fails other tests' leftover queued/running rows first. `docker compose --profile db down` resets it.
+  - The `scan.failed` event still carries exception text (pre-M4 behaviour); the scan row's `error` is plain.
+  - Dev disk is nearly full (C: ~3 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)
 - **Frontend:** `apps/web`
   - Next.js (App Router), TypeScript, Tailwind, shadcn/ui
@@ -48,7 +60,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
 ## Commands
 ```bash
 # Full local stack (preferred — dev machine is Windows)
-docker compose up --build                    # api on :8000 (/healthz), fixtures on :8080, mini-site on :8081
+docker compose up --build                    # api :8000 (/healthz), worker, redis :6379, fixtures :8080, mini-site :8081
 docker compose build api                     # rebuild after changing pyproject.toml/uv.lock
 
 # Backend — run inside the container: docker compose run --rm api <command>
@@ -60,7 +72,8 @@ uv run python -m janus.cli raw <url>         # deterministic tools on one page (
 uv run python -m janus.cli scan <url> [--pages N] [--no-llm] [--no-fix] [--json]   # audit, fix, verify, report
 #   e.g. docker compose run --rm api uv run python -m janus.cli scan http://fixtures:8080/01-form-labels.html --pages 1
 #   real runs: add -e LLM_NUM_RETRIES=0 -e LLM_RATE_LIMIT_RETRIES=1 (the request budget can't see HTTP retries)
-uv run arq janus.worker.WorkerSettings       # worker (Milestone 4)
+uv run arq janus.worker.WorkerSettings       # worker (compose service `worker`)
+uv run python -m janus.openapi openapi.json  # re-export the OpenAPI schema after API changes (drift test)
 
 # Dependencies: lock inside a container (host uv hits TLS resets on this machine)
 docker run --rm -v "${PWD}/apps/api:/app" -w /app ghcr.io/astral-sh/uv:0.11.33-python3.12-trixie-slim uv lock
@@ -81,10 +94,16 @@ docker compose run --rm --no-deps -v "${PWD}/scripts:/scripts:ro" api uv run pyt
 # Vendored axe-core (re-run to upgrade; sha512-verified against npm)
 python scripts/vendor_axe.py [VERSION]
 
-# DB tests (scans + scan_events against the real migrations; data on tmpfs)
-docker compose --profile db up -d test-db
-docker compose run --rm -e TEST_DATABASE_URL=postgresql://postgres@test-db:5432/postgres api uv run pytest -m db
+# DB + Redis tests (real migrations on tmpfs; Redis db 15 is flushed per test)
+docker compose --profile db up -d test-db && docker compose up -d redis
+docker compose run --rm -e TEST_DATABASE_URL=postgresql://postgres@test-db:5432/postgres -e TEST_REDIS_URL=redis://redis:6379/15 api uv run pytest
 docker compose --profile db down
+
+# Apply supabase/migrations to the Supabase project in .env (each file once)
+docker compose --profile tools run --rm migrate
+
+# Milestone 4 DoD: create a scan with curl, stream SSE, hit the anonymous rate limit (replayed LLM, no quota)
+bash scripts/dod_m4.sh
 
 # Validate migrations + RLS against a throwaway Postgres
 docker compose --profile tools run --rm migrations-check

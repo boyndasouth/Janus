@@ -1,6 +1,6 @@
 {
   "mode": "smoke",
-  "ran_at": "2026-12-02T22:41:00+00:00",
+  "ran_at": "2026-12-03T02:00:14+00:00",
   "summary": {
     "fix_verified_rate": 0.625,
     "fix_verified_rate_verifiable": 0.833,
@@ -73,7 +73,7 @@
       "false_positives": 0,
       "requests": 7,
       "tokens": 14089,
-      "seconds": 15.09
+      "seconds": 12.2
     },
     {
       "page": "03-focus-trap-modal.html",
@@ -110,7 +110,7 @@
       "false_positives": 0,
       "requests": 7,
       "tokens": 11686,
-      "seconds": 9.44
+      "seconds": 7.05
     },
     {
       "page": "04-div-button-images.html",
@@ -154,7 +154,7 @@
       "false_positives": 0,
       "requests": 8,
       "tokens": 18002,
-      "seconds": 8.17
+      "seconds": 6.21
     }
   ]
 }

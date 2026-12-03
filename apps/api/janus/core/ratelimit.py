@@ -1,7 +1,8 @@
 """Scan-creation rate limits (SPEC §10): N new scans per rolling hour per anonymous client IP or
 per signed-in user, as a Redis sliding log.
 
-One MULTI per check (ZREMRANGEBYSCORE, ZADD, ZCARD, EXPIRE: 4 commands; Upstash bills each). A
+One MULTI/EXEC per check (ZREMRANGEBYSCORE, ZADD, ZCARD, EXPIRE: 6 commands with MULTI and EXEC;
+Upstash bills each; 2 more when refused). A
 request over the limit removes its own entry again, so refused requests do not extend the wait.
 Client IPs are never stored: keys use a salted SHA-256 of the address.
 """
