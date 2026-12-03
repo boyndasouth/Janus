@@ -1059,3 +1059,32 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **`.github/workflows/keepalive.yml`:** a daily 06:17 UTC GET of `https://$JANUS_HOST/healthz` that fails unless db and redis are `ok`. `JANUS_HOST` is a repository variable, not a secret. The workflow does nothing until it's set.
 - **Quota exhaustion:** with every provider out of daily quota, a scan still finishes `completed`, with `ai_unavailable` and `quota_exhausted` set, baseline clusters and the deterministic report (new flow test). `partial` stays reserved for budget stops and pages that weren't audited.
 - **Spoofed `X-Forwarded-For`:** an API test sends 4 anonymous scans with random left-hand entries and the same appended entry. The 4th still gets 429.
+
+### Deploy files (Oracle VM)
+- **`apps/api/Dockerfile` has two targets: `prod` and `dev`.** `dev` is the last stage, so it stays the default; compose also says `target: dev`. The shared base stage is instruction-for-instruction the old Dockerfile, so dev builds keep their cache.
+  - `prod`: `uv sync --no-dev` (editable), copies only `janus/`, no fixtures, runs `uvicorn … --no-proxy-headers --workers 1`.
+  - The prod venv stays root-owned and read-only for `pwuser`. `chown -R /opt/venv` would copy the 1.1 GB venv into another layer.
+- **Base images publish `linux/arm64`** (checked with `docker manifest inspect`): `mcr.microsoft.com/playwright/python:v1.65.2-noble`, `caddy:2`, `redis:7-alpine`, `ghcr.io/astral-sh/uv:0.11.33`. Images are built on the VM.
+- **`compose.prod.yml`:**
+
+| Service | Setup |
+|---|---|
+| Caddy | ports 80/443(+udp) |
+| api | pool 4, 1 GB, healthcheck GET `/healthz` |
+| worker | pool 3, `shm_size` 1 GB, 4 GB, healthcheck `arq … --check` |
+| Redis | no persistence, `maxmemory` 128 MB, `noeviction` |
+
+  - `restart: unless-stopped` and log rotation on everything. Caddy waits for a healthy api.
+  - Only Caddy publishes ports.
+  - It deliberately doesn't share the dev `x-janus-env` anchor, which carries `SSRF_DEV_ALLOW_HOSTS`.
+- **`deploy/Caddyfile`:**
+  - Automatic HTTPS for `$JANUS_HOST` and a 64 KB request body cap.
+  - Headers: HSTS, nosniff, `no-referrer`; the `Server` header is removed.
+  - `flush_interval -1` so SSE events pass straight through.
+  - 502/503/504 return the API's error shape (`unavailable`). No `encode`, since compression would buffer SSE.
+  - Validated with `caddy validate`.
+- **Scripts:**
+  - `scripts/vm_bootstrap.sh` (idempotent): updates with automatic security reboots at 04:00 UTC, SSH keys only, fail2ban, 80/443 allowed before OCI's default REJECT, Docker from Docker's repository, 2 GB swap, DuckDNS cron with the token in a root-only file.
+  - `scripts/deploy.sh [ref]`: checks that `.env.prod` is mode 600, builds, runs `up -d`, waits up to 120 s for `/healthz` to report db and redis ok. Rolling back is `deploy.sh <sha>`.
+  - `scripts/prod_smoke.sh`: free checks of health, HTTP→HTTPS, 13 SSRF targets on the VM's network, CORS for the web origin vs. another origin, and a 404 with no stack trace. `--rate-limit` adds the spoofed-XFF check, which starts 3 real scans of example.com.
+- **`.env.prod.example`:** every production variable, no values.

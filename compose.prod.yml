@@ -1,0 +1,87 @@
+# Production stack on the Oracle A1 VM (arm64): Caddy (HTTPS) → api; worker; Redis.
+#   docker compose -f compose.prod.yml --env-file .env.prod up -d --build
+# Only Caddy publishes ports. Docker-published ports bypass the host firewall, so the api and
+# Redis publish nothing. Never reuse docker-compose.yml's x-janus-env here: it carries
+# SSRF_DEV_ALLOW_HOSTS (and APP_ENV=production refuses to start with it).
+name: janus
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+    target: prod
+  image: janus-api:prod
+  env_file: .env.prod
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+  depends_on:
+    redis:
+      condition: service_healthy
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      JANUS_HOST: ${JANUS_HOST:?set JANUS_HOST in .env.prod}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 128m
+    depends_on:
+      api:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  api:
+    <<: *backend
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DB_POOL_MAX_SIZE: "4"
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  worker:
+    <<: *backend
+    command: ["arq", "janus.worker.WorkerSettings"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DB_POOL_MAX_SIZE: "3"
+    shm_size: 1gb
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD", "arq", "janus.worker.WorkerSettings", "--check"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    restart: unless-stopped
+    mem_limit: 192m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  caddy_data:
+  caddy_config:

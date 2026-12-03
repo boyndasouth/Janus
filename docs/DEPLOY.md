@@ -209,12 +209,14 @@ Tracing is off whenever any of the three is missing.
 
 ## 7. Checks after a deploy
 ```bash
-bash scripts/prod_smoke.sh <host>.duckdns.org
+bash scripts/prod_smoke.sh <host>.duckdns.org https://<project>.vercel.app              # free
+bash scripts/prod_smoke.sh <host>.duckdns.org https://<project>.vercel.app --rate-limit # starts 3 scans
 ```
 The script checks:
 - `/healthz`
 - that SSRF targets on the VM's network are rejected (422)
-- that a spoofed `X-Forwarded-For` doesn't bypass the anonymous rate limit
+- that HTTP redirects to HTTPS, and that errors carry no stack traces
+- with `--rate-limit` only: that a spoofed `X-Forwarded-For` doesn't bypass the anonymous rate limit
 - that an unknown origin gets no CORS headers
 
 Then do the phone walkthrough from SPEC §13 Day 6.

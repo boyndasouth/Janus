@@ -1,0 +1,25 @@
+# HTTPS for the Janus API (Let's Encrypt via the HTTP-01 challenge on port 80).
+# Caddy trusts no upstream proxies by default: a client-sent X-Forwarded-For is replaced with
+# the real peer address, so the API's TRUSTED_PROXY_HOPS=1 picks the real client.
+{$JANUS_HOST} {
+	request_body {
+		max_size 64KB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	reverse_proxy api:8000 {
+		# Server-sent events: pass each event through immediately.
+		flush_interval -1
+	}
+
+	handle_errors 502 503 504 {
+		header Content-Type "application/json"
+		respond `{"error":{"code":"unavailable","message":"Janus is restarting. Try again in a minute."}}` 503
+	}
+}
