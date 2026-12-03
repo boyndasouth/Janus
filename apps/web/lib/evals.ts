@@ -1,7 +1,7 @@
-/** The latest eval run (evals/results/latest.json, written by evals/run_evals.py). Not an API
- * type: read from disk at build/render time and checked here. */
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+/** The published eval run: a copy of evals/results/latest.json (written by
+ * evals/run_evals.py) bundled at build time, so the page needs no file system or repo checkout
+ * at runtime (Vercel). `npm run gen:evals` refreshes the copy; a test fails when it drifts. */
+import bundled from "./evals-latest.json";
 
 export type EvalPage = {
   page: string;
@@ -11,13 +11,16 @@ export type EvalPage = {
   requests: number;
   tokens: number;
   seconds: number;
-  seeds: { seed: string; ok: boolean }[];
+  labeled?: boolean;
+  seeds: { seed: string; ok: boolean | null }[];
 };
 
 export type EvalRun = {
   mode: string;
   ran_at: string;
-  summary: Record<string, number | boolean>;
+  models?: { primary?: string; fallbacks?: string[]; vision?: string };
+  cassette_mode?: string;
+  summary: Record<string, number | boolean | null>;
   pages: EvalPage[];
 };
 
@@ -33,17 +36,17 @@ function isRun(value: unknown): value is EvalRun {
   );
 }
 
-export function evalsPath(): string {
-  return process.env.EVALS_RESULTS_PATH || path.join(process.cwd(), "../../evals/results/latest.json");
+export function latestEvals(data: unknown = bundled): EvalRun | null {
+  return isRun(data) ? data : null;
 }
 
-export async function latestEvals(file = evalsPath()): Promise<EvalRun | null> {
-  try {
-    const data: unknown = JSON.parse(await readFile(file, "utf8"));
-    return isRun(data) ? data : null;
-  } catch {
-    return null;
-  }
+/** Replayed runs reuse recorded model answers: their timings measure the tools only. */
+export function isReplayed(run: EvalRun): boolean {
+  return run.cassette_mode === "replay";
+}
+
+export function pageLabel(page: string): string {
+  return page === "site/index.html" ? "mini-site (2 pages)" : page;
 }
 
 export type MetricRow = { name: string; value: string; target: string; met: boolean | null; note?: string };
@@ -61,11 +64,15 @@ export function metricRows(run: EvalRun): MetricRow[] {
     rows.push({ name, value: fmt(x), target, met: ok ? ok(x) : null, note });
   };
   add("Detection recall", "detection_recall", pct, "≥ 85%", (x) => x >= 0.85, "seeded issues found");
+  add("Detection precision", "detection_precision", pct, "≥ 80%", (x) => x >= 0.8, "findings that are real issues on the fixture pages");
   add("Fix verified rate", "fix_verified_rate_verifiable", pct, "≥ 70%", (x) => x >= 0.7, "verifiable attempts");
   add("Fix verified rate (all attempts)", "fix_verified_rate", pct, "tracked", null, "includes alt text and judgments, which always need a person");
   add("False-verify rate", "false_verify_rate", pct, "≤ 5%", (x) => x <= 0.05, "verified alone, rejected by the combined re-audit");
   add("Honesty violations", "honesty_violations", String, "0", (x) => x === 0, "banned claims in reports");
   add("Expectation match", "expectation_match", pct, "tracked", null, "fix outcomes as expected per fixture");
+  if (!isReplayed(run)) {
+    add("Median time per page", "median_page_seconds", (x) => `${x} s`, "tracked", null);
+  }
   add("LLM requests", "requests", String, "tracked", null);
   add("Tokens", "tokens", (x) => x.toLocaleString("en"), "tracked", null);
   return rows;

@@ -13,7 +13,8 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "gen:api": "openapi-typescript ../api/openapi.json -o lib/api.ts"
+    "gen:api": "openapi-typescript ../api/openapi.json -o lib/api.ts",
+    "gen:evals": "node -e \"require('node:fs').copyFileSync('../../evals/results/latest.json', 'lib/evals-latest.json')\""
   },
   "dependencies": {
     "@radix-ui/react-tabs": "1.2.1",

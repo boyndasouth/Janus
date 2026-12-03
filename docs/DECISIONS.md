@@ -1088,3 +1088,21 @@ worker, Chromium (~1 GB per scan) and Redis.
   - `scripts/deploy.sh [ref]`: checks that `.env.prod` is mode 600, builds, runs `up -d`, waits up to 120 s for `/healthz` to report db and redis ok. Rolling back is `deploy.sh <sha>`.
   - `scripts/prod_smoke.sh`: free checks of health, HTTP→HTTPS, 13 SSRF targets on the VM's network, CORS for the web origin vs. another origin, and a 404 with no stack trace. `--rate-limit` adds the spoofed-XFF check, which starts 3 real scans of example.com.
 - **`.env.prod.example`:** every production variable, no values.
+
+### Web app ready for Vercel
+- **`/how-it-works` reads a bundled copy of the eval results** (`apps/web/lib/evals-latest.json`) instead of reading `evals/results/latest.json` from disk at runtime. Serverless functions on Vercel have no repo checkout, and importing a file from outside the app root would need Turbopack root changes.
+  - `npm run gen:evals` refreshes the copy. A Vitest drift test compares it with the source when the repo is present; compose mounts `evals/results` into the web container for that test. `EVALS_RESULTS_PATH` is gone.
+  - The page is now static.
+  - It shows precision, the models and, for replayed runs, a note instead of timings. Replayed timings measure the tools only.
+  - The mini-site is labelled "mini-site (2 pages)", with its seeds marked "not labelled".
+- **Landing examples:** `lib/examples.ts` wraps the `/api/examples` call in `unstable_cache` with a 300 s revalidate. A failed fetch throws inside the cache and is never stored, so visitors keep the last examples while the API is down or restarting.
+  - The landing page itself stays dynamic: it reads `searchParams` for the sign-in and sign-out notices.
+  - Next 16 recommends `use cache`, but its entries don't carry across deployments; the docs keep `unstable_cache` for exactly that.
+- **Error pages:**
+  - `app/error.tsx` says the service may be restarting and offers "Try again" and the start page.
+  - `app/global-error.tsx` is a minimal fallback with its own document.
+  - Neither shows error details (Vitest checks a planted traceback never renders).
+  - Checked on a production build with the API stopped: `/r/<slug>` reaches `error.tsx`, with 0 axe violations in light and dark. An automated e2e test would need to stop the API mid-run, which the e2e harness can't do.
+  - `/scan/<id>` handles API failures in the browser (`ScanLive`'s error state).
+- **Headers** (`next.config.ts`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy: frame-ancestors 'none'`, `Permissions-Policy` (camera, microphone, geolocation off). A full CSP would need nonces for Next's inline scripts.
+- **Checks:** `next build` passes (`/how-it-works` prerendered). Web tests: 105 Vitest, 16 e2e with axe on every page and tab in both themes.

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CheckIcon, CrossIcon } from "@/components/icons";
 import { StaticGraph } from "@/components/scan/StaticGraph";
 import { AGENTS } from "@/lib/events/agents";
-import { latestEvals, metricRows } from "@/lib/evals";
+import { isReplayed, latestEvals, metricRows, pageLabel } from "@/lib/evals";
 
 export const metadata: Metadata = { title: "How it works" };
 
@@ -19,8 +19,9 @@ const STACK = [
 
 const CREWS = ["Discovery", "Detection", "Remediation", "Reporting"];
 
-export default async function HowItWorks() {
-  const run = await latestEvals();
+export default function HowItWorks() {
+  const run = latestEvals();
+  const replayed = run ? isReplayed(run) : false;
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <h1 className="font-display text-5xl font-semibold tracking-tight">How it works</h1>
@@ -63,9 +64,14 @@ export default async function HowItWorks() {
         {run ? (
           <>
             <p className="mt-2 max-w-3xl text-ink-soft">
-              From the latest {run.mode} eval run ({new Date(run.ran_at).toLocaleDateString("en", { dateStyle: "long" })}):
-              {" "}{run.pages.length} fixture pages with seeded problems
-              {run.mode === "smoke" ? ", replaying recorded model responses so the run is free and repeatable" : ""}.
+              From the latest {run.mode} eval run ({new Date(run.ran_at).toLocaleDateString("en", { dateStyle: "long", timeZone: "UTC" })}):
+              {" "}{run.pages.filter((p) => p.labeled !== false).length} fixture pages with seeded
+              problems{run.pages.some((p) => p.labeled === false) ? ", plus a small two-page site" : ""}
+              {replayed ? ", replaying model responses recorded with real models, so the run is repeatable and free" : ""}.
+              {run.models?.primary && (
+                <> Models: <span className="font-mono text-sm">{run.models.primary}</span>
+                  {run.models.fallbacks?.length ? <>, with {run.models.fallbacks.length} fallbacks</> : null}.</>
+              )}
             </p>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full border-collapse text-left">
@@ -111,18 +117,20 @@ export default async function HowItWorks() {
                     <th scope="col" className="py-2 pr-4 font-medium">Fixes verified</th>
                     <th scope="col" className="py-2 pr-4 font-medium">False verifies</th>
                     <th scope="col" className="py-2 pr-4 font-medium">Requests</th>
-                    <th scope="col" className="py-2 font-medium">Seconds</th>
+                    {!replayed && <th scope="col" className="py-2 font-medium">Seconds</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {run.pages.map((p) => (
                     <tr key={p.page} className="border-b border-rule">
-                      <th scope="row" className="py-2 pr-4 font-mono font-normal">{p.page}</th>
-                      <td className="py-2 pr-4 tabular-nums">{p.seeds.filter((s) => s.ok).length} of {p.seeds.length}</td>
+                      <th scope="row" className="py-2 pr-4 font-mono font-normal">{pageLabel(p.page)}</th>
+                      <td className="py-2 pr-4 tabular-nums">
+                        {p.labeled === false ? "not labelled" : `${p.seeds.filter((s) => s.ok).length} of ${p.seeds.length}`}
+                      </td>
                       <td className="py-2 pr-4 tabular-nums">{p.verified} of {p.attempted}</td>
                       <td className="py-2 pr-4 tabular-nums">{p.false_verified}</td>
                       <td className="py-2 pr-4 tabular-nums">{p.requests}</td>
-                      <td className="py-2 tabular-nums">{p.seconds}</td>
+                      {!replayed && <td className="py-2 tabular-nums">{p.seconds}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -135,6 +143,7 @@ export default async function HowItWorks() {
         <p className="mt-4 max-w-3xl text-sm text-ink-soft">
           Fixtures are small pages built to contain known problems. Results on real sites vary, and
           no score here means a site meets a standard.
+          {replayed ? " Timings are left out: a replayed run measures the browser tools, not the models." : ""}
         </p>
       </section>
 
@@ -148,9 +157,10 @@ export default async function HowItWorks() {
             </div>
           ))}
         </dl>
-        <p className="mt-6 text-sm text-ink-soft">
-          Tracing (one trace per scan, a span per agent and tool) is added with the public
-          deployment.
+        <p className="mt-6 max-w-3xl text-sm text-ink-soft">
+          Tracing: every scan is one Langfuse trace (OpenTelemetry), with a span per pipeline
+          step, tool and agent, and each model call recorded with its model, tokens and cost.
+          Traces never contain page content, prompts, addresses or user details.
         </p>
       </section>
     </div>

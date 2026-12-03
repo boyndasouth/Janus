@@ -74,7 +74,6 @@ services:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
       API_INTERNAL_URL: http://api:8000
-      EVALS_RESULTS_PATH: /evals/results/latest.json
       NEXT_TELEMETRY_DISABLED: "1"
       # Hot reload through the Windows bind mount (no inotify events): poll for changes
       # (next.config.ts watchOptions.pollIntervalMs).
@@ -83,7 +82,7 @@ services:
     volumes:
       - ./apps/web:/app
       - ./apps/api/openapi.json:/api/openapi.json:ro
-      - ./evals/results:/evals/results:ro
+      - ./evals/results:/evals/results:ro    # bundled-evals drift test
       - web_node_modules:/app/node_modules
       - web_next:/app/.next
     depends_on:

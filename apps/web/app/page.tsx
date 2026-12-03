@@ -1,18 +1,7 @@
 import { Examples } from "@/components/landing/Examples";
 import { ScanForm } from "@/components/landing/ScanForm";
 import { Badge } from "@/components/ui/StatusBadge";
-import { serverCall } from "@/lib/server-api";
-import type { ScanSummary } from "@/lib/types";
-
-export const dynamic = "force-dynamic";
-
-async function examples(): Promise<ScanSummary[]> {
-  try {
-    return await serverCall((api) => api.GET("/api/examples"));
-  } catch {
-    return []; // the landing page never fails because the API is down
-  }
-}
+import { exampleScans } from "@/lib/examples";
 
 const STEPS = [
   {
@@ -32,7 +21,7 @@ const STEPS = [
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function Home({ searchParams }: { searchParams: Search }) {
-  const [params, list] = await Promise.all([searchParams, examples()]);
+  const [params, list] = await Promise.all([searchParams, exampleScans()]);
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6">
       {params.auth === "failed" && (
