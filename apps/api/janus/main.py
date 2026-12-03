@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Any
 
 import httpx
 from arq.connections import create_pool as create_redis_pool
@@ -51,6 +52,32 @@ async def close_resources(resources: Resources) -> None:
     await resources.http.aclose()
 
 
+def _use_error_body_for_validation(app: FastAPI) -> None:
+    """FastAPI documents 422 as its own HTTPValidationError, but our handler answers with the
+    error shape: make the schema say what the API actually sends."""
+    generate = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        if app.openapi_schema is not None:
+            return app.openapi_schema
+        schema = generate()
+        for methods in schema.get("paths", {}).values():
+            for op in methods.values():
+                response = op.get("responses", {}).get("422")
+                if response is not None:
+                    response["description"] = "validation_error"
+                    response["content"] = {
+                        "application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}
+                    }
+        components = schema.get("components", {}).get("schemas", {})
+        components.pop("HTTPValidationError", None)
+        components.pop("ValidationError", None)
+        app.openapi_schema = schema
+        return schema
+
+    app.openapi = openapi  # type: ignore[method-assign]
+
+
 def create_app(settings: Settings | None = None, *, resources: Resources | None = None) -> FastAPI:
     settings = settings or (resources.settings if resources else get_settings())
 
@@ -85,6 +112,7 @@ def create_app(settings: Settings | None = None, *, resources: Resources | None 
         expose_headers=["Retry-After"],
     )
     install_error_handlers(app)
+    _use_error_body_for_validation(app)
     app.include_router(health.router)
     app.include_router(scans.router)
     app.include_router(events.router)
