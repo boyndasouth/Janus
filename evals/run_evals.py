@@ -37,6 +37,8 @@ from janus.render import render_scan
 
 HERE = Path(__file__).resolve().parent
 SMOKE_PAGES = ["01-form-labels.html", "03-focus-trap-modal.html", "04-div-button-images.html"]
+MINI_SITE = ("site/index.html", 2)
+"""The mini-site start page and page budget (as recorded: `cli scan … --pages 2`)."""
 
 
 def fixtures_dir() -> Path:
@@ -89,21 +91,28 @@ def eval_settings(smoke: bool) -> Settings:
     return base.model_copy(update=update)
 
 
-async def run(pages: list[str], smoke: bool) -> list[ScanMetrics]:
-    settings = eval_settings(smoke)
+async def run(
+    pages: list[str], smoke: bool, mini_site: bool = False, settings: Settings | None = None
+) -> list[ScanMetrics]:
+    settings = settings or eval_settings(smoke)
     expected = load_expected(fixtures_dir() / "expected.yaml")
+    runs: list[tuple[Path, str, int]] = [(fixtures_dir(), page, 1) for page in pages]
+    if mini_site:
+        site, budget = MINI_SITE
+        runs.append((fixtures_dir() / Path(site).parent, Path(site).name, budget))
     results: list[ScanMetrics] = []
-    with serve(fixtures_dir()) as base:
-        for page in pages:
+    for root, page, budget in runs:
+        with serve(root) as base:  # the site is served at its own root, as in compose
             state = await run_scan(
                 f"{base}/{page}",
                 settings=settings,
-                page_budget=1,
+                page_budget=budget,
                 emit=_quiet_emit,
                 router=_NoNetwork() if smoke else None,
             )
-            text = render_scan(state, max_attempts=1 + settings.fix_max_retries)
-            results.append(scan_metrics(page, state, expected[page], text))
+        text = render_scan(state, max_attempts=1 + settings.fix_max_retries)
+        name = page if root == fixtures_dir() else MINI_SITE[0]
+        results.append(scan_metrics(name, state, expected.get(name), text))
     return results
 
 
@@ -139,13 +148,19 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--smoke", action="store_true", help="Fixtures 01/03/04 from cassettes.")
     mode.add_argument("--full", action="store_true", help="Every fixture, configured models.")
     parser.add_argument("--pages", nargs="*", help="Only these fixture pages.")
+    parser.add_argument(
+        "--mini-site", action="store_true", help="Also scan the mini-site (2 pages, crawl planner)."
+    )
     parser.add_argument("--out", type=Path, default=HERE / "results" / "latest.json")
     args = parser.parse_args(argv)
 
     expected = load_expected(fixtures_dir() / "expected.yaml")
     pages = args.pages or (SMOKE_PAGES if args.smoke else sorted(expected))
+    settings = eval_settings(args.smoke)
     try:
-        results = asyncio.run(run(pages, smoke=args.smoke))
+        results = asyncio.run(
+            run(pages, smoke=args.smoke, mini_site=args.mini_site, settings=settings)
+        )
     except CassetteMissError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -153,6 +168,12 @@ def main(argv: list[str] | None = None) -> int:
     out = {
         "mode": "smoke" if args.smoke else "full",
         "ran_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "models": {
+            "primary": settings.llm_primary_model,
+            "fallbacks": settings.llm_fallback_models,
+            "vision": settings.llm_vision_model,
+        },
+        "cassette_mode": settings.llm_cassette_mode,
         "summary": summary,
         "pages": [r.model_dump() for r in results],
     }

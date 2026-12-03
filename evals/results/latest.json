@@ -1,20 +1,31 @@
 {
-  "mode": "smoke",
-  "ran_at": "2026-12-03T02:00:14+00:00",
+  "mode": "full",
+  "ran_at": "2026-12-03T18:25:31+00:00",
+  "models": {
+    "primary": "gemini/gemini-3.5-flash-lite",
+    "fallbacks": [
+      "groq/openai/gpt-oss-120b",
+      "openrouter/nvidia/nemotron-3.5-super-vl:free"
+    ],
+    "vision": "gemini/gemini-3.5-flash-lite"
+  },
+  "cassette_mode": "replay",
   "summary": {
-    "fix_verified_rate": 0.625,
-    "fix_verified_rate_verifiable": 0.833,
+    "fix_verified_rate": 0.643,
+    "fix_verified_rate_verifiable": 0.818,
     "fix_verified_target": 0.7,
     "meets_fix_verified_target": true,
     "false_verify_rate": 0.0,
     "honesty_violations": 0,
-    "expectation_match": 1.0,
+    "expectation_match": 0.828,
     "detection_recall": 1.0,
+    "detection_precision": 0.923,
     "must_not_flag_hits": 0,
-    "requests": 22,
-    "tokens": 43777,
-    "attempted": 8,
-    "verified": 5
+    "requests": 70,
+    "tokens": 116026,
+    "attempted": 14,
+    "verified": 9,
+    "median_page_seconds": 4.1
   },
   "pages": [
     {
@@ -71,9 +82,52 @@
         }
       ],
       "false_positives": 0,
+      "findings": 8,
+      "findings_correct": 7,
+      "labeled": true,
       "requests": 7,
-      "tokens": 14089,
-      "seconds": 12.2
+      "tokens": 15223,
+      "seconds": 9.37,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 2,
+        "groq/openai/gpt-oss-120b": 5
+      }
+    },
+    {
+      "page": "02-contrast.html",
+      "attempted": 1,
+      "verified": 1,
+      "attempted_verifiable": 1,
+      "verified_verifiable": 1,
+      "ever_verified": 1,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f02-body-text-contrast",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true
+        },
+        {
+          "seed": "f02-footer-link-contrast",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 1,
+      "findings_correct": 1,
+      "labeled": true,
+      "requests": 8,
+      "tokens": 9220,
+      "seconds": 3.53,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 8
+      }
     },
     {
       "page": "03-focus-trap-modal.html",
@@ -108,9 +162,16 @@
         }
       ],
       "false_positives": 0,
+      "findings": 4,
+      "findings_correct": 3,
+      "labeled": true,
       "requests": 7,
-      "tokens": 11686,
-      "seconds": 7.05
+      "tokens": 11868,
+      "seconds": 6.0,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 3,
+        "groq/openai/gpt-oss-120b": 4
+      }
     },
     {
       "page": "04-div-button-images.html",
@@ -152,9 +213,227 @@
         }
       ],
       "false_positives": 0,
+      "findings": 5,
+      "findings_correct": 5,
+      "labeled": true,
       "requests": 8,
-      "tokens": 18002,
-      "seconds": 6.21
+      "tokens": 18286,
+      "seconds": 5.08,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 2,
+        "groq/openai/gpt-oss-120b": 5,
+        "groq/qwen/qwen3.8-27b": 1
+      }
+    },
+    {
+      "page": "05-structure.html",
+      "attempted": 0,
+      "verified": 0,
+      "attempted_verifiable": 0,
+      "verified_verifiable": 0,
+      "ever_verified": 0,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f05-no-lang",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "verified",
+          "ok": false
+        },
+        {
+          "seed": "f05-heading-skip-axe",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "verified",
+          "ok": false
+        },
+        {
+          "seed": "f05-heading-skip",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "not_attempted",
+          "ok": false
+        },
+        {
+          "seed": "f05-no-main-axe",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "needs_human",
+          "ok": true
+        },
+        {
+          "seed": "f05-no-main-region",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "verified",
+          "ok": false
+        },
+        {
+          "seed": "f05-no-main",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "not_attempted",
+          "ok": false
+        },
+        {
+          "seed": "f05-generic-link-text",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "needs_human",
+          "ok": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 10,
+      "findings_correct": 9,
+      "labeled": true,
+      "requests": 8,
+      "tokens": 18447,
+      "seconds": 1.94,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 7,
+        "groq/openai/gpt-oss-120b": 1
+      }
+    },
+    {
+      "page": "06-focus-removed.html",
+      "attempted": 1,
+      "verified": 1,
+      "attempted_verifiable": 1,
+      "verified_verifiable": 1,
+      "ever_verified": 1,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f06-focus-removed-news",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true
+        },
+        {
+          "seed": "f06-focus-removed-tickets",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 2,
+      "findings_correct": 2,
+      "labeled": true,
+      "requests": 7,
+      "tokens": 8373,
+      "seconds": 5.83,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 7
+      }
+    },
+    {
+      "page": "07-fix-traps.html",
+      "attempted": 2,
+      "verified": 1,
+      "attempted_verifiable": 2,
+      "verified_verifiable": 1,
+      "ever_verified": 1,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f07-heading-skip",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "needs_human",
+          "ok": true
+        },
+        {
+          "seed": "f07-icon-link-name",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 4,
+      "findings_correct": 4,
+      "labeled": true,
+      "requests": 8,
+      "tokens": 11184,
+      "seconds": 3.59,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 8
+      }
+    },
+    {
+      "page": "08-label-duplicates.html",
+      "attempted": 1,
+      "verified": 1,
+      "attempted_verifiable": 1,
+      "verified_verifiable": 1,
+      "ever_verified": 1,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f08-city-hint",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true
+        },
+        {
+          "seed": "f08-postcode-no-id",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true
+        },
+        {
+          "seed": "f08-age-no-text",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 5,
+      "findings_correct": 5,
+      "labeled": true,
+      "requests": 7,
+      "tokens": 9879,
+      "seconds": 4.06,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 5,
+        "groq/openai/gpt-oss-120b": 2
+      }
+    },
+    {
+      "page": "site/index.html",
+      "attempted": 1,
+      "verified": 0,
+      "attempted_verifiable": 0,
+      "verified_verifiable": 0,
+      "ever_verified": 0,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [],
+      "false_positives": 0,
+      "findings": 0,
+      "findings_correct": 0,
+      "labeled": false,
+      "requests": 10,
+      "tokens": 13546,
+      "seconds": 3.94,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 3,
+        "groq/openai/gpt-oss-120b": 7
+      }
     }
   ]
 }

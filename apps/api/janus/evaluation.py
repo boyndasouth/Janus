@@ -8,12 +8,15 @@
   or whose targeted finding still appears in the re-audit, / fixes ever verified
 - honesty_violations: banned phrases anywhere in the report and the CLI text
 - expectations: each seeded issue's remediation outcome vs its `fix.expect`
-- detection: seeded issues found (recall) and must_not_flag hits
+- detection: seeded issues found (recall); precision = findings that match a seeded or
+  listed `incidental` issue / all findings (a finding is one evidence item: a rule on one
+  page with its instances); must_not_flag hits are always false positives
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from statistics import median
 from typing import Any, Literal, cast
 
 import yaml
@@ -37,6 +40,7 @@ class Seed(BaseModel):
     detector: str
     rule: str
     selector: str | None = None
+    name: str | None = None
     fix: dict[str, str] | None = None
 
 
@@ -44,11 +48,24 @@ class Negative(BaseModel):
     detector: str
     rule: str
     selector: str | None = None
+    name: str | None = None
+
+
+class Incidental(BaseModel):
+    """A real problem the fixture has besides its seeded issues: a correct finding, so it counts
+    for precision but not for recall or fix expectations. Listed only with a reason."""
+
+    detector: str
+    rule: str
+    selector: str | None = None
+    name: str | None = None
+    reason: str
 
 
 class PageExpectation(BaseModel):
     issues: list[Seed]
     must_not_flag: list[Negative] = []
+    incidental: list[Incidental] = []
 
 
 def load_expected(path: Path) -> dict[str, PageExpectation]:
@@ -59,9 +76,11 @@ def load_expected(path: Path) -> dict[str, PageExpectation]:
     }
 
 
-def matches(seed: Seed | Negative, item: EvidenceItem) -> bool:
+def matches(seed: Seed | Negative | Incidental, item: EvidenceItem) -> bool:
     if item.source != _SOURCE[seed.detector] or item.kind != seed.rule:
         return False
+    if seed.name is not None and f'(name: "{seed.name.lower()}")' not in item.detail.lower():
+        return False  # aria findings carry their accessible name in the detail
     return seed.selector is None or seed.selector in item.selectors
 
 
@@ -89,9 +108,18 @@ class ScanMetrics(BaseModel):
     honesty_violations: list[str]
     seeds: list[SeedResult]
     false_positives: int
+    """Findings that hit a must_not_flag control."""
+    findings: int = 0
+    findings_correct: int = 0
+    """Findings matching a seeded or incidental issue (and no must_not_flag control)."""
+    labeled: bool = True
+    """False for pages without fixtures/expected.yaml entries (the mini-site): no detection
+    metrics, only fixes, honesty and cost."""
     requests: int
     tokens: int
     seconds: float
+    requests_by_model: dict[str, int] = {}
+    """Requests per served model (replayed ones count under the model that was recorded)."""
 
 
 def _cluster_of(state: ScanState, item: EvidenceItem) -> str | None:
@@ -142,7 +170,17 @@ def _false_verified(state: ScanState, item: RemediationItem) -> bool:
     return False
 
 
-def scan_metrics(page: str, state: ScanState, expected: PageExpectation, text: str) -> ScanMetrics:
+def _correct(item: EvidenceItem, expected: PageExpectation) -> bool:
+    if any(matches(neg, item) for neg in expected.must_not_flag):
+        return False
+    return any(matches(s, item) for s in [*expected.issues, *expected.incidental])
+
+
+def scan_metrics(
+    page: str, state: ScanState, expected: PageExpectation | None, text: str
+) -> ScanMetrics:
+    labeled = expected is not None
+    expected = expected or PageExpectation(issues=[])
     evidence = [e for p in state.pages for e in p.evidence]
     seeds: list[SeedResult] = []
     for seed in expected.issues:
@@ -183,9 +221,13 @@ def scan_metrics(page: str, state: ScanState, expected: PageExpectation, text: s
         false_positives=sum(
             1 for neg in expected.must_not_flag for e in evidence if matches(neg, e)
         ),
+        findings=len(evidence) if labeled else 0,
+        findings_correct=sum(_correct(e, expected) for e in evidence) if labeled else 0,
+        labeled=labeled,
         requests=usage.total.requests if usage else 0,
         tokens=usage.total.total_tokens if usage else 0,
         seconds=usage.elapsed_s if usage else 0.0,
+        requests_by_model={m: u.requests for m, u in usage.by_model.items()} if usage else {},
     )
 
 
@@ -193,6 +235,7 @@ def summarize(results: list[ScanMetrics]) -> dict[str, Any]:
     attempted = sum(r.attempted for r in results)
     ever = sum(r.ever_verified for r in results)
     seeds = [s for r in results for s in r.seeds]
+    labeled = [r for r in results if r.labeled]
     graded = [s for s in seeds if s.ok is not None]
 
     def rate(n: int, d: int) -> float | None:
@@ -210,9 +253,13 @@ def summarize(results: list[ScanMetrics]) -> dict[str, Any]:
         "honesty_violations": sum(len(r.honesty_violations) for r in results),
         "expectation_match": rate(sum(bool(s.ok) for s in graded), len(graded)),
         "detection_recall": rate(sum(s.detected for s in seeds), len(seeds)),
+        "detection_precision": rate(
+            sum(r.findings_correct for r in labeled), sum(r.findings for r in labeled)
+        ),
         "must_not_flag_hits": sum(r.false_positives for r in results),
         "requests": sum(r.requests for r in results),
         "tokens": sum(r.tokens for r in results),
         "attempted": attempted,
         "verified": sum(r.verified for r in results),
+        "median_page_seconds": round(median(r.seconds for r in results), 1) if results else None,
     }

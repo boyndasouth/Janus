@@ -52,6 +52,8 @@ class ExpectedPage(BaseModel):
     description: str
     issues: list[ExpectedIssue]
     must_not_flag: list[MustNotFlag] = []
+    incidental: list[MustNotFlag] = []
+    """Real problems besides the seeded ones (correct findings for precision), with a reason."""
 
 
 class ExpectedFile(BaseModel):

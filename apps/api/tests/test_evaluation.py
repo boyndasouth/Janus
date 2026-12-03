@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from janus.evaluation import (
+    Incidental,
     Negative,
     PageExpectation,
     Seed,
@@ -45,6 +46,17 @@ def test_matches() -> None:
     assert matches(Seed(id="x", detector="axe", rule="label"), item)
     assert not matches(Seed(id="x", detector="axe", rule="label", selector="#name"), item)
     assert not matches(Seed(id="x", detector="aria", rule="label"), item)
+
+
+def test_matches_by_accessible_name() -> None:
+    from tests.test_report import ev as base_ev
+
+    item = base_ev("aria:p0:1", "generic_link_text", "#a").model_copy(
+        update={"source": "aria", "detail": 'Vague link. (name: "Click here")'}
+    )
+    neg = Negative(detector="aria", rule="generic_link_text", name="park opening hours")
+    assert not matches(neg, item)  # a different link
+    assert matches(Seed(id="x", detector="aria", rule="generic_link_text", name="click here"), item)
 
 
 def test_scan_metrics() -> None:
@@ -108,3 +120,36 @@ def test_summarize() -> None:
     assert summary["expectation_match"] == 0.333  # 2 of 6 graded seeds as expected
     assert summary["detection_recall"] == 0.75
     assert summarize([])["fix_verified_rate"] is None
+
+
+def test_detection_precision_counts_seeded_and_incidental_findings() -> None:
+    state = scan_state()  # findings: label #email, button-name #send, color-contrast #low
+    m = scan_metrics("p.html", state, expectation(), "")
+    # label #email matches a seed but also a must_not_flag control: a false positive
+    assert (m.findings, m.findings_correct) == (3, 2)
+
+    state.pages[0].evidence.append(ev("axe:p0:region", "region", "body"))
+    extra = expectation()
+    assert scan_metrics("p.html", state, extra, "").findings_correct == 2  # unexplained: wrong
+    extra.incidental.append(
+        Incidental(detector="axe", rule="region", reason="the fixture has no landmarks")
+    )
+    m = scan_metrics("p.html", state, extra, "")
+    assert (m.findings, m.findings_correct) == (4, 3)
+    assert summarize([m])["detection_precision"] == 0.75
+
+
+def test_unlabeled_pages_have_no_detection_metrics() -> None:
+    m = scan_metrics("site/index.html", scan_state(), None, "")
+    assert not m.labeled and (m.findings, m.findings_correct, m.seeds) == (0, 0, [])
+    labeled = scan_metrics("p.html", scan_state(), expectation(), "")
+    summary = summarize([labeled, m])
+    assert summary["detection_precision"] == 0.667  # the site's findings are not counted
+    assert summary["attempted"] == 2  # but its fixes are
+
+
+def test_median_page_seconds() -> None:
+    a = scan_metrics("a", scan_state(), expectation(), "")
+    runs = [a.model_copy(update={"seconds": s}) for s in (10.0, 30.0, 20.0)]
+    assert summarize(runs)["median_page_seconds"] == 20.0
+    assert summarize([])["median_page_seconds"] is None

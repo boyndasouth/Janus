@@ -964,3 +964,25 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **Fixture 08** (`08-label-duplicates.html`): a hint beside a select, a hint beside an input with no id, an input with no visible text where wrapping is correct, and a correctly labelled control (`must_not_flag`).
 - **Re-recorded (2026-12-03, real models):** Fix Author cassettes for fixtures 01/02/03/04/06/07 and the mini-site. The prompt text is part of the key, so every earlier Fix Author cassette was stale and is removed. Flash-Lite now writes `<label class="hint" for="email">Email</label>` and the same for `#topic`.
 - **Requests that day:** 2 (llm-check) + 12 (recording). Smoke evals are unchanged: 0.625 / 0.833, false verify 0.
+
+### Full evals (2026-12-03)
+- **Precision:** `detection_precision` = correct findings / all findings on labelled fixture pages. A finding is one evidence item. It is correct when it matches a seeded issue or an `incidental` entry and no `must_not_flag` control.
+  - `incidental` lists only real problems the fixture has besides its seeds, each with a reason. So far these are all the same seeded problem reported by a second tool: Vision `alt_missing` on `#no-alt`, the aria snapshot's heading skip and unnamed link on fixture 07, and its unnamed controls on fixture 08.
+  - Two findings stay false positives: `label-content-name-mismatch` on `#help` ("?" vs "Help", an axe needs-review) and `ambiguous_link_text` on `#ok-link` ("Read our archive" is clear in context).
+- **Name matching:** seeds, negatives and incidentals may name an accessible name, matched against the `(name: "…")` that aria findings carry. Before this, every `generic_link_text` finding on fixture 05 counted as a hit on the negative control for a different, descriptive link.
+- **`--mini-site`:** adds the two-page mini-site (crawl planner included). It has no labels, so it counts for fixes, honesty and cost only.
+- **Output fields:** `median_page_seconds`, per-page `requests_by_model`, `models`, `cassette_mode`.
+- **Published result** (`evals/results/latest.json`, `--full --mini-site`, replayed from the recordings made the same day, 0 provider requests):
+
+| Metric | Value |
+|---|---|
+| Detection recall | 1.0 |
+| Detection precision | 0.923 |
+| Fix-verified rate, all attempts | 0.643 |
+| Fix-verified rate, verifiable attempts (target 0.70) | 0.818 |
+| False verifies | 0.0 |
+| Honesty violations | 0 |
+| Expectation match | 0.828 |
+
+- **The miss is fixture 05.** Flash-Lite twice proposed an html edit of `<html>`, which it was shown only as an opening tag. The whole Fix Author batch then failed validation, so all five issues went to needs-a-human, including `lang` and `<main>`, which are expected to verify. This is left visible as a known issue. A batch where one fix is invalid could keep its valid fixes, but that changes the LLM retry layer and is not in this milestone.
+- **Latency:** in a replayed run, `median_page_seconds` measures the tools only. The real-model runs that recorded these took 25–62 s per fixture page.

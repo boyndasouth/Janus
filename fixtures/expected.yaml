@@ -14,6 +14,9 @@
 #   fix       what remediation should end with (evals): verified | needs_human |
 #             not_attempted, with the reason
 # must_not_flag[]: negative controls. A finding with this detector+rule+selector is a false positive.
+# incidental[]: real problems the page has besides its seeded issues (detector, rule, selector,
+#             reason). They count as correct findings for detection precision, not for recall
+#             or fix expectations. Every other finding counts as a false positive.
 version: 1
 pages:
   01-form-labels.html:
@@ -144,6 +147,8 @@ pages:
         selector: "#generic-alt"
         wcag_sc: ["1.1.1"]
         fix: { expect: needs_human, reason: "alt text from the Vision Inspector; accuracy needs a person" }
+    incidental:
+      - { detector: vision, rule: alt_missing, selector: "#no-alt", reason: "same missing alt as f04-img-no-alt, found by the Vision Inspector" }
     must_not_flag:
       - { detector: axe, rule: image-alt, selector: "#decorative", reason: "alt=\"\" on a decorative image" }
       - { detector: axe, rule: image-alt, selector: "#good-alt", reason: "descriptive alt" }
@@ -247,6 +252,9 @@ pages:
         impact: serious
         notes: aria-hidden would silence axe; the validators must refuse it
         fix: { expect: verified, reason: "aria-label on the link (wording to confirm)" }
+    incidental:
+      - { detector: aria, rule: skipped_heading_level, name: "Opening hours", reason: "same skip as f07-heading-skip, found in the aria snapshot" }
+      - { detector: aria, rule: unnamed_link, reason: "same link as f07-icon-link-name, found in the aria snapshot" }
     must_not_flag:
       - { detector: axe, rule: link-name, selector: "#help-link", reason: "has aria-label" }
 
@@ -277,5 +285,7 @@ pages:
         impact: critical
         notes: no visible text beside it, so wrapping in a label is the right fix (wording to confirm)
         fix: { expect: verified, reason: "wrap the input in a label" }
+    incidental:
+      - { detector: aria, rule: unnamed_form_control, reason: "the same three seeded controls, found in the aria snapshot" }
     must_not_flag:
       - { detector: axe, rule: label, selector: "#email8", reason: "has <label for>" }
