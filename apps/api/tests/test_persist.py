@@ -105,7 +105,8 @@ async def test_recorder_failures_are_logged_and_emitted_not_raised() -> None:
     [(scan_id, type_, payload)] = events
     assert (scan_id, type_) == ("s1", "persist.failed")
     assert payload is not None and payload["stage"] == "triage"
-    assert "connection refused" in payload["error"]
+    assert payload["code"] == "persist_failed"
+    assert "connection refused" not in str(payload) and "Error" not in str(payload)
 
 
 async def test_null_recorder_is_a_no_op() -> None:

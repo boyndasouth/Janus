@@ -3,6 +3,7 @@ the arq worker in Milestone 4 will call the same function)."""
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from typing import cast
@@ -10,8 +11,9 @@ from typing import cast
 from janus.agents.crews import Agents
 from janus.core.config import Settings
 from janus.core.events import emit_event
+from janus.core.failures import describe_failure
 from janus.core.persist import NullRecorder, ScanRecorder
-from janus.core.ssrf import Resolver, system_resolver, validate_url
+from janus.core.ssrf import Resolver, UrlRejectedError, system_resolver, validate_url
 from janus.flows.scan_flow import ScanDeps, ScanFlow, origin_of
 from janus.llm.cassette import Cassette
 from janus.llm.client import CompletionRouter, EmitFn, RoutedLLM
@@ -19,6 +21,8 @@ from janus.llm.ledger import TokenLedger
 from janus.llm.router import build_router
 from janus.models.scan import ScanState
 from janus.tools.browser import launch_browser
+
+log = logging.getLogger(__name__)
 
 
 def scan_status(state: ScanState) -> str:
@@ -43,7 +47,11 @@ async def run_scan(
     """Audit `url` (up to `page_budget` pages), fix and verify the selected issues (unless
     `fix` is False), and report. Raises UrlRejectedError."""
     scan_id = scan_id or str(uuid.uuid4())
-    await validate_url(url, settings=settings, resolver=resolver)
+    try:
+        await validate_url(url, settings=settings, resolver=resolver)
+    except UrlRejectedError as exc:
+        await emit(scan_id, "scan.failed", "flow", describe_failure(exc).payload())
+        raise
     ledger = TokenLedger(
         max_tokens=settings.max_tokens_per_scan,
         max_seconds=settings.max_scan_seconds,
@@ -104,9 +112,9 @@ async def run_scan(
                 }
             )
     except Exception as exc:
-        await emit(
-            scan_id, "scan.failed", "flow", {"error": f"{type(exc).__name__}: {str(exc)[:300]}"}
-        )
+        # Full exception server-side only; readers of the event get a code + plain message.
+        log.exception("scan %s failed", scan_id)
+        await emit(scan_id, "scan.failed", "flow", describe_failure(exc).payload())
         raise
     state = flow.state
     await emit(

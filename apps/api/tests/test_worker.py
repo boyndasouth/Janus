@@ -201,7 +201,7 @@ async def test_scan_errors_are_recorded_without_internals(
     assert await run_scan_job(ctx, scan_id) == "failed"
     row = await _row(db_pool, scan_id)
     assert row["status"] == "failed"
-    assert row["error"] == "The scan failed unexpectedly (RuntimeError)."
+    assert row["error"] == "The scan failed unexpectedly."
 
 
 async def test_rejected_url_is_explained(
@@ -216,6 +216,75 @@ async def test_rejected_url_is_explained(
     assert await run_scan_job(ctx, scan_id) == "failed"
     row = await _row(db_pool, scan_id)
     assert row["status"] == "failed" and row["error"].startswith("The URL cannot be scanned:")
+
+
+LEAK_PATTERNS = (
+    r"Traceback",
+    r'File "',
+    r"\.py\b",
+    r"/app/|/usr/|site-packages|[A-Za-z]:\\",
+    r"\b[A-Z][A-Za-z]*(Error|Exception)\b",
+    r"hunter2",
+)
+
+
+@pytest.mark.parametrize("where", ["flow", "url"])
+async def test_failed_scan_events_carry_a_code_and_plain_message(
+    db_pool: Any,
+    redis_client: Any,
+    tool_settings: Settings,
+    fixture_base_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    where: str,
+) -> None:
+    """A failing scan's SSE stream has no traceback, file path or exception class name; the
+    full exception goes to the server log only."""
+    import json
+    import re
+
+    from janus.core.db import PostgresEventSink
+    from janus.core.events import set_event_sink
+    from janus.flows import run as run_module
+    from tests.api_support import api_settings, app_with, client_for, make_resources
+    from tests.test_sse import parse_frames
+
+    def broken_browser(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError(
+            "Traceback (most recent call last):\n"
+            '  File "/app/janus/tools/browser.py", line 9\n'
+            "ValueError: password=hunter2"
+        )
+
+    monkeypatch.setattr(run_module, "launch_browser", broken_browser)
+    url = f"{fixture_base_url}/01-form-labels.html" if where == "flow" else "http://127.0.0.2/"
+    scan_id = str(uuid.uuid4())
+    slug = await create_scan(
+        db_pool, scan_id=scan_id, start_url=url, page_budget=1, status="queued"
+    )
+    settings = _settings(tool_settings, llm_primary_model="")
+    set_event_sink(PostgresEventSink(db_pool))
+    try:
+        assert await run_scan_job(_ctx(settings, db_pool, redis_client), scan_id) == "failed"
+    finally:
+        set_event_sink(None)
+
+    app = app_with(make_resources(api_settings(sse_poll_s=0.05), pool=db_pool))
+    async with client_for(app) as client:
+        response = await client.get(f"/api/scans/{scan_id}/events", params={"slug": slug})
+    frames = parse_frames(response.text)
+    events = [json.loads(f["data"]) for f in frames if f.get("event") == "scan_event"]
+    [failed] = [e for e in events if e["type"] == "scan.failed"]
+    row = await _row(db_pool, scan_id)
+    if where == "flow":
+        assert failed["payload"] == {"code": "internal", "message": row["error"]}
+        assert "hunter2" in caplog.text  # the full exception is in the server log
+    else:
+        assert failed["payload"]["code"] == "url_rejected"
+        assert failed["payload"]["message"] == row["error"]
+    assert frames[-1] == {"event": "end", "data": '{"status": "failed"}'}
+    for pattern in LEAK_PATTERNS:
+        assert not re.search(pattern, response.text), pattern
 
 
 async def test_reconcile_fails_stale_scans_and_requeues_orphans(

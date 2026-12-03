@@ -11,24 +11,14 @@ import asyncpg  # pyright: ignore[reportMissingTypeStubs]
 from janus.core.config import Settings
 from janus.core.db import finish_scan
 from janus.core.events import emit_event
+from janus.core.failures import STOPPED, describe_failure
 from janus.core.persist import EvidenceStore, PostgresRecorder
-from janus.core.ssrf import Resolver, UrlRejectedError, system_resolver
+from janus.core.ssrf import Resolver, system_resolver
 from janus.flows.run import run_scan, scan_status
 from janus.llm.client import EmitFn
 from janus.models.scan import ScanState
 
-STOPPED_MESSAGE = "scan was stopped before it finished (job timeout or worker shutdown)"
-
-
-def failure_message(exc: BaseException) -> str:
-    """The `error` stored on a failed scan. Shown to anyone who can read the scan, so it never
-    carries exception text from inside the system (that goes to logs and the scan.failed
-    event); a rejected URL says why."""
-    if isinstance(exc, asyncio.CancelledError):
-        return STOPPED_MESSAGE
-    if isinstance(exc, UrlRejectedError):
-        return f"The URL cannot be scanned: {exc.message}"[:500]
-    return f"The scan failed unexpectedly ({type(exc).__name__})."
+STOPPED_MESSAGE = STOPPED.message
 
 
 async def run_persisted_scan(
@@ -64,7 +54,7 @@ async def run_persisted_scan(
     except BaseException as exc:
         # Shielded: a cancelled job must still leave a finished row behind.
         await asyncio.shield(
-            finish_scan(pool, scan_id=scan_id, status="failed", error=failure_message(exc))
+            finish_scan(pool, scan_id=scan_id, status="failed", error=describe_failure(exc).message)
         )
         raise
     usage = state.usage

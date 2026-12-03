@@ -737,9 +737,16 @@ loop inside one `remediate` step.
   (Redis data loss, e.g. in-container Redis on restart).
 - **Event ordering:** `PostgresEventSink` serializes inserts per process, so ids commit in
   order and the SSE `id > cursor` tail cannot skip a late-committing row.
-- **Stored errors are plain:** "The URL cannot be scanned: …", "The scan failed unexpectedly
-  (TimeoutError).", "… stopped before it finished (job timeout or worker shutdown)". Exception
-  text goes to logs and the `scan.failed` event, not the scan row.
+- **Failures are a code plus a plain message** (`janus/core/failures.py`, pre-merge fix): the
+  `scan.failed` payload is `{code, message}` and the scan row's `error` is the same message.
+  Codes: `url_rejected` ("The URL cannot be scanned: <SSRF reason>"), `internal`, `stopped`,
+  `worker_restarted`, `worker_unresponsive`. `persist.failed` is `{stage, code:
+  "persist_failed", message}`. Exception text, class names and tracebacks go to the server log
+  only (`log.exception` in `flows/run.py`). A URL rejected inside the worker now also emits
+  `scan.failed`. Test: `test_failed_scan_events_carry_a_code_and_plain_message` reads the SSE
+  stream of a failing scan and checks for tracebacks, file paths and `*Error`/`*Exception`.
+  Other progress events (page load errors, agent failures) still carry short exception
+  summaries such as `TimeoutError: …`.
 - Local evidence copies are deleted after the job when Storage is configured. Evidence
   retention runs daily at 03:17 (arq cron).
 

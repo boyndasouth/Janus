@@ -23,6 +23,7 @@ from typing import Any, Literal, Protocol, cast
 import asyncpg  # pyright: ignore[reportMissingTypeStubs]
 import httpx
 
+from janus.core.failures import PERSIST_FAILED_MESSAGE
 from janus.core.storage import StorageError
 from janus.models.agents import IssueCluster, TriagedIssue
 from janus.models.remediation import Attempt, RemediationItem
@@ -151,11 +152,13 @@ class PostgresRecorder:
                 await write_snapshot(cast(Conn, conn), state)
         except _PERSIST_ERRORS as exc:
             self.failures += 1
-            message = f"{type(exc).__name__}: {str(exc)[:200]}"
-            log.warning("persist failed at %s (%s)", stage, message)
+            log.warning("persist failed at %s", stage, exc_info=exc)
             if self._emit is not None:
                 await self._emit(
-                    state.scan_id, "persist.failed", "flow", {"stage": stage, "error": message}
+                    state.scan_id,
+                    "persist.failed",
+                    "flow",
+                    {"stage": stage, "code": "persist_failed", "message": PERSIST_FAILED_MESSAGE},
                 )
 
     async def _upload_evidence(self, state: ScanState) -> None:

@@ -33,6 +33,7 @@ from arq.worker import func
 from janus.core.config import Settings, get_settings
 from janus.core.db import PostgresEventSink, create_pool
 from janus.core.events import ScanEvent, emit_event, fanout_sink, set_event_sink
+from janus.core.failures import WORKER_RESTARTED, WORKER_UNRESPONSIVE
 from janus.core.queue import JOB_NAME, redis_settings
 from janus.core.repo import mark_failed
 from janus.core.retention import purge_anonymous_evidence
@@ -41,8 +42,8 @@ from janus.scan_runner import run_persisted_scan
 
 log = logging.getLogger("janus.worker")
 
-RESTARTED_MESSAGE = "The worker restarted during this scan, so it did not finish."
-STALE_MESSAGE = "The worker stopped responding during this scan, so it did not finish."
+RESTARTED_MESSAGE = WORKER_RESTARTED.message
+STALE_MESSAGE = WORKER_UNRESPONSIVE.message
 
 
 @dataclass
@@ -95,7 +96,7 @@ async def run_scan_job(ctx: dict[str, Any], scan_id: str) -> str:
     if ctx.get("job_try", 1) > 1:
         # Handed out again after a worker died mid-scan: never re-run (LLM quota).
         if await mark_failed(pool, scan_id, RESTARTED_MESSAGE):
-            await emit_event(scan_id, "scan.failed", "flow", {"error": RESTARTED_MESSAGE})
+            await emit_event(scan_id, "scan.failed", "flow", WORKER_RESTARTED.payload())
         return "failed"
     row = await claim_scan(pool, scan_id)
     if row is None:
@@ -112,7 +113,7 @@ async def run_scan_job(ctx: dict[str, Any], scan_id: str) -> str:
             store=state.storage,
         )
     except Exception as exc:  # noqa: BLE001 - the runner already marked the row failed
-        log.warning("scan %s failed: %s: %s", scan_id, type(exc).__name__, exc)
+        log.warning("scan %s failed (%s)", scan_id, type(exc).__name__)  # server log only
         return "failed"
     finally:
         beat.cancel()
@@ -159,7 +160,7 @@ async def reconcile(ctx: dict[str, Any]) -> None:
     state = _state(ctx)
     stale = await fail_stale_scans(state.pool, stale_after_s=3 * state.settings.worker_heartbeat_s)
     for scan_id in stale:
-        await emit_event(scan_id, "scan.failed", "flow", {"error": STALE_MESSAGE})
+        await emit_event(scan_id, "scan.failed", "flow", WORKER_UNRESPONSIVE.payload())
     requeued = await requeue_orphans(state.pool, ctx["redis"])
     if stale or requeued:
         log.warning(
