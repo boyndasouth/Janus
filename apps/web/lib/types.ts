@@ -23,3 +23,5 @@ export type ScanEvent =
   operations["scan_events_api_scans__scan_id__events_get"]["responses"][200]["content"]["application/json"];
 export type ScanEventType = ScanEvent["type"];
 export type EventOf<T extends ScanEventType> = Extract<ScanEvent, { type: T }>;
+export type ReportIssue = Schemas["ReportIssue"];
+export type ChecklistItem = Schemas["ChecklistItem"];

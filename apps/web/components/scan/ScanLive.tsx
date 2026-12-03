@@ -12,6 +12,8 @@ import { endScan, fixCounts, initialState, reduceScan } from "@/lib/events/reduc
 import { useScanEvents } from "@/lib/events/use-scan-events";
 import type { Cluster, ScanSummary } from "@/lib/types";
 
+import { LiveResults } from "@/components/results/LiveResults";
+
 import { AgentList } from "./AgentList";
 import { CopyLink } from "./CopyLink";
 import { LiveRegion } from "./LiveRegion";
@@ -42,23 +44,12 @@ function host(url: string): string {
   }
 }
 
-export type ScanData = {
-  summary: ScanSummary;
-  clusters: Cluster[] | null;
-  /** True once the stream ended (results are final). */
-  final: boolean;
-  slug: string;
-};
-
 export function ScanLive({
   scanId,
   slug: givenSlug,
-  children,
 }: {
   scanId: string;
   slug: string | null;
-  /** The result tabs, rendered with the latest data. */
-  children?: (data: ScanData) => React.ReactNode;
 }) {
   const [summary, setSummary] = useState<ScanSummary | null>(null);
   const [clusters, setClusters] = useState<Cluster[] | null>(null);
@@ -226,7 +217,9 @@ export function ScanLive({
         </div>
       </div>
 
-      {summary && slug && children?.({ summary, clusters, final: finished, slug })}
+      {summary && slug && summary.status !== "queued" && (
+        <LiveResults scanId={scanId} slug={slug} clusters={clusters} final={finished} onExpired={() => void load()} />
+      )}
     </div>
   );
 }
