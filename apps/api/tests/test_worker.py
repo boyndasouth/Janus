@@ -30,6 +30,7 @@ from janus.worker import (
     worker_options,
 )
 from tests.conftest import TEST_DATABASE_URL
+from tests.leaks import LEAK_PATTERNS
 
 pytestmark = [pytest.mark.db, pytest.mark.redis]
 
@@ -216,16 +217,6 @@ async def test_rejected_url_is_explained(
     assert await run_scan_job(ctx, scan_id) == "failed"
     row = await _row(db_pool, scan_id)
     assert row["status"] == "failed" and row["error"].startswith("The URL cannot be scanned:")
-
-
-LEAK_PATTERNS = (
-    r"Traceback",
-    r'File "',
-    r"\.py\b",
-    r"/app/|/usr/|site-packages|[A-Za-z]:\\",
-    r"\b[A-Z][A-Za-z]*(Error|Exception)\b",
-    r"hunter2",
-)
 
 
 @pytest.mark.parametrize("where", ["flow", "url"])

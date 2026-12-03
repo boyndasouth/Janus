@@ -294,7 +294,14 @@ async def test_llm_unavailable_emits_agent_failed() -> None:
         await agents.audit("https://a.gov", ["https://a.gov/"], [_ev("kb:p0:0")])
     assert events.types() == ["agent.started", "llm.unavailable", "agent.failed"]
     failed = events.items[-1][2]
-    assert failed["error_type"] == "LLMUnavailableError"
+    assert failed["code"] == "llm_unavailable"
+    assert failed["message"] == "The AI providers could not be reached."
+    assert "error" not in failed and "error_type" not in failed
+    assert events.items[1][2] == {
+        "family": "text",
+        "code": "llm_unavailable",
+        "message": "The AI providers could not be reached.",
+    }
 
 
 def test_untrusted_content_is_fenced() -> None:

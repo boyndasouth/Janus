@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -28,6 +29,7 @@ from pydantic import BaseModel, ValidationError
 
 from janus.core.config import Settings
 from janus.core.events import ScanEvent, emit_event
+from janus.core.failures import DAILY_QUOTA, INVALID_OUTPUT, LLM_UNAVAILABLE
 from janus.llm.cassette import Cassette
 from janus.llm.errors import (
     CassetteMissError,
@@ -39,6 +41,8 @@ from janus.llm.ledger import TokenLedger
 from janus.llm.quota import QuotaWatcher, install_watcher, is_daily_quota_error
 from janus.llm.redact import clean_error
 from janus.llm.router import Family, chains, group_name, provider_of
+
+log = logging.getLogger(__name__)
 
 EmitFn = Callable[[str, str, str, dict[str, Any] | None], Awaitable[ScanEvent]]
 Messages = list[dict[str, Any]]
@@ -73,6 +77,17 @@ def parse_output[T: BaseModel](
             raise ValueError("no JSON object found in the reply")
         text = text[start : end + 1]
     return response_model.model_validate(json.loads(text), context=context)
+
+
+def _error_fields(exc: Exception) -> list[str]:
+    """Schema field paths that failed validation (names from our models, never model text)."""
+    if not isinstance(exc, ValidationError):
+        return []
+    return [".".join(str(p) for p in err["loc"]) or "(root)" for err in exc.errors()[:20]]
+
+
+def _invalid_output(attempt: int, exc: Exception) -> dict[str, Any]:
+    return {"attempt": attempt, **INVALID_OUTPUT.payload(), "fields": _error_fields(exc)}
 
 
 def _short_error(exc: Exception) -> str:
@@ -159,13 +174,14 @@ class RoutedLLM:
                 value = parse_output(reply.content, response_model, context)
             except (ValidationError, ValueError) as exc:
                 error = _short_error(exc)
+                log.info("%s: invalid output (attempt %d): %s", agent, attempt, error)
                 if attempt == 2:
                     await self._emit(
-                        self._scan_id, "llm.invalid_output", agent, {"attempt": 2, "error": error}
+                        self._scan_id, "llm.invalid_output", agent, _invalid_output(2, exc)
                     )
                     raise OutputValidationError(agent, error) from None
                 await self._emit(
-                    self._scan_id, "llm.invalid_output", agent, {"attempt": 1, "error": error}
+                    self._scan_id, "llm.invalid_output", agent, _invalid_output(1, exc)
                 )
                 conversation = [
                     *conversation,
@@ -219,7 +235,7 @@ class RoutedLLM:
                     "provider": provider,
                     "model": entry.model,
                     "until": entry.until.isoformat(),
-                    "message": entry.message,
+                    "code": DAILY_QUOTA,
                     "remaining": {f: self._live(f) for f in self._chains},
                 },
             )
@@ -287,8 +303,12 @@ class RoutedLLM:
         if failure is not None:
             self._ledger.record_failure(agent=agent)
             self._raise_if_chain_exhausted(agent, family)
+            log.warning("%s: every %s provider failed: %s", agent, family, failure)
             await self._emit(
-                self._scan_id, "llm.unavailable", agent, {"family": family, "error": failure}
+                self._scan_id,
+                "llm.unavailable",
+                agent,
+                {"family": family} | LLM_UNAVAILABLE.payload(),
             )
             raise LLMUnavailableError(agent, failure)
 

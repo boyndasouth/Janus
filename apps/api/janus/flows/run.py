@@ -11,7 +11,7 @@ from typing import cast
 from janus.agents.crews import Agents
 from janus.core.config import Settings
 from janus.core.events import emit_event
-from janus.core.failures import describe_failure
+from janus.core.failures import AI_DISABLED, NO_LLM, ScanFailure, describe_failure
 from janus.core.persist import NullRecorder, ScanRecorder
 from janus.core.ssrf import Resolver, UrlRejectedError, system_resolver, validate_url
 from janus.flows.scan_flow import ScanDeps, ScanFlow, origin_of
@@ -59,11 +59,11 @@ async def run_scan(
     )
 
     agents: Agents | None = None
-    no_llm_reason: str | None = None
+    no_llm: ScanFailure | None = None
     if not use_llm:
-        no_llm_reason = "AI analysis disabled for this scan"
+        no_llm = AI_DISABLED
     elif not settings.llm_primary_model:
-        no_llm_reason = "no LLM configured (LLM_PRIMARY_MODEL is empty)"
+        no_llm = NO_LLM
     else:
         cassette: Cassette | None = None
         if settings.llm_cassette_mode != "off":
@@ -86,8 +86,8 @@ async def run_scan(
         "flow",
         {"url": url, "page_budget": page_budget, "ai": agents is not None},
     )
-    if no_llm_reason:
-        await emit(scan_id, "ai.unavailable", "flow", {"reason": no_llm_reason})
+    if no_llm is not None:
+        await emit(scan_id, "ai.unavailable", "flow", no_llm.payload())
     try:
         async with launch_browser() as browser:
             flow = ScanFlow(suppress_flow_events=True).bind(
@@ -106,8 +106,8 @@ async def run_scan(
                     "scan_id": scan_id,
                     "start_url": url,
                     "page_budget": page_budget,
-                    "ai_unavailable": no_llm_reason is not None,
-                    "ai_unavailable_reason": no_llm_reason,
+                    "ai_unavailable": no_llm is not None,
+                    "ai_unavailable_reason": no_llm.message if no_llm else None,
                     "fix_enabled": fix,
                 }
             )

@@ -233,7 +233,7 @@ class AgentScriptRouter:
         return model_response(json.dumps(reply))
 
 
-def _settings(tool_settings: Settings, **over: Any) -> Settings:
+def flow_settings(tool_settings: Settings, **over: Any) -> Settings:
     return tool_settings.model_copy(
         update={
             "llm_primary_model": "gemini/primary",
@@ -257,7 +257,7 @@ async def test_fixture04_through_triage(
     events = Events()
     state = await run_scan(
         f"{fixture_base_url}/04-div-button-images.html",
-        settings=_settings(tool_settings),
+        settings=flow_settings(tool_settings),
         page_budget=1,
         scan_id="scan-04",
         emit=events,
@@ -350,7 +350,7 @@ async def test_site_uses_crawl_planner(site_base_url: str, tool_settings: Settin
     router = AgentScriptRouter()
     state = await run_scan(
         f"{site_base_url}/index.html",
-        settings=_settings(tool_settings),
+        settings=flow_settings(tool_settings),
         page_budget=2,
         emit=Events(),
         router=router,
@@ -374,12 +374,12 @@ async def test_no_llm_gives_deterministic_results(
     events = Events()
     state = await run_scan(
         f"{fixture_base_url}/04-div-button-images.html",
-        settings=_settings(tool_settings),
+        settings=flow_settings(tool_settings),
         page_budget=1,
         emit=events,
         use_llm=False,
     )
-    assert state.ai_unavailable and "disabled" in (state.ai_unavailable_reason or "")
+    assert state.ai_unavailable and "turned off" in (state.ai_unavailable_reason or "")
     assert state.clusters and all(c.origin == "baseline" for c in state.clusters)
     assert all(t.origin == "baseline" for t in state.triaged)
     assert state.usage is not None and state.usage.total.requests == 0
@@ -404,12 +404,14 @@ async def test_all_providers_down_degrades(fixture_base_url: str, tool_settings:
     events = Events()
     state = await run_scan(
         f"{fixture_base_url}/04-div-button-images.html",
-        settings=_settings(tool_settings),
+        settings=flow_settings(tool_settings),
         page_budget=1,
         emit=events,
         router=AgentScriptRouter(fail_with=err),
     )
-    assert state.ai_unavailable and "APIConnectionError" in (state.ai_unavailable_reason or "")
+    assert state.ai_unavailable_reason == "The AI providers could not be reached."
+    [unavailable] = [p for t, _, p in events.items if t == "ai.unavailable"]
+    assert unavailable == {"code": "llm_unavailable", "message": state.ai_unavailable_reason}
     assert state.pages[0].agents_failed  # specialists tried and failed
     assert state.clusters and all(c.origin == "baseline" for c in state.clusters)
     assert events.types().count("ai.unavailable") == 1
@@ -422,7 +424,7 @@ async def test_token_budget_gives_partial_results(
 ) -> None:
     state = await run_scan(
         f"{fixture_base_url}/04-div-button-images.html",
-        settings=_settings(tool_settings, max_tokens_per_scan=1, page_collection_parallelism=1),
+        settings=flow_settings(tool_settings, max_tokens_per_scan=1, page_collection_parallelism=1),
         page_budget=1,
         emit=Events(),
         router=AgentScriptRouter(),
@@ -436,7 +438,7 @@ async def test_unsafe_url_rejected(tool_settings: Settings) -> None:
     with pytest.raises(UrlRejectedError):
         await run_scan(
             "http://169.254.169.254/latest/meta-data/",
-            settings=_settings(tool_settings),
+            settings=flow_settings(tool_settings),
             page_budget=1,
             emit=Events(),
         )
@@ -461,7 +463,7 @@ def test_cli_scan_no_llm(
     assert "Issue clusters" in out and "Keyboard focus gets trapped" in out
     assert "not a conformance claim" in out
     assert "[flow] scan.finished" in err  # progress events on stderr
-    assert "Report (from templates: AI unavailable (AI analysis disabled" in out
+    assert "Report (from templates: AI unavailable: AI analysis was turned off" in out
     assert "! AI analysis unavailable - showing automated checks." in out
     assert "NEEDS HUMAN" in out and "decided without an AI call" in out  # the focus trap
     assert "Score (automated checks only):" in out
@@ -490,6 +492,16 @@ def test_cli_scan_rejects_bad_page_count(capsys: pytest.CaptureFixture[str]) -> 
     assert "--pages must be between 1 and" in capsys.readouterr().err
 
 
+def test_cli_example_needs_a_database(
+    tool_settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings = tool_settings.model_copy(update={"database_url": ""})
+    monkeypatch.setattr("janus.cli.get_settings", lambda: settings)
+    with pytest.raises(SystemExit):
+        main(["scan", "https://example.org/", "--example"])
+    assert "--example needs DATABASE_URL" in capsys.readouterr().err
+
+
 def test_state_defaults() -> None:
     assert ScanState().page_budget == 2 and ScanState().pages == []
 
@@ -508,7 +520,7 @@ async def test_page_that_never_loads_is_not_audited(
     events = Events()
     state = await run_scan(
         f"{fixture_base_url}/04-div-button-images.html",
-        settings=_settings(tool_settings),
+        settings=flow_settings(tool_settings),
         page_budget=1,
         emit=events,
         use_llm=False,
@@ -516,14 +528,16 @@ async def test_page_that_never_loads_is_not_audited(
     [page] = state.pages
     assert page.status == "not_audited"
     assert page.not_audited_reason == (
-        "page could not be loaded: TimeoutError: Timeout 20000ms exceeded."
+        "The page could not be loaded. The page took too long to respond."
     )
+    [failed] = [p for t, _, p in events.items if t == "page.not_audited"]
+    assert failed["code"] == "page_load_failed"
     assert page.evidence == [] and not state.clusters
     assert scan_status(state) == "partial"
     assert "page.not_audited" in events.types()
     text = render_scan(state)
     assert "Pages audited (0" in text and "NOT audited (1)" in text
-    assert "page could not be loaded: TimeoutError" in text
+    assert "The page could not be loaded. The page took too long" in text
     assert "no issues found" not in text  # never claim a clean result for an unchecked page
 
 
@@ -533,16 +547,16 @@ async def test_time_budget_skip_is_not_audited(
 ) -> None:
     state = await run_scan(
         f"{fixture_base_url}/04-div-button-images.html",
-        settings=_settings(tool_settings, max_scan_seconds=0),
+        settings=flow_settings(tool_settings, max_scan_seconds=0),
         page_budget=1,
         emit=Events(),
         use_llm=False,
     )
     [page] = state.pages
     assert page.status == "not_audited"
-    assert page.not_audited_reason == "scan time budget exceeded before this page"
+    assert page.not_audited_reason == "The scan time budget ran out before this page."
     assert state.skipped_pages == [page.url]
-    assert "scan time budget exceeded before this page" in render_scan(state)
+    assert "The scan time budget ran out before this page." in render_scan(state)
 
 
 # ---- daily quotas: continue on the remaining providers, stop only when a chain is empty --
@@ -585,8 +599,8 @@ class QuotaRouter:
         )
 
 
-def _quota_settings(tool_settings: Settings) -> Settings:
-    return _settings(
+def quota_settings(tool_settings: Settings) -> Settings:
+    return flow_settings(
         tool_settings,
         llm_vision_fallback_models=["openrouter/v/vision:free"],
         llm_max_concurrency=1,
@@ -597,7 +611,7 @@ def _quota_settings(tool_settings: Settings) -> Settings:
 async def test_exhausted_primary_continues_on_fallbacks(
     fixture_base_url: str, tool_settings: Settings
 ) -> None:
-    settings = _quota_settings(tool_settings)
+    settings = quota_settings(tool_settings)
     router = QuotaRouter(settings, {"gemini"})
     events = Events()
     state = await run_scan(
@@ -633,7 +647,7 @@ def test_every_provider_exhausted_stops_with_exit_3(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    settings = _quota_settings(tool_settings)
+    settings = quota_settings(tool_settings)
     router = QuotaRouter(settings, {"gemini", "groq", "openrouter"})
     monkeypatch.setattr("janus.cli.get_settings", lambda: settings)
 
@@ -655,7 +669,7 @@ def test_every_provider_exhausted_stops_with_exit_3(
 # ---- remediation loop ------------------------------------------------------------------
 
 
-def _ineffective(cid: str, section: str, attempt: int) -> dict[str, Any] | None:
+def ineffective(cid: str, section: str, attempt: int) -> dict[str, Any] | None:
     match = _SNAP.search(section)
     if match is None:
         return None
@@ -678,16 +692,14 @@ async def test_rejected_fix_is_retried_with_the_reason(
 ) -> None:
     def script(cid: str, section: str, attempt: int) -> dict[str, Any] | None:
         return (
-            _ineffective(cid, section, attempt)
-            if attempt == 1
-            else smart_fix(cid, section, attempt)
+            ineffective(cid, section, attempt) if attempt == 1 else smart_fix(cid, section, attempt)
         )
 
     router = AgentScriptRouter(fix_script=script)
     events = Events()
     state = await run_scan(
         f"{fixture_base_url}/01-form-labels.html",
-        settings=_settings(tool_settings),
+        settings=flow_settings(tool_settings),
         page_budget=1,
         emit=events,
         router=router,
@@ -711,10 +723,10 @@ async def test_rejected_fix_is_retried_with_the_reason(
 async def test_three_rejections_need_a_human(
     fixture_base_url: str, tool_settings: Settings
 ) -> None:
-    router = AgentScriptRouter(fix_script=_ineffective)
+    router = AgentScriptRouter(fix_script=ineffective)
     state = await run_scan(
         f"{fixture_base_url}/01-form-labels.html",
-        settings=_settings(tool_settings),
+        settings=flow_settings(tool_settings),
         page_budget=1,
         emit=Events(),
         router=router,
@@ -733,7 +745,7 @@ async def test_request_budget_stops_remediation(
 ) -> None:
     url = f"{fixture_base_url}/01-form-labels.html"
     probe = await run_scan(
-        url, settings=_settings(tool_settings), page_budget=1, emit=Events(),
+        url, settings=flow_settings(tool_settings), page_budget=1, emit=Events(),
         router=AgentScriptRouter(), fix=False,
     )  # fmt: skip
     assert probe.usage is not None and not probe.remediation
@@ -742,7 +754,7 @@ async def test_request_budget_stops_remediation(
     events = Events()
     state = await run_scan(
         url,
-        settings=_settings(tool_settings, max_llm_requests_per_scan=detection),
+        settings=flow_settings(tool_settings, max_llm_requests_per_scan=detection),
         page_budget=1,
         emit=events,
         router=AgentScriptRouter(),
@@ -767,7 +779,7 @@ async def test_critic_flag_triggers_one_revision(
     events = Events()
     state = await run_scan(
         f"{fixture_base_url}/04-div-button-images.html",
-        settings=_settings(tool_settings),
+        settings=flow_settings(tool_settings),
         page_budget=1,
         emit=events,
         router=router,
@@ -799,7 +811,7 @@ async def test_report_failing_the_gate_is_withheld(
     events = Events()
     state = await run_scan(
         f"{fixture_base_url}/04-div-button-images.html",
-        settings=_settings(tool_settings),
+        settings=flow_settings(tool_settings),
         page_budget=1,
         emit=events,
         router=AgentScriptRouter(),
@@ -816,7 +828,7 @@ async def test_flagged_claim_is_dropped_without_a_revision(
 ) -> None:
     url = f"{fixture_base_url}/04-div-button-images.html"
     probe = await run_scan(
-        url, settings=_settings(tool_settings), page_budget=1, emit=Events(),
+        url, settings=flow_settings(tool_settings), page_budget=1, emit=Events(),
         router=AgentScriptRouter(),
     )  # fmt: skip
     assert probe.usage is not None
@@ -824,7 +836,7 @@ async def test_flagged_claim_is_dropped_without_a_revision(
     used = probe.usage.total.requests
     state = await run_scan(
         url,
-        settings=_settings(tool_settings, max_llm_requests_per_scan=used),
+        settings=flow_settings(tool_settings, max_llm_requests_per_scan=used),
         page_budget=1,
         emit=Events(),
         router=AgentScriptRouter(critic_flags=["summary[0]"]),

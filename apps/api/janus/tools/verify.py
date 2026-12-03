@@ -19,6 +19,7 @@ takes seconds; the final combined re-audit runs all three.
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
@@ -32,6 +33,7 @@ from playwright.async_api import Error as PlaywrightError
 
 from janus.agents.fixability import AXE_ALT_RULES, check_for
 from janus.core.config import Settings
+from janus.core.failures import describe_tool_error
 from janus.core.ssrf import Resolver, UrlRejectedError, system_resolver
 from janus.models.aria import AriaSnapshotResult, Confidence
 from janus.models.axe import AxeResult
@@ -52,6 +54,8 @@ from janus.tools.axe import run_axe
 from janus.tools.browser import PageSession, open_page
 from janus.tools.dom_js import SELECTOR_JS
 from janus.tools.keyboard import keyboard_walk
+
+log = logging.getLogger(__name__)
 
 VERIFY_ERRORS: tuple[type[Exception], ...] = (
     UrlRejectedError,
@@ -633,13 +637,14 @@ async def apply_and_retest(
                         fresh=load,
                     )
             except VERIFY_ERRORS as exc:
-                message = str(exc).splitlines()[0][:200] if str(exc) else ""
+                log.warning(
+                    "verify %s on page %s: %s: %s",
+                    proposal.cluster_id, page_index, type(exc).__name__, exc,
+                )  # fmt: skip
+                failure = describe_tool_error(exc)
                 return PageVerdict(
                     status="needs_human",
-                    reasons=[
-                        f"verification could not run on page {page_index}: "
-                        f"{type(exc).__name__}: {message}"
-                    ],
+                    reasons=[f"verification could not run on page {page_index}. {failure.message}"],
                 )
 
     verdicts = await asyncio.gather(*(one(p) for p in pages))

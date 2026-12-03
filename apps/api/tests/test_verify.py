@@ -313,6 +313,7 @@ async def test_unreachable_page_needs_human(browser: Browser, tool_settings: Set
     )
     assert v.status == "needs_human"
     assert "verification could not run" in v.reason
+    assert "Error" not in v.reason  # a plain message, never the exception class or text
 
 
 async def test_axe_alt_fix_needs_human_even_when_axe_passes(

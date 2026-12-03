@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 
 from janus.core.errors import error_responses
 from janus.core.sse import EventRow, parse_cursor, sse_stream
-from janus.models.api import ScanEventOut
+from janus.models.events import ScanEventFrame
 from janus.routes.access import ReadableScan
 from janus.routes.deps import PoolDep, ResourcesDep
 
@@ -22,9 +22,10 @@ router = APIRouter(prefix="/api/scans", tags=["scans"])
     response_class=StreamingResponse,
     responses={
         200: {
-            "model": ScanEventOut,
+            "model": ScanEventFrame,
             "description": (
-                "text/event-stream. Each `scan_event` frame's data is one ScanEventOut; the "
+                "text/event-stream. Each `scan_event` frame's data is one event, a union "
+                "discriminated by `type` (payload schemas in models/events.py); the "
                 "stream closes with an `end` event once the scan has a final status. Reconnect "
                 "with Last-Event-ID to resume."
             ),

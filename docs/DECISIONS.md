@@ -788,3 +788,116 @@ loop inside one `remediate` step.
   human (label/name mismatch), AI report, 0 banned phrases, no quota or budget events.
 - Smoke evals after the milestone: unchanged (fix_verified_rate 0.625 / verifiable 0.833,
   false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0, 22 replayed requests).
+
+## 2026-12-02 — Milestone 5 (frontend)
+
+### Public failure text: codes, never exception text (first commit)
+- Every failure a share-link reader can see is a stable `code` plus a plain `message` from
+  `core/failures.py`: `describe_failure` (scan), `describe_tool_error` (tools, page loads,
+  verification, re-audit: `url_rejected`, `page_timeout`, `browser_error`, `network_error`,
+  `internal`) and `describe_llm_error` (`llm_unavailable`, `quota_exhausted`, `invalid_output`,
+  `budget_exceeded`, `cassette_miss`). The exception itself is logged server-side only.
+- Events changed: `tool.failed`, `page.not_audited`, `agent.failed`, `ai.unavailable`,
+  `llm.unavailable`, `llm.invalid_output` (+ `fields`: schema paths only),
+  `report.withheld` and `audit.final.errors[]` now carry `{code, message}`;
+  `provider.exhausted` drops the provider's text for `code: daily_quota`. The same applies to
+  the share-readable fields built from them (verification and cluster reasons, report notes,
+  page reasons). Budget text ("scan tokens budget exceeded (x of y)") is app-written and stays.
+- `core/events.EVENT_TYPES` registers every type; tests run with `events.STRICT`.
+  `tests/test_event_leaks.py` runs 13 scenarios that inject a fake traceback with a secret at
+  every failure site and checks events, share-readable data, type coverage (every registered
+  type must be emitted by some scenario) and that the details reach the server log.
+- CLI output loses the raw exception text in these places; it is in the log (stderr) instead.
+
+### Typed event payloads (OpenAPI)
+- `models/events.py`: one Pydantic payload model per event type (`PAYLOADS`, extra fields
+  forbidden); `core/events.EVENT_TYPES` is derived from it. The SSE route documents its frame
+  data as `ScanEventFrame`, a union of `<Type>Event` frames discriminated by `type`, so
+  `openapi-typescript` gives the frontend a narrowing TS union (no hand-written event types).
+  `ScanEventOut` (untyped payload) is gone.
+- `emit_event` and the test `Events` fake validate every payload against its schema: strict
+  (raise) in tests, a logged warning in production (the stream never stops for a schema slip).
+  The whole suite therefore checks every payload that any test emits.
+- Rows written before a schema change keep their old shape: the frontend treats payload fields
+  as possibly missing.
+
+### Example scans (dev)
+- `janus.cli scan --example` saves the row with `is_example = true` (needs DATABASE_URL);
+  `scripts/seed_examples.sh` seeds fixtures 01/03/04 with replayed LLM responses. The mini-site
+  is left out: its crawl-planner cassette no longer matches the request (re-recording would use
+  quota). Day 6 replaces these with real example sites.
+
+### Web scaffold (apps/web)
+- Pinned: Next.js 16.5.0, React 19.3.1, TypeScript **5.9.3** (TS 7.0 and 6.0 are out of range:
+  `openapi-typescript` 7.13 peers `typescript ^5`, `eslint-config-next` 16.5 `<6.1`), ESLint
+  **9.39.5** (eslint-plugin-react/import/jsx-a11y do not declare ESLint 10 yet; 9 is marked
+  deprecated upstream), Tailwind 4.3.5 (CSS-configured), Vitest 5.1.2, jsdom 31, Node 24
+  (`node:24-alpine`).
+- Dependencies (approved lean set + jsdiff, using a subset): `@xyflow/react`, `@supabase/ssr`
+  + `@supabase/supabase-js`, `openapi-fetch` + `openapi-typescript`, `diff` (jsdiff),
+  `@radix-ui/react-tabs` (only this Radix primitive, not the `radix-ui` bundle); tests:
+  vitest, @testing-library/react + dom + user-event, jsdom. Not used: lucide-react (a few inline
+  SVG icons instead), class-variance-authority, tailwind-merge, clsx (a 3-line `cx` helper),
+  @vitejs/plugin-react (Vitest transforms JSX itself). node_modules: ~530 MB in a Docker volume.
+- **Dev server in Docker, webpack + polling.** The Windows bind mount delivers no file events
+  to the container. Turbopack (Next 16's default) did not reload, neither plain nor with
+  `watchOptions.pollIntervalMs`. `next dev --webpack` with `WATCHPACK_POLLING=true` and
+  `watchOptions.pollIntervalMs` (from `NEXT_WATCH_POLL_MS`, compose only) reloads in ~2-4 s.
+  Next's docs call polling a last resort and prefer running on the host; we stay in Docker for
+  rule 11, for the same TLS-reset-prone host networking as `uv`, and so the server can reach
+  `http://api:8000`. Host `npm run dev` still works (native events, Turbopack).
+- Env: compose passes only the three `NEXT_PUBLIC_*` values (interpolated from the root
+  `.env`), `API_INTERNAL_URL=http://api:8000` and `EVALS_RESULTS_PATH`; no `env_file`, so the
+  Supabase secret key never enters the web container. `lib/env-guard.ts` (run from
+  `next.config.ts`) refuses to start when a NEXT_PUBLIC_ value is an `sb_secret_` key or a
+  service_role JWT, or when the secret key is present at all.
+- `next dev` writes AGENTS.md agent rules; disabled (`agentRules: false`,
+  `experimental.agentUpgrade: false`). Next 16 ships its docs in `node_modules/next/dist/docs`.
+
+### Live view, results and pages
+- **SSE**: EventSource with `?slug=` (no headers), `since_id` on (re)connect, dedupe by id; the
+  browser's own Last-Event-ID retry covers drops, and a stream the browser gave up on (server
+  close without `end`) reconnects from the last id after 3 s. The page refetches the summary and
+  issues (debounced) on `step.finished`, `verify.finished`, `audit.final`, `scan.finished` and
+  `end`; the report once the stream ends.
+- **Agent graph**: React Flow, lazy-loaded, drawn as a left-to-right pipeline (crawl → three
+  specialists → Auditor → Triage → Fix Author ⇄ Verifier → Reporter ⇄ Critic). The canvas is
+  `aria-hidden` with nothing focusable inside (no selection, drag, pan, zoom, controls; the
+  attribution link would be a focusable element inside aria-hidden), so screen readers read the
+  states once from a hidden list. React Flow asks that only Pro subscribers hide its
+  attribution; we credit it with a visible link in the figure caption instead (portfolio, not
+  commercial). The e2e test checks: canvas hidden, 0 focusables, each agent name once.
+- **Live region**: one polite region; milestones only (started, detection done, verification
+  results batched per 5 s, finished/failed). The timeline is not a live region.
+- **Diffs**: jsdiff word diff in a two-column table (`th` Before/After), `<del>`/`<ins>` with
+  strike/underline plus tint. Attribute-only edits list the attributes set/removed instead of an
+  identical before/after pair. Evidence screenshots: signed URLs from `/issues`, labelled from the
+  object name (`-before`/`-after`); a broken image refetches `/issues` once (never in a loop).
+- **Eval table**: `/how-it-works` reads `evals/results/latest.json` from disk
+  (`EVALS_RESULTS_PATH`; compose mounts `./evals/results`), not via a static import.
+- **Skip link** lives inside the banner landmark (axe `region` flagged it outside landmarks on the
+  404 page).
+
+### Browser e2e (`apps/api/tests_e2e`, `scripts/e2e_web.sh`)
+- Python Playwright in `janus-api:dev` (approved: no extra browser download). An in-process TCP
+  forwarder maps `localhost:3000 → web:3000` and `localhost:8000 → api:8000`, so the page, CORS
+  origin and `NEXT_PUBLIC_API_URL` are exactly what a person on the host gets (Next 16 dev also
+  blocks dev resources for a non-localhost origin like `web:3000`).
+- The script runs the API with `SCAN_CACHE_HOURS=0` (compose now interpolates it; default 24) so
+  each run's scan is new, uses a replaying worker (`--no-deps`, or compose recreates `api` with the
+  default cache), clears the local rate-limit keys, and restores the normal worker only after the
+  queue has drained, so the real-LLM worker never inherits a test scan.
+- Result (2026-12-03): 16 passed, ~2 min of tests (dev-server compile included).
+
+### Manual DoD (left to the owner)
+1. **GitHub login → dashboard → sign out.** `docker compose up -d web api worker`, open
+   http://localhost:3000, "Sign in with GitHub", approve; you land back on the page you started
+   from, the header shows "Your scans" and "Sign out". Run a scan (it is stored under your
+   account; up to 15 pages), open "Your scans": the scan is listed with a share link. "Sign out"
+   returns to `/` with "You are signed out."; `/dashboard` then shows the sign-in prompt.
+   (Supabase Redirect URLs already include `http://localhost:3000/**`.)
+2. **Hot reload.** With `web` running, edit a visible string (e.g. the hero sentence in
+   `apps/web/app/page.tsx`), save, and watch the browser update within ~2–4 s without a reload.
+- Manual DoD result (2026-12-03): GitHub login, dashboard, sign out and Docker hot reload all
+  passed (owner). Screenshots of the main pages (light and dark) and each result tab are in
+  `docs/screenshots/`.

@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+/* Dark mode follows data-theme on <html> (set before first paint by the inline script in
+   app/layout.tsx: the saved choice, else the system preference). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---- Tokens -------------------------------------------------------------------------------
+   Janus: two faces, before and after. Warm paper and ink, one signal colour (ink blue), and
+   status colours that always come with an icon and a word. Every text pair below meets WCAG
+   AA (4.5:1) on both --paper and --surface; focus and borders meet 3:1. */
+:root {
+  --paper: #f6f2e9;
+  --surface: #fffdf8;
+  --sunken: #ece6d8;
+  --ink: #1c1a16;
+  --ink-soft: #4f4a40;
+  --rule: #cfc6b3;
+  --rule-strong: #8c8370;
+  --accent: #2639b3;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3e6f8;
+  --focus: #2639b3;
+  --verified: #1d6537;
+  --verified-soft: #e1f0e5;
+  --rejected: #a8261d;
+  --rejected-soft: #f8e3e0;
+  --human: #7d5200;
+  --human-soft: #f7ebcf;
+  --before: #a8261d;
+  --after: #1d6537;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #13120f;
+  --surface: #1c1a16;
+  --sunken: #0d0c0a;
+  --ink: #efe9dc;
+  --ink-soft: #b4ac9b;
+  --rule: #3b372f;
+  --rule-strong: #7c7464;
+  --accent: #a9b6ff;
+  --accent-ink: #13120f;
+  --accent-soft: #232845;
+  --focus: #a9b6ff;
+  --verified: #7fd69c;
+  --verified-soft: #16291d;
+  --rejected: #ff9b8f;
+  --rejected-soft: #331a17;
+  --human: #f0c35a;
+  --human-soft: #30260f;
+  --before: #ff9b8f;
+  --after: #7fd69c;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-verified: var(--verified);
+  --color-verified-soft: var(--verified-soft);
+  --color-rejected: var(--rejected);
+  --color-rejected-soft: var(--rejected-soft);
+  --color-human: var(--human);
+  --color-human-soft: var(--human-soft);
+  --color-before: var(--before);
+  --color-after: var(--after);
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ---- Base ---------------------------------------------------------------------------------- */
+html {
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  line-height: 1.55;
+  min-height: 100dvh;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+/* One visible focus style everywhere: 3px, offset, high contrast in both themes. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100%;
+  z-index: 50;
+  padding: 0.6rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* The split rule: Janus's two faces. A thin vertical line with a short tick. */
+.janus-split {
+  position: relative;
+}
+
+.janus-split::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--rule-strong);
+}
+
+/* Agent graph: a gentle pulse on the active agent (off with reduced motion, below). */
+@keyframes janus-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 0%, transparent);
+  }
+}
+
+.agent-active {
+  animation: janus-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

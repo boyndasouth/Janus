@@ -1,6 +1,570 @@
 {
   "components": {
     "schemas": {
+      "AgentFailedEvent": {
+        "description": "A `agent.failed` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AgentPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "agent.failed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "AgentFailedEvent",
+        "type": "object"
+      },
+      "AgentFinishedEvent": {
+        "description": "A `agent.finished` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AgentPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "agent.finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "AgentFinishedEvent",
+        "type": "object"
+      },
+      "AgentPayload": {
+        "additionalProperties": false,
+        "description": "agent.started / agent.finished / agent.failed: the agent's input summary, plus the\nserved model (finished) or the failure (failed).",
+        "properties": {
+          "attempts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts"
+          },
+          "candidates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidates"
+          },
+          "claims": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claims"
+          },
+          "clusters": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clusters"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback"
+          },
+          "images": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images"
+          },
+          "issues": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "page_budget": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Budget"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "replayed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replayed"
+          },
+          "retries": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retries"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "served_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Model"
+          },
+          "snapshot_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Chars"
+          },
+          "stops": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stops"
+          }
+        },
+        "title": "AgentPayload",
+        "type": "object"
+      },
+      "AgentStartedEvent": {
+        "description": "A `agent.started` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AgentPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "agent.started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "AgentStartedEvent",
+        "type": "object"
+      },
+      "AiUnavailableEvent": {
+        "description": "A `ai.unavailable` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AiUnavailablePayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "ai.unavailable",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "AiUnavailableEvent",
+        "type": "object"
+      },
+      "AiUnavailablePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "AiUnavailablePayload",
+        "type": "object"
+      },
+      "AuditError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "page"
+        ],
+        "title": "AuditError",
+        "type": "object"
+      },
+      "AuditFinalEvent": {
+        "description": "A `audit.final` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AuditFinalPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "audit.final",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "AuditFinalEvent",
+        "type": "object"
+      },
+      "AuditFinalPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "downgraded": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Downgraded",
+            "type": "array"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/AuditError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "score_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score After"
+          },
+          "score_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Before"
+          }
+        },
+        "required": [
+          "pages",
+          "downgraded",
+          "errors"
+        ],
+        "title": "AuditFinalPayload",
+        "type": "object"
+      },
+      "BudgetExceededEvent": {
+        "description": "A `budget.exceeded` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/BudgetExceededPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "budget.exceeded",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "BudgetExceededEvent",
+        "type": "object"
+      },
+      "BudgetExceededPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "BudgetExceededPayload",
+        "type": "object"
+      },
       "CheckResult": {
         "properties": {
           "after": {
@@ -120,6 +684,65 @@
           "after"
         ],
         "title": "ClusterAfter",
+        "type": "object"
+      },
+      "ClusterCreatedEvent": {
+        "description": "A `cluster.created` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ClusterCreatedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "cluster.created",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ClusterCreatedEvent",
+        "type": "object"
+      },
+      "ClusterCreatedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "clusters": {
+            "title": "Clusters",
+            "type": "integer"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "integer"
+          },
+          "from_auditor": {
+            "title": "From Auditor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clusters",
+          "from_auditor",
+          "evidence"
+        ],
+        "title": "ClusterCreatedPayload",
         "type": "object"
       },
       "ClusterOut": {
@@ -247,6 +870,120 @@
         "title": "ClusterOut",
         "type": "object"
       },
+      "CrawlPlannedEvent": {
+        "description": "A `crawl.planned` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CrawlPlannedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "crawl.planned",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "CrawlPlannedEvent",
+        "type": "object"
+      },
+      "CrawlPlannedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "origin",
+          "pages"
+        ],
+        "title": "CrawlPlannedPayload",
+        "type": "object"
+      },
+      "CriticFinishedEvent": {
+        "description": "A `critic.finished` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CriticFinishedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "critic.finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "CriticFinishedEvent",
+        "type": "object"
+      },
+      "CriticFinishedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/CriticViolationOut"
+            },
+            "title": "Violations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passed",
+          "violations"
+        ],
+        "title": "CriticFinishedPayload",
+        "type": "object"
+      },
       "CriticResult": {
         "properties": {
           "dropped": {
@@ -326,6 +1063,30 @@
         "title": "CriticViolation",
         "type": "object"
       },
+      "CriticViolationOut": {
+        "additionalProperties": false,
+        "properties": {
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim",
+          "rule",
+          "explanation"
+        ],
+        "title": "CriticViolationOut",
+        "type": "object"
+      },
       "ErrorBody": {
         "description": "Every error response: `{error: {code, message}}`.",
         "properties": {
@@ -358,6 +1119,265 @@
           "message"
         ],
         "title": "ErrorDetail",
+        "type": "object"
+      },
+      "FixNeedsHumanEvent": {
+        "description": "A `fix.needs_human` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/FixNeedsHumanPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "fix.needs_human",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "FixNeedsHumanEvent",
+        "type": "object"
+      },
+      "FixNeedsHumanPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "cluster_id"
+        ],
+        "title": "FixNeedsHumanPayload",
+        "type": "object"
+      },
+      "FixPreparedEvent": {
+        "description": "A `fix.prepared` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/FixPreparedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "fix.prepared",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "FixPreparedEvent",
+        "type": "object"
+      },
+      "FixPreparedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "string"
+          },
+          "fixable": {
+            "title": "Fixable",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "targets": {
+            "title": "Targets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cluster_id",
+          "fixable",
+          "status",
+          "targets"
+        ],
+        "title": "FixPreparedPayload",
+        "type": "object"
+      },
+      "FixProposedEvent": {
+        "description": "A `fix.proposed` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/FixProposedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "fix.proposed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "FixProposedEvent",
+        "type": "object"
+      },
+      "FixProposedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "string"
+          },
+          "edits": {
+            "title": "Edits",
+            "type": "integer"
+          },
+          "patch_type": {
+            "title": "Patch Type",
+            "type": "string"
+          },
+          "wording_review": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Wording Review",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cluster_id",
+          "attempt",
+          "patch_type",
+          "edits"
+        ],
+        "title": "FixProposedPayload",
+        "type": "object"
+      },
+      "FixRetryEvent": {
+        "description": "A `fix.retry` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/FixRetryPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "fix.retry",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "FixRetryEvent",
+        "type": "object"
+      },
+      "FixRetryPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "cluster_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cluster Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cluster_ids"
+        ],
+        "title": "FixRetryPayload",
         "type": "object"
       },
       "Health": {
@@ -411,6 +1431,191 @@
           "clusters"
         ],
         "title": "IssuesResponse",
+        "type": "object"
+      },
+      "LlmFallbackEvent": {
+        "description": "A `llm.fallback` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LlmFallbackPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "llm.fallback",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "LlmFallbackEvent",
+        "type": "object"
+      },
+      "LlmFallbackPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "string"
+          },
+          "served": {
+            "title": "Served",
+            "type": "string"
+          }
+        },
+        "required": [
+          "family",
+          "requested",
+          "served"
+        ],
+        "title": "LlmFallbackPayload",
+        "type": "object"
+      },
+      "LlmInvalidOutputEvent": {
+        "description": "A `llm.invalid_output` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LlmInvalidOutputPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "llm.invalid_output",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "LlmInvalidOutputEvent",
+        "type": "object"
+      },
+      "LlmInvalidOutputPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "attempt",
+          "fields"
+        ],
+        "title": "LlmInvalidOutputPayload",
+        "type": "object"
+      },
+      "LlmUnavailableEvent": {
+        "description": "A `llm.unavailable` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LlmUnavailablePayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "llm.unavailable",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "LlmUnavailableEvent",
+        "type": "object"
+      },
+      "LlmUnavailablePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "family"
+        ],
+        "title": "LlmUnavailablePayload",
         "type": "object"
       },
       "NeedsHuman": {
@@ -492,6 +1697,140 @@
         "title": "NotAudited",
         "type": "object"
       },
+      "PageDetectedEvent": {
+        "description": "A `page.detected` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PageDetectedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "page.detected",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "PageDetectedEvent",
+        "type": "object"
+      },
+      "PageDetectedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "agents_run": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Agents Run",
+            "type": "array"
+          },
+          "dismissed": {
+            "title": "Dismissed",
+            "type": "integer"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "tool_errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tool Errors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "evidence",
+          "dismissed",
+          "agents_run",
+          "tool_errors"
+        ],
+        "title": "PageDetectedPayload",
+        "type": "object"
+      },
+      "PageNotAuditedEvent": {
+        "description": "A `page.not_audited` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PageNotAuditedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "page.not_audited",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "PageNotAuditedEvent",
+        "type": "object"
+      },
+      "PageNotAuditedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "page"
+        ],
+        "title": "PageNotAuditedPayload",
+        "type": "object"
+      },
       "PatchEdit": {
         "properties": {
           "after_html": {
@@ -549,6 +1888,65 @@
           "before_html"
         ],
         "title": "PatchEdit",
+        "type": "object"
+      },
+      "PersistFailedEvent": {
+        "description": "A `persist.failed` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PersistFailedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "persist.failed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "PersistFailedEvent",
+        "type": "object"
+      },
+      "PersistFailedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "stage"
+        ],
+        "title": "PersistFailedPayload",
         "type": "object"
       },
       "ProposalOut": {
@@ -654,6 +2052,81 @@
         "title": "ProposalOut",
         "type": "object"
       },
+      "ProviderExhaustedEvent": {
+        "description": "A `provider.exhausted` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ProviderExhaustedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "provider.exhausted",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ProviderExhaustedEvent",
+        "type": "object"
+      },
+      "ProviderExhaustedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "remaining": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Remaining",
+            "type": "object"
+          },
+          "until": {
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "until",
+          "code",
+          "remaining"
+        ],
+        "title": "ProviderExhaustedPayload",
+        "type": "object"
+      },
       "QueueStatus": {
         "properties": {
           "max_concurrent": {
@@ -680,6 +2153,63 @@
           "poll_delay_s"
         ],
         "title": "QueueStatus",
+        "type": "object"
+      },
+      "RemediationStoppedEvent": {
+        "description": "A `remediation.stopped` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RemediationStoppedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "remediation.stopped",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "RemediationStoppedEvent",
+        "type": "object"
+      },
+      "RemediationStoppedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "issues"
+        ],
+        "title": "RemediationStoppedPayload",
         "type": "object"
       },
       "Report": {
@@ -851,6 +2381,152 @@
         "title": "Report",
         "type": "object"
       },
+      "ReportDraftedEvent": {
+        "description": "A `report.drafted` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReportDraftedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "report.drafted",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ReportDraftedEvent",
+        "type": "object"
+      },
+      "ReportDraftedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "origin": {
+            "enum": [
+              "ai",
+              "deterministic"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "origin"
+        ],
+        "title": "ReportDraftedPayload",
+        "type": "object"
+      },
+      "ReportFinalEvent": {
+        "description": "A `report.final` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReportFinalPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "report.final",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ReportFinalEvent",
+        "type": "object"
+      },
+      "ReportFinalPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "banned_hits": {
+            "title": "Banned Hits",
+            "type": "integer"
+          },
+          "critic_passes": {
+            "title": "Critic Passes",
+            "type": "integer"
+          },
+          "dropped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "origin": {
+            "enum": [
+              "ai",
+              "deterministic"
+            ],
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "origin",
+          "critic_passes",
+          "dropped",
+          "banned_hits"
+        ],
+        "title": "ReportFinalPayload",
+        "type": "object"
+      },
       "ReportFix": {
         "properties": {
           "attempts": {
@@ -1020,6 +2696,101 @@
         "title": "ReportResponse",
         "type": "object"
       },
+      "ReportRevisedEvent": {
+        "description": "A `report.revised` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReportRevisedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "report.revised",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ReportRevisedEvent",
+        "type": "object"
+      },
+      "ReportRevisedPayload": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "ReportRevisedPayload",
+        "type": "object"
+      },
+      "ReportWithheldEvent": {
+        "description": "A `report.withheld` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReportWithheldPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "report.withheld",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ReportWithheldEvent",
+        "type": "object"
+      },
+      "ReportWithheldPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ReportWithheldPayload",
+        "type": "object"
+      },
       "ScanCreate": {
         "properties": {
           "pages": {
@@ -1114,15 +2885,10 @@
         "title": "ScanCreated",
         "type": "object"
       },
-      "ScanEventOut": {
-        "description": "One live progress event (the data of a `scan_event` SSE frame).",
+      "ScanFailedEvent": {
+        "description": "A `scan.failed` event (the data of a `scan_event` SSE frame).",
         "properties": {
           "agent": {
-            "examples": [
-              "auditor",
-              "verifier",
-              "flow"
-            ],
             "title": "Agent",
             "type": "string"
           },
@@ -1131,9 +2897,7 @@
             "type": "integer"
           },
           "payload": {
-            "additionalProperties": true,
-            "title": "Payload",
-            "type": "object"
+            "$ref": "#/components/schemas/ScanFailedPayload"
           },
           "ts": {
             "format": "date-time",
@@ -1141,11 +2905,7 @@
             "type": "string"
           },
           "type": {
-            "examples": [
-              "tool.finished",
-              "verify.finished",
-              "scan.finished"
-            ],
+            "const": "scan.failed",
             "title": "Type",
             "type": "string"
           }
@@ -1157,7 +2917,127 @@
           "agent",
           "payload"
         ],
-        "title": "ScanEventOut",
+        "title": "ScanFailedEvent",
+        "type": "object"
+      },
+      "ScanFailedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ScanFailedPayload",
+        "type": "object"
+      },
+      "ScanFinishedEvent": {
+        "description": "A `scan.finished` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ScanFinishedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "scan.finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ScanFinishedEvent",
+        "type": "object"
+      },
+      "ScanFinishedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "clusters": {
+            "title": "Clusters",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "score_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score After"
+          },
+          "score_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Before"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "pages",
+          "clusters",
+          "selected",
+          "verified",
+          "tokens",
+          "seconds"
+        ],
+        "title": "ScanFinishedPayload",
         "type": "object"
       },
       "ScanPage": {
@@ -1187,6 +3067,65 @@
           "next_before"
         ],
         "title": "ScanPage",
+        "type": "object"
+      },
+      "ScanStartedEvent": {
+        "description": "A `scan.started` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ScanStartedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "scan.started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ScanStartedEvent",
+        "type": "object"
+      },
+      "ScanStartedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "ai": {
+            "title": "Ai",
+            "type": "boolean"
+          },
+          "page_budget": {
+            "title": "Page Budget",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "page_budget",
+          "ai"
+        ],
+        "title": "ScanStartedPayload",
         "type": "object"
       },
       "ScanSummary": {
@@ -1329,6 +3268,486 @@
         "title": "ScanSummary",
         "type": "object"
       },
+      "StepFinishedEvent": {
+        "description": "A `step.finished` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/StepFinishedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "step.finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "StepFinishedEvent",
+        "type": "object"
+      },
+      "StepFinishedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "seconds"
+        ],
+        "title": "StepFinishedPayload",
+        "type": "object"
+      },
+      "StepStartedEvent": {
+        "description": "A `step.started` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/StepStartedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "step.started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "StepStartedEvent",
+        "type": "object"
+      },
+      "StepStartedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "title": "StepStartedPayload",
+        "type": "object"
+      },
+      "ToolFailedEvent": {
+        "description": "A `tool.failed` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ToolFailedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "tool.failed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ToolFailedEvent",
+        "type": "object"
+      },
+      "ToolFailedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "tool"
+        ],
+        "title": "ToolFailedPayload",
+        "type": "object"
+      },
+      "ToolFinishedEvent": {
+        "description": "A `tool.finished` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ToolFinishedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "tool.finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ToolFinishedEvent",
+        "type": "object"
+      },
+      "ToolFinishedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidates"
+          },
+          "captured": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured"
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
+          },
+          "headings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headings"
+          },
+          "images": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images"
+          },
+          "issues": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues"
+          },
+          "needs_review": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Review"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "robots": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Robots"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          },
+          "stops": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stops"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "violations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Violations"
+          }
+        },
+        "required": [
+          "tool"
+        ],
+        "title": "ToolFinishedPayload",
+        "type": "object"
+      },
+      "ToolStartedEvent": {
+        "description": "A `tool.started` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ToolStartedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "tool.started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "ToolStartedEvent",
+        "type": "object"
+      },
+      "ToolStartedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool"
+        ],
+        "title": "ToolStartedPayload",
+        "type": "object"
+      },
+      "TriageSelectedEvent": {
+        "description": "A `triage.selected` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/TriageSelectedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "triage.selected",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "TriageSelectedEvent",
+        "type": "object"
+      },
+      "TriageSelectedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "selected": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected",
+            "type": "array"
+          }
+        },
+        "required": [
+          "selected",
+          "origin"
+        ],
+        "title": "TriageSelectedPayload",
+        "type": "object"
+      },
       "VerificationOut": {
         "properties": {
           "checks": {
@@ -1399,6 +3818,139 @@
           "evidence_urls"
         ],
         "title": "VerificationOut",
+        "type": "object"
+      },
+      "VerifyFinishedEvent": {
+        "description": "A `verify.finished` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/VerifyFinishedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "verify.finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "VerifyFinishedEvent",
+        "type": "object"
+      },
+      "VerifyFinishedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "integer"
+          },
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "before": {
+            "title": "Before",
+            "type": "integer"
+          },
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "string"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "rejected",
+              "needs_human"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cluster_id",
+          "attempt",
+          "status",
+          "before",
+          "after",
+          "new"
+        ],
+        "title": "VerifyFinishedPayload",
+        "type": "object"
+      },
+      "VerifyStartedEvent": {
+        "description": "A `verify.started` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/VerifyStartedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "verify.started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "VerifyStartedEvent",
+        "type": "object"
+      },
+      "VerifyStartedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cluster_id",
+          "attempt"
+        ],
+        "title": "VerifyStartedPayload",
         "type": "object"
       }
     },
@@ -1928,12 +4480,163 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ScanEventOut"
+                  "discriminator": {
+                    "mapping": {
+                      "agent.failed": "#/components/schemas/AgentFailedEvent",
+                      "agent.finished": "#/components/schemas/AgentFinishedEvent",
+                      "agent.started": "#/components/schemas/AgentStartedEvent",
+                      "ai.unavailable": "#/components/schemas/AiUnavailableEvent",
+                      "audit.final": "#/components/schemas/AuditFinalEvent",
+                      "budget.exceeded": "#/components/schemas/BudgetExceededEvent",
+                      "cluster.created": "#/components/schemas/ClusterCreatedEvent",
+                      "crawl.planned": "#/components/schemas/CrawlPlannedEvent",
+                      "critic.finished": "#/components/schemas/CriticFinishedEvent",
+                      "fix.needs_human": "#/components/schemas/FixNeedsHumanEvent",
+                      "fix.prepared": "#/components/schemas/FixPreparedEvent",
+                      "fix.proposed": "#/components/schemas/FixProposedEvent",
+                      "fix.retry": "#/components/schemas/FixRetryEvent",
+                      "llm.fallback": "#/components/schemas/LlmFallbackEvent",
+                      "llm.invalid_output": "#/components/schemas/LlmInvalidOutputEvent",
+                      "llm.unavailable": "#/components/schemas/LlmUnavailableEvent",
+                      "page.detected": "#/components/schemas/PageDetectedEvent",
+                      "page.not_audited": "#/components/schemas/PageNotAuditedEvent",
+                      "persist.failed": "#/components/schemas/PersistFailedEvent",
+                      "provider.exhausted": "#/components/schemas/ProviderExhaustedEvent",
+                      "remediation.stopped": "#/components/schemas/RemediationStoppedEvent",
+                      "report.drafted": "#/components/schemas/ReportDraftedEvent",
+                      "report.final": "#/components/schemas/ReportFinalEvent",
+                      "report.revised": "#/components/schemas/ReportRevisedEvent",
+                      "report.withheld": "#/components/schemas/ReportWithheldEvent",
+                      "scan.failed": "#/components/schemas/ScanFailedEvent",
+                      "scan.finished": "#/components/schemas/ScanFinishedEvent",
+                      "scan.started": "#/components/schemas/ScanStartedEvent",
+                      "step.finished": "#/components/schemas/StepFinishedEvent",
+                      "step.started": "#/components/schemas/StepStartedEvent",
+                      "tool.failed": "#/components/schemas/ToolFailedEvent",
+                      "tool.finished": "#/components/schemas/ToolFinishedEvent",
+                      "tool.started": "#/components/schemas/ToolStartedEvent",
+                      "triage.selected": "#/components/schemas/TriageSelectedEvent",
+                      "verify.finished": "#/components/schemas/VerifyFinishedEvent",
+                      "verify.started": "#/components/schemas/VerifyStartedEvent"
+                    },
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ScanStartedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScanFinishedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScanFailedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AiUnavailableEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BudgetExceededEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StepStartedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StepFinishedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ToolStartedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ToolFinishedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ToolFailedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CrawlPlannedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PageNotAuditedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PageDetectedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ClusterCreatedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TriageSelectedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FixPreparedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RemediationStoppedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FixNeedsHumanEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FixProposedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/VerifyStartedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/VerifyFinishedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FixRetryEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuditFinalEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReportDraftedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CriticFinishedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReportRevisedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReportWithheldEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReportFinalEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AgentStartedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AgentFinishedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AgentFailedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LlmInvalidOutputEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LlmUnavailableEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LlmFallbackEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProviderExhaustedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PersistFailedEvent"
+                    }
+                  ],
+                  "title": "Response 200 Scan Events Api Scans  Scan Id  Events Get"
                 }
               },
               "text/event-stream": {}
             },
-            "description": "text/event-stream. Each `scan_event` frame's data is one ScanEventOut; the stream closes with an `end` event once the scan has a final status. Reconnect with Last-Event-ID to resume."
+            "description": "text/event-stream. Each `scan_event` frame's data is one event, a union discriminated by `type` (payload schemas in models/events.py); the stream closes with an `end` event once the scan has a final status. Reconnect with Last-Event-ID to resume."
           },
           "401": {
             "content": {

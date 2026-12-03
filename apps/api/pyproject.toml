@@ -48,12 +48,13 @@ select = ["E", "F", "I", "UP", "B", "ASYNC", "S"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S104"]
+"tests_e2e/**" = ["S101", "S104"]
 
 [tool.pyright]
 pythonVersion = "3.12"
-include = ["janus", "tests"]
+include = ["janus", "tests", "tests_e2e"]
 typeCheckingMode = "strict"
-executionEnvironments = [{ root = "tests" }]
+executionEnvironments = [{ root = "tests" }, { root = "tests_e2e" }]
 reportMissingTypeStubs = false
 
 [tool.pytest.ini_options]
@@ -65,6 +66,7 @@ markers = [
     "browser: needs Chromium (run inside the Docker image)",
     "db: needs TEST_DATABASE_URL (compose `test-db` service, profile db)",
     "redis: needs TEST_REDIS_URL (compose `redis` service; tests use db 15 and flush it)",
+    "e2e: browser tests of the web app against the compose stack (scripts/e2e_web.sh)",
 ]
 filterwarnings = [
     # litellm 1.105 TypedDicts use ReadOnly; harmless, emitted on first Router call

@@ -10,7 +10,8 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
 `SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
  
 ## Current status
-- Milestone: **4 — API + queue + safety — DONE, merged into `main`** (DoD met 2026-12-02: `curl` created a scan, SSE streamed 72 live events and closed with `end: completed`, Last-Event-ID resumed; the 4th new anonymous scan in an hour got 429 with Retry-After — `scripts/dod_m4.sh`).
+- Milestone: **5 — Frontend — DONE, merged into `main`** (DoD met 2026-12-03: automated — a fixture scan started from the browser, watched live, fixes/report/needs-a-human tabs, share link opened by a fresh visitor, every page and tab axe-clean in light and dark (`scripts/e2e_web.sh`, 16 tests); manual — GitHub login → dashboard → sign out and Docker hot reload checked by the owner). Screenshots in `docs/screenshots/`.
+- Milestone 4 (API + queue + safety) DONE, merged into `main` (DoD 2026-12-02, `scripts/dod_m4.sh`).
 - Done (Milestones 1–2 + pre-Milestone-3 fixes): tools, fixtures 01–06 + mini-site, `cli raw`, migration + RLS check; CrewAI 1.15.47 ScanFlow through triage, LiteLLM layer (fallback chains, budgets, ledger, per-provider daily quotas, cassettes, `cli llm-check`), YAML agents with context validators, Postgres event sink. Details in docs/DECISIONS.md.
 - Done (Milestone 3, details in docs/DECISIONS.md):
   - Retry design: router loop (`scripts/loop_test.py`, crewai 1.15.47). Flow: `triage → prepare_fixes → author_fixes ⇄ verify_fixes → final_audit → write_report → honesty_check`.
@@ -33,16 +34,27 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Evidence: private Supabase Storage bucket `evidence`, uploaded per verify round, signed URLs on read, anonymous scans' screenshots purged after 7 days.
   - Supabase: session pooler (limit 15 clients: api 4 + worker 3 in compose), migrations 0001+0002 applied via `migrate`. Upstash only when deployed (`ARQ_POLL_DELAY_S=15` ≈ 177K of 500K commands/month idle); local Redis in compose.
   - Real-LLM end-to-end via the API (fixture 01, `LLM_NUM_RETRIES=0`): completed in 51 s, 7 requests (all Gemini Flash-Lite), score 31 → 96, 2 verified + 1 needs human, AI report, 0 banned phrases. Smoke evals unchanged (0.625 / 0.833, false_verify 0.0).
-- Next: **Milestone 5** (frontend, SPEC §13 Day 5): `npm run gen:api` from `apps/api/openapi.json`; EventSource on `/api/scans/{id}/events?slug=`.
+- Done (Milestone 5, details in docs/DECISIONS.md):
+  - Public failure text: every event and share-readable field carries `{code, message}` from `core/failures.py` (`describe_tool_error`, `describe_llm_error`), never exception text; `EVENT_TYPES` registry; `tests/test_event_leaks.py` (13 scenarios, every event type covered).
+  - Typed event payloads (`models/events.py`, strict in tests) exported to OpenAPI as a union discriminated by `type`; `cli scan --example` + `scripts/seed_examples.sh` (fixtures 01/03/04, replayed).
+  - `apps/web`: Next.js 16 + TS 5.9 + Tailwind 4 in the compose `web` service (node:24-alpine, node_modules/.next in volumes, webpack + polling hot reload; Turbopack does not see bind-mount changes). Only `NEXT_PUBLIC_*` + `API_INTERNAL_URL` reach the container; `lib/env-guard.ts` refuses secret keys.
+  - Data: generated `lib/api.ts` (drift test) + openapi-fetch; `ApiError` with code/Retry-After; browser calls refresh a rejected token once, then go anonymous; server calls via `API_INTERNAL_URL`. POST /api/scans always from the browser (per-IP rate limit).
+  - Auth: Supabase GitHub OAuth (`@supabase/ssr`): PKCE callback with same-origin `next`, POST sign-out, `proxy.ts` session refresh, `getClaims()` on the server; redirects use the request Host.
+  - Pages: landing (form, examples, Audit → Fix → Prove, honest limits), `/scan/[id]` (SSE hook with dedupe/resume, pure reducer, React Flow graph with an aria-hidden non-focusable canvas + hidden text list, step-grouped timeline, score card, batched polite live region, queue banner), result tabs (issues, side-by-side diffs with verdicts/checks/evidence, report, needs a human), `/r/[slug]`, `/dashboard`, `/how-it-works` (eval table from `evals/results/latest.json`).
+  - Tests: Vitest 100 (reducer, wording for every event type, announcer, SSE hook, form errors, diff/tabs, env guard, banned phrases in all UI copy); Python e2e 16 (`apps/api/tests_e2e`, axe on every page and tab in both themes, graph read once, keyboard, share link, rate-limit alert, reduced motion).
+- Next: **Milestone 6** (SPEC §13 Day 6): CI (lint, typecheck, unit tests, smoke evals, web tests), Langfuse traces, deploy (Vercel + backend host), real example scans; record the remaining free-tier limits.
 - Known issues / open questions:
   - Flash-Lite as Fix Author sometimes declines fixable work (W3C BAD: removing 14 `onfocus="blur()"` handlers, which fixture 06 shows it can do). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
   - The gate skips id-style `#selectors` and URLs inside text; class selectors (`.ada-compliant`) in prose are still scanned.
   - The request budget counts logical calls (including validation retries) but not LiteLLM's internal HTTP retries; real runs use `LLM_NUM_RETRIES=0`.
-  - Fixture 05 has fix expectations but no recorded cassettes.
+  - Fixture 05 has fix expectations but no recorded cassettes. The mini-site's crawl-planner cassette no longer matches its request, so dev examples are fixtures 01/03/04 only.
+  - Fix quality (seen in the UI): wrapping a field in a `<label>` that repeats text already shown nearby (fixture 01 "Topic") verifies, because no check looks for duplicated visible text.
+  - The signed-in dashboard is not covered by automated tests (a Supabase session cannot be minted safely in tests); it was checked by hand for Milestone 5.
+  - Hot reload in Docker uses webpack polling (~2–4 s); Turbopack does not reload through the Windows bind mount. ESLint is pinned to 9 (deprecated upstream) and TypeScript to 5.9 until `eslint-config-next`/`openapi-typescript` support newer.
+  - `scripts/e2e_web.sh` and `scripts/seed_examples.sh` write to the Supabase project in `.env` (like `dod_m4.sh`).
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
   - Free-tier limits recorded so far: Upstash, Supabase session pooler. Still to record: Supabase DB/Storage quotas, Langfuse, the backend host (Day 6).
   - test-db outlives a test run: API/worker tests use unique URLs and the worker e2e test fails other tests' leftover queued/running rows first. `docker compose --profile db down` resets it.
-  - `scan.failed` / `persist.failed` now carry `{code, message}` only (`core/failures.py`), but other progress events (page load errors, agent failures, verify errors) still include short exception summaries like `TimeoutError: …`; sanitize them before the public UI shows them.
   - Dev disk is nearly full (C: ~3 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)
 - **Frontend:** `apps/web`
@@ -61,7 +73,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
 ## Commands
 ```bash
 # Full local stack (preferred — dev machine is Windows)
-docker compose up --build                    # api :8000 (/healthz), worker, redis :6379, fixtures :8080, mini-site :8081
+docker compose up --build                    # web :3000, api :8000 (/healthz), worker, redis :6379, fixtures :8080, mini-site :8081
 docker compose build api                     # rebuild after changing pyproject.toml/uv.lock
 
 # Backend — run inside the container: docker compose run --rm api <command>
@@ -109,11 +121,19 @@ bash scripts/dod_m4.sh
 # Validate migrations + RLS against a throwaway Postgres
 docker compose --profile tools run --rm migrations-check
  
-# Frontend (inside apps/web)
-npm install
-npm run dev
-npm run lint && npm run typecheck && npm test
-npm run gen:api        # regenerate TS types from the FastAPI OpenAPI schema
+# Frontend (apps/web) — runs in the compose `web` service (http://localhost:3000)
+bash scripts/check_disk.sh                   # free space on C: (host); run before npm ci / docker build
+docker compose run --rm --no-deps web npm ci # once, and after package.json changes (node_modules volume)
+docker compose up -d web                     # dev server, webpack + polling hot reload
+docker compose exec web npm run lint         # also: npm run typecheck, npm test (Vitest)
+docker compose exec web npm run gen:api      # regenerate lib/api.ts from apps/api/openapi.json (drift test)
+#   host alternative: cd apps/web && npm ci && API_INTERNAL_URL=http://localhost:8000 npm run dev
+
+# Web e2e + axe (Python Playwright in the api image; replayed LLM, scan cache off, 16 tests)
+bash scripts/e2e_web.sh [pytest args]
+
+# Dev example scans for the landing page (fixtures 01/03/04, replayed LLM)
+bash scripts/seed_examples.sh
  
 # Evals (in the container; results in evals/results/latest.json)
 uv run python /evals/run_evals.py --smoke     # fixtures 01/03/04 from cassettes, no LLM cost

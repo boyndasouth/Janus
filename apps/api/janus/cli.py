@@ -148,8 +148,10 @@ async def scan_command(
     use_llm: bool,
     progress: EventSink | None,
     fix: bool = True,
+    example: bool = False,
 ) -> ScanState:
-    """run_scan, plus the scans row and scan_events rows when DATABASE_URL is set."""
+    """run_scan, plus the scans row and scan_events rows when DATABASE_URL is set.
+    `example` marks the row for GET /api/examples (needs DATABASE_URL)."""
     sinks = [progress] if progress else []
     if not settings.database_url:
         set_event_sink(fanout_sink(*sinks) if sinks else None)
@@ -163,7 +165,9 @@ async def scan_command(
         )
     pool = await create_pool(settings)
     try:
-        await create_scan(pool, scan_id=scan_id, start_url=url, page_budget=page_budget)
+        await create_scan(
+            pool, scan_id=scan_id, start_url=url, page_budget=page_budget, is_example=example
+        )
         set_event_sink(fanout_sink(*sinks, PostgresEventSink(pool)))
         return await run_persisted_scan(
             url,
@@ -202,6 +206,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-fix", action="store_true", help="Stop after triage (no fixes; template report)."
     )
     scan.add_argument("--quiet", action="store_true", help="Do not print progress events.")
+    scan.add_argument(
+        "--example",
+        action="store_true",
+        help="Save as an example scan for the landing page (needs DATABASE_URL).",
+    )
     check = sub.add_parser("llm-check", help="1-token smoke test of every configured model.")
     check.add_argument("--only", help="Check only models whose name contains this text.")
     args = parser.parse_args(argv)
@@ -213,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "scan" and not 1 <= args.pages <= settings.page_budget_auth:
         parser.error(f"--pages must be between 1 and {settings.page_budget_auth}")
+    if args.command == "scan" and args.example and not settings.database_url:
+        parser.error("--example needs DATABASE_URL (example scans are stored rows)")
     progress = None if args.quiet else _stderr_sink(sys.stderr)
     set_event_sink(progress)
     scan_id = str(uuid.uuid4())
@@ -232,6 +243,7 @@ def main(argv: list[str] | None = None) -> int:
                     use_llm=not args.no_llm,
                     progress=progress,
                     fix=not args.no_fix,
+                    example=args.example,
                 )
             )
             print(

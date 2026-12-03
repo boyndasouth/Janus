@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from janus.core.events import EVENT_TYPES
+from janus.models.events import FRAMES, PAYLOADS
 from janus.openapi import openapi_schema, render
 
 SCHEMA_FILE = Path(__file__).resolve().parent.parent / "openapi.json"
@@ -37,11 +39,20 @@ def test_frontend_types_are_exported() -> None:
     expected = {
         "ScanCreate", "ScanCreated", "ScanSummary", "ScanPage", "QueueStatus", "IssuesResponse",
         "ClusterOut", "ProposalOut", "VerificationOut", "ReportResponse", "Report",
-        "ScanEventOut", "Health",
+        "Health",
     }  # fmt: skip
     assert expected <= set(schemas)
     paths = openapi_schema()["paths"]
-    assert (
-        "text/event-stream"
-        in paths["/api/scans/{scan_id}/events"]["get"]["responses"]["200"]["content"]
-    )
+    content = paths["/api/scans/{scan_id}/events"]["get"]["responses"]["200"]["content"]
+    assert "text/event-stream" in content
+    # every event type has a frame schema, and the union is discriminated by `type`
+    union = content["application/json"]["schema"]
+    assert union["discriminator"]["propertyName"] == "type"
+    assert set(union["discriminator"]["mapping"]) == set(EVENT_TYPES)
+    for ref in union["discriminator"]["mapping"].values():
+        assert ref.rsplit("/", 1)[1] in schemas
+
+
+def test_every_event_type_has_a_payload_schema() -> None:
+    assert set(PAYLOADS) == EVENT_TYPES
+    assert len({f.__name__ for f in FRAMES}) == len(PAYLOADS)  # no two frames share a name
