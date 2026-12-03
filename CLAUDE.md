@@ -10,7 +10,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
 `SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
  
 ## Current status
-- Milestone: **4 — API + queue + safety — DONE on branch `milestone-4`** (not merged; DoD met 2026-12-02: `curl` created a scan, SSE streamed 72 live events and closed with `end: completed`, Last-Event-ID resumed; the 4th new anonymous scan in an hour got 429 with Retry-After — `scripts/dod_m4.sh`). Milestone 3 is merged into `main`.
+- Milestone: **4 — API + queue + safety — DONE, merged into `main`** (DoD met 2026-12-02: `curl` created a scan, SSE streamed 72 live events and closed with `end: completed`, Last-Event-ID resumed; the 4th new anonymous scan in an hour got 429 with Retry-After — `scripts/dod_m4.sh`).
 - Done (Milestones 1–2 + pre-Milestone-3 fixes): tools, fixtures 01–06 + mini-site, `cli raw`, migration + RLS check; CrewAI 1.15.47 ScanFlow through triage, LiteLLM layer (fallback chains, budgets, ledger, per-provider daily quotas, cassettes, `cli llm-check`), YAML agents with context validators, Postgres event sink. Details in docs/DECISIONS.md.
 - Done (Milestone 3, details in docs/DECISIONS.md):
   - Retry design: router loop (`scripts/loop_test.py`, crewai 1.15.47). Flow: `triage → prepare_fixes → author_fixes ⇄ verify_fixes → final_audit → write_report → honesty_check`.
@@ -28,6 +28,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Safety: SSRF at the API boundary (and again in the worker), pages 5 anon / 15 signed in, 24 h URL cache (own or anonymous scans only, free), Redis sliding-log rate limits 3/h per salted IP hash and 10/h per user (fail closed), queue depth cap, queue position + `estimated_start_seconds`.
   - Worker (`janus/worker.py`, arq 0.28): job id = scan id, `WORKER_MAX_JOBS` 1, timeout = MAX_SCAN_SECONDS + grace, never retried (a crash's second try only marks the scan failed), heartbeat + startup reconciler (stale running → failed, orphaned queued → re-enqueued), daily evidence retention.
   - SSE (`core/sse.py`, `routes/events.py`): `scan_events` tail by id cursor, Last-Event-ID / `since_id`, heartbeats, `end` event on the scan's final status.
+  - Failures (`core/failures.py`): `scan.failed` payload `{code, message}` (`url_rejected`, `internal`, `stopped`, `worker_restarted`, `worker_unresponsive`), same message as the row's `error`; exception details in server logs only.
   - Persistence (`core/persist.py`, `scan_runner.py`, migration 0002): pages, clusters, proposals, verifications, report, scores written after every flow step (idempotent upserts) + a final sync; CLI and worker share `run_persisted_scan`.
   - Evidence: private Supabase Storage bucket `evidence`, uploaded per verify round, signed URLs on read, anonymous scans' screenshots purged after 7 days.
   - Supabase: session pooler (limit 15 clients: api 4 + worker 3 in compose), migrations 0001+0002 applied via `migrate`. Upstash only when deployed (`ARQ_POLL_DELAY_S=15` ≈ 177K of 500K commands/month idle); local Redis in compose.
@@ -41,7 +42,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
   - Free-tier limits recorded so far: Upstash, Supabase session pooler. Still to record: Supabase DB/Storage quotas, Langfuse, the backend host (Day 6).
   - test-db outlives a test run: API/worker tests use unique URLs and the worker e2e test fails other tests' leftover queued/running rows first. `docker compose --profile db down` resets it.
-  - The `scan.failed` event still carries exception text (pre-M4 behaviour); the scan row's `error` is plain.
+  - `scan.failed` / `persist.failed` now carry `{code, message}` only (`core/failures.py`), but other progress events (page load errors, agent failures, verify errors) still include short exception summaries like `TimeoutError: …`; sanitize them before the public UI shows them.
   - Dev disk is nearly full (C: ~3 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)
 - **Frontend:** `apps/web`
