@@ -826,3 +826,30 @@ loop inside one `remediate` step.
   `scripts/seed_examples.sh` seeds fixtures 01/03/04 with replayed LLM responses. The mini-site
   is left out: its crawl-planner cassette no longer matches the request (re-recording would use
   quota). Day 6 replaces these with real example sites.
+
+### Web scaffold (apps/web)
+- Pinned: Next.js 16.5.0, React 19.3.1, TypeScript **5.9.3** (TS 7.0 and 6.0 are out of range:
+  `openapi-typescript` 7.13 peers `typescript ^5`, `eslint-config-next` 16.5 `<6.1`), ESLint
+  **9.39.5** (eslint-plugin-react/import/jsx-a11y do not declare ESLint 10 yet; 9 is marked
+  deprecated upstream), Tailwind 4.3.5 (CSS-configured), Vitest 5.1.2, jsdom 31, Node 24
+  (`node:24-alpine`).
+- Dependencies (approved lean set + jsdiff, using a subset): `@xyflow/react`, `@supabase/ssr`
+  + `@supabase/supabase-js`, `openapi-fetch` + `openapi-typescript`, `diff` (jsdiff),
+  `@radix-ui/react-tabs` (only this Radix primitive, not the `radix-ui` bundle); tests:
+  vitest, @testing-library/react + dom + user-event, jsdom. Not used: lucide-react (a few inline
+  SVG icons instead), class-variance-authority, tailwind-merge, clsx (a 3-line `cx` helper),
+  @vitejs/plugin-react (Vitest transforms JSX itself). node_modules: ~530 MB in a Docker volume.
+- **Dev server in Docker, webpack + polling.** The Windows bind mount delivers no file events
+  to the container. Turbopack (Next 16's default) did not reload, neither plain nor with
+  `watchOptions.pollIntervalMs`. `next dev --webpack` with `WATCHPACK_POLLING=true` and
+  `watchOptions.pollIntervalMs` (from `NEXT_WATCH_POLL_MS`, compose only) reloads in ~2-4 s.
+  Next's docs call polling a last resort and prefer running on the host; we stay in Docker for
+  rule 11, for the same TLS-reset-prone host networking as `uv`, and so the server can reach
+  `http://api:8000`. Host `npm run dev` still works (native events, Turbopack).
+- Env: compose passes only the three `NEXT_PUBLIC_*` values (interpolated from the root
+  `.env`), `API_INTERNAL_URL=http://api:8000` and `EVALS_RESULTS_PATH`; no `env_file`, so the
+  Supabase secret key never enters the web container. `lib/env-guard.ts` (run from
+  `next.config.ts`) refuses to start when a NEXT_PUBLIC_ value is an `sb_secret_` key or a
+  service_role JWT, or when the secret key is present at all.
+- `next dev` writes AGENTS.md agent rules; disabled (`agentRules: false`,
+  `experimental.agentUpgrade: false`). Next 16 ships its docs in `node_modules/next/dist/docs`.
