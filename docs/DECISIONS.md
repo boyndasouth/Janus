@@ -1043,3 +1043,19 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **Plan:** 50k units/month, where units are traces + observations + scores. 30 days of data access. 2 users.
 - **Per-scan cost:** a one-page scan is about 32 units (1 trace + 31 observations). A 5-page scan adds about 4 tool spans per page plus more agent and LLM spans, so about 80–100 units.
 - **What that buys:** roughly 500–1,500 scans a month, more than the scan rate limits allow a demo. If needed, `TRACE_SAMPLE_RATE` lowers it without code changes.
+
+### Production guard, health and keepalive
+- **`APP_ENV=production`:** `assert_production_ready` runs when the app is created and when the worker settings load. The process refuses to start when any of these holds:
+  - `SSRF_DEV_ALLOW_HOSTS` is set
+  - `IP_HASH_SALT` is empty
+  - `TRUSTED_PROXY_HOPS` is under 1
+  - `CORS_ALLOWED_ORIGINS` is empty, `*`, or a local origin
+  - `LLM_CASSETTE_MODE` is not off
+  - `DATABASE_URL` or `REDIS_URL` is missing
+
+  The error names the settings, never their values.
+- **Worker health:** `WORKER_HEALTH_CHECK_S` (default 60) sets arq's `health_check_interval`; it was 3600. The prod healthcheck is `arq janus.worker.WorkerSettings --check`, which reads that key. With Redis on the VM this costs nothing. On Upstash, set it back to 3600: about 86K extra commands a month at 60 s.
+- **`/healthz` reads `public.scans`** (`select exists (…)`) instead of `select 1`, so the daily keepalive is real database activity.
+- **`.github/workflows/keepalive.yml`:** a daily 06:17 UTC GET of `https://$JANUS_HOST/healthz` that fails unless db and redis are `ok`. `JANUS_HOST` is a repository variable, not a secret. The workflow does nothing until it's set.
+- **Quota exhaustion:** with every provider out of daily quota, a scan still finishes `completed`, with `ai_unavailable` and `quota_exhausted` set, baseline clusters and the deterministic report (new flow test). `partial` stays reserved for budget stops and pages that weren't audited.
+- **Spoofed `X-Forwarded-For`:** an API test sends 4 anonymous scans with random left-hand entries and the same appended entry. The 4th still gets 429.

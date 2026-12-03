@@ -15,6 +15,7 @@ from janus.routes.deps import ResourcesDep
 router = APIRouter(tags=["health"])
 log = logging.getLogger(__name__)
 _CHECK_TIMEOUT_S = 3.0
+_DB_CHECK = "select exists (select 1 from public.scans limit 1)"
 
 
 async def _check(target: Any, what: str) -> ComponentStatus:
@@ -22,7 +23,9 @@ async def _check(target: Any, what: str) -> ComponentStatus:
         return "not_configured"
     try:
         if what == "db":
-            await asyncio.wait_for(target.fetchval("select 1"), _CHECK_TIMEOUT_S)
+            # a real table read, so the daily keepalive counts as database activity
+            # (free Supabase projects pause after a week without it)
+            await asyncio.wait_for(target.fetchval(_DB_CHECK), _CHECK_TIMEOUT_S)
         else:
             await asyncio.wait_for(target.ping(), _CHECK_TIMEOUT_S)
     except Exception as exc:  # noqa: BLE001 - any failure means "down" for a health probe

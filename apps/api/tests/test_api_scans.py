@@ -410,3 +410,21 @@ def test_estimate_start_seconds() -> None:
     assert (
         estimate(position=1, snapshot=overdue, slots=1, default_duration_s=300, poll_delay_s=1) == 1
     )
+
+
+async def test_spoofed_forwarded_for_does_not_dodge_the_rate_limit(
+    db_pool: Any, redis_client: Any
+) -> None:
+    """Behind one trusted proxy only the entry it appended counts; whatever a client puts to
+    the left is ignored."""
+    ip = new_ip()
+    async with api(db_pool, redis_client) as (client, _):
+        codes = [
+            (
+                await client.post(
+                    "/api/scans", json={"url": new_url()}, headers=anon(f"{new_ip()}, {ip}")
+                )
+            ).status_code
+            for _ in range(4)
+        ]
+    assert codes == [201, 201, 201, 429]

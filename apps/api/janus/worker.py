@@ -30,7 +30,7 @@ from arq import cron
 from arq.jobs import Job, JobStatus
 from arq.worker import func
 
-from janus.core.config import Settings, get_settings
+from janus.core.config import Settings, assert_production_ready, get_settings
 from janus.core.db import PostgresEventSink, create_pool
 from janus.core.events import ScanEvent, emit_event, fanout_sink, set_event_sink
 from janus.core.failures import WORKER_RESTARTED, WORKER_UNRESPONSIVE
@@ -227,7 +227,7 @@ def worker_options(settings: Settings) -> dict[str, Any]:
         "max_jobs": settings.worker_max_jobs,
         "job_timeout": job_timeout,
         "poll_delay": settings.arq_poll_delay_s,
-        "health_check_interval": 3600,
+        "health_check_interval": settings.worker_health_check_s,
         "keep_result": 60,
         # A cancelled job (timeout, shutdown) is failed, not re-queued: no scan runs twice.
         "retry_jobs": False,
@@ -236,6 +236,7 @@ def worker_options(settings: Settings) -> dict[str, Any]:
 
 def _worker_settings() -> type:
     settings = get_settings()
+    assert_production_ready(settings)
     options = worker_options(settings) | {"redis_settings": redis_settings(settings)}
     return type("WorkerSettings", (), options)
 

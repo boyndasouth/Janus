@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from janus.core.auth import JwtVerifier
-from janus.core.config import Settings, get_settings
+from janus.core.config import Settings, assert_production_ready, get_settings
 from janus.core.db import create_pool
 from janus.core.errors import install_error_handlers
 from janus.core.queue import redis_settings
@@ -80,6 +80,7 @@ def _use_error_body_for_validation(app: FastAPI) -> None:
 
 def create_app(settings: Settings | None = None, *, resources: Resources | None = None) -> FastAPI:
     settings = settings or (resources.settings if resources else get_settings())
+    assert_production_ready(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:

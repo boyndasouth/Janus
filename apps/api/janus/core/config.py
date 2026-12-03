@@ -195,6 +195,13 @@ class Settings(BaseSettings):
     sse_max_seconds: float = 900.0
     sse_batch_size: int = 200
 
+    # Deployment
+    app_env: Literal["development", "production"] = "development"
+    """production: the api and worker refuse to start with dev-only settings
+    (`production_problems`)."""
+    worker_health_check_s: int = Field(default=60, ge=10)
+    """arq writes a health key this often; `arq … --check` (the prod healthcheck) reads it."""
+
     # Observability (Langfuse over OTLP/HTTP; off unless all three are set)
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
@@ -291,6 +298,38 @@ def _zone(name: str) -> None:
         ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise ValueError(f"unknown time zone {name!r}") from exc
+
+
+_LOCAL_ORIGIN = ("localhost", "127.0.0.1", "0.0.0.0", "[::1]")  # noqa: S104 (a pattern, not a bind)
+
+
+def production_problems(settings: Settings) -> list[str]:
+    """Settings that are fine in development but unsafe in production (names only, no values)."""
+    problems: list[str] = []
+    if settings.ssrf_dev_allow_hosts:
+        problems.append("SSRF_DEV_ALLOW_HOSTS must be empty (it skips SSRF checks)")
+    if not settings.ip_hash_salt:
+        problems.append("IP_HASH_SALT must be set (anonymous rate-limit keys)")
+    if settings.trusted_proxy_hops < 1:
+        problems.append("TRUSTED_PROXY_HOPS must count the reverse proxy (at least 1)")
+    if any(o == "*" or any(h in o for h in _LOCAL_ORIGIN) for o in settings.cors_allowed_origins):
+        problems.append("CORS_ALLOWED_ORIGINS must list only the public web origin(s)")
+    if not settings.cors_allowed_origins:
+        problems.append("CORS_ALLOWED_ORIGINS must list the public web origin")
+    if settings.llm_cassette_mode != "off":
+        problems.append("LLM_CASSETTE_MODE must be off")
+    if not settings.database_url or not settings.redis_url:
+        problems.append("DATABASE_URL and REDIS_URL must be set")
+    return problems
+
+
+def assert_production_ready(settings: Settings) -> None:
+    """Raise at startup when APP_ENV=production and a dev-only setting is present."""
+    if settings.app_env != "production":
+        return
+    problems = production_problems(settings)
+    if problems:
+        raise RuntimeError("refusing to start in production: " + "; ".join(problems))
 
 
 @lru_cache

@@ -1,0 +1,27 @@
+# Daily /healthz call. /healthz reads the scans table, so the free Supabase prod project sees
+# database activity and is not paused (free projects pause after ~1 week without it).
+# Does nothing until the repository variable JANUS_HOST (the API host, e.g.
+# janus-yourname.duckdns.org) is set: Settings → Secrets and variables → Actions → Variables.
+# A failed run (GitHub emails the owner) means: check the VM (`docker compose ps`) and Supabase.
+name: keepalive
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  healthz:
+    if: ${{ vars.JANUS_HOST != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: GET /healthz (db and redis must be ok)
+        env:
+          HOST: ${{ vars.JANUS_HOST }}
+        run: |
+          body=$(curl -fsS --retry 3 --retry-delay 20 --max-time 20 "https://${HOST}/healthz")
+          echo "$body"
+          python3 -c 'import json,sys; h=json.loads(sys.argv[1]); sys.exit(0 if h.get("db")=="ok" and h.get("redis")=="ok" else 1)' "$body"

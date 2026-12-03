@@ -608,6 +608,28 @@ def quota_settings(tool_settings: Settings) -> Settings:
 
 
 @pytest.mark.browser
+async def test_every_quota_exhausted_still_gives_a_scan_with_a_report(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    """The demo must keep working when every provider is out of daily quota: deterministic
+    findings, a code-built report and a plain note that AI steps were skipped."""
+    settings = quota_settings(tool_settings)
+    state = await run_scan(
+        f"{fixture_base_url}/04-div-button-images.html",
+        settings=settings,
+        page_budget=1,
+        emit=Events(),
+        router=QuotaRouter(settings, {"gemini", "groq", "openrouter"}),
+    )
+    assert state.quota_exhausted
+    # AI was never available: a finished deterministic scan, not a budget stop
+    assert scan_status(state) == "completed" and state.ai_unavailable
+    assert state.clusters and all(c.origin == "baseline" for c in state.clusters)
+    assert state.report is not None and state.report.origin == "deterministic"
+    assert "AI analysis unavailable" in render_scan(state)
+
+
+@pytest.mark.browser
 async def test_exhausted_primary_continues_on_fallbacks(
     fixture_base_url: str, tool_settings: Settings
 ) -> None:
