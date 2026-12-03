@@ -102,7 +102,7 @@ async def test_worker_runs_a_queued_scan_end_to_end(
         handle_signals=False,
     )
     await worker.main()
-    await worker.close()
+    await options["on_shutdown"](worker.ctx)  # not worker.close(): the fixture owns the redis pool
 
     assert worker.jobs_complete == 1 and worker.jobs_failed == 0
     row = await _row(db_pool, scan_id)

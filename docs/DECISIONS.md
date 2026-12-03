@@ -741,3 +741,18 @@ loop inside one `remediate` step.
   text goes to logs and the `scan.failed` event, not the scan row.
 - Local evidence copies are deleted after the job when Storage is configured. Evidence
   retention runs daily at 03:17 (arq cron).
+
+### SSE (`core/sse.py`, `routes/events.py`)
+- `StreamingResponse` (no sse-starlette). Frames: `retry: 3000`, then `id/event: scan_event/data`
+  per `scan_events` row, `: ping` every `SSE_HEARTBEAT_S` of silence, and finally
+  `event: end` with the scan's status.
+- Cursor = max(`Last-Event-ID`, `?since_id=`); reads `id > cursor` in batches of
+  `SSE_BATCH_SIZE` (a full batch is re-read at once, otherwise wait `SSE_POLL_S`). No connection
+  is held between polls.
+- The stream closes on the scan's **final row status**, not on the `scan.finished` event: the
+  worker writes the last results and the status just after that event, so `end` means the
+  results are complete. One more read after the final status drains late rows.
+- `SSE_MAX_SECONDS` (900) closes without `end`; EventSource reconnects with Last-Event-ID.
+- Access is the same owner-or-slug rule; EventSource cannot send headers, so the frontend uses
+  `?slug=` (an owner's scan also has a slug).
+- OpenAPI documents the frame data as `ScanEventOut`, so the frontend gets a generated type.

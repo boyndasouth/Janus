@@ -4,7 +4,7 @@ generated from the OpenAPI schema these produce (apps/api/openapi.json)."""
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -145,3 +145,13 @@ class IssuesResponse(BaseModel):
 class ReportResponse(BaseModel):
     report: Report
     critic_passes: int
+
+
+class ScanEventOut(BaseModel):
+    """One live progress event (the data of a `scan_event` SSE frame)."""
+
+    id: int
+    ts: datetime
+    type: str = Field(examples=["tool.finished", "verify.finished", "scan.finished"])
+    agent: str = Field(examples=["auditor", "verifier", "flow"])
+    payload: dict[str, Any]
