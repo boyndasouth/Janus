@@ -25,14 +25,14 @@ pages:
         selector: "#email"
         wcag_sc: ["4.1.2"]
         impact: critical
-        fix: { expect: verified, reason: "wrap the input in a label or aria-labelledby the visible text" }
+        fix: { expect: verified, reason: "turn the visible text into <label for> (or aria-labelledby it); wrapping would repeat it" }
       - id: f01-topic-no-name
         detector: axe
         rule: select-name
         selector: "#topic"
         wcag_sc: ["4.1.2"]
         impact: critical
-        fix: { expect: verified, reason: "wrap the select in a label or aria-labelledby the visible text" }
+        fix: { expect: verified, reason: "turn the visible text into <label for> (or aria-labelledby it); wrapping would repeat it" }
       - id: f01-icon-button-no-name
         detector: axe
         rule: button-name
@@ -249,3 +249,33 @@ pages:
         fix: { expect: verified, reason: "aria-label on the link (wording to confirm)" }
     must_not_flag:
       - { detector: axe, rule: link-name, selector: "#help-link", reason: "has aria-label" }
+
+  08-label-duplicates.html:
+    description: Label fixes that would repeat visible text (the M5 duplicated-label gap)
+    issues:
+      - id: f08-city-hint
+        detector: axe
+        rule: select-name
+        selector: "#city"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        notes: wrapping #city in <label>City …</label> leaves the hint visible; the Verifier rejects it
+        fix: { expect: verified, reason: "the hint becomes <label for=\"city\">" }
+      - id: f08-postcode-no-id
+        detector: axe
+        rule: label
+        selector: "input[type=\"text\"]"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        notes: needs an id on the input plus <label for> (an html fix with an attr edit), or aria-labelledby
+        fix: { expect: verified, reason: "the hint becomes the label of the input" }
+      - id: f08-age-no-text
+        detector: axe
+        rule: label
+        selector: "#age"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        notes: no visible text beside it, so wrapping in a label is the right fix (wording to confirm)
+        fix: { expect: verified, reason: "wrap the input in a label" }
+    must_not_flag:
+      - { detector: axe, rule: label, selector: "#email8", reason: "has <label for>" }

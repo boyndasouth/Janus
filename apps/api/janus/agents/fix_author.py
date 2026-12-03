@@ -37,13 +37,33 @@ class FixRequest:
     previous: Attempt | None = None
 
 
+def editable_snapshots(snapshots: list[ElementSnapshot]) -> dict[tuple[int, str], ElementSnapshot]:
+    """The elements a fix may edit: patchable targets plus the visible text beside a form
+    control (shown as full elements, so it can become a <label for>)."""
+    out = {(s.page_index, s.selector): s for s in snapshots if s.patchable}
+    for snap in list(out.values()):
+        for src in snap.label_sources:
+            out.setdefault(
+                (snap.page_index, src.selector),
+                ElementSnapshot(
+                    page_index=snap.page_index,
+                    selector=src.selector,
+                    matches=1,
+                    outer_html=src.outer_html,
+                    complete=True,
+                    parent_tag=snap.parent_tag,
+                ),
+            )
+    return out
+
+
 def fix_context(requests: list[FixRequest], settings: Settings) -> FixContext:
     return FixContext(
         clusters={
             r.cluster.id: ClusterFixContext(
                 cluster_id=r.cluster.id,
                 patch_types=frozenset(r.plan.patch_types),
-                snapshots={(s.page_index, s.selector): s for s in r.snapshots if s.patchable},
+                snapshots=editable_snapshots(r.snapshots),
                 alt_values={(i.page_index, i.selector): i.alt for i in r.images},
             )
             for r in requests
@@ -64,6 +84,10 @@ def _snapshot_lines(snap: ElementSnapshot) -> list[str]:
         lines.append(f"  parent: {snap.parent_tag}")
     if snap.context_text:
         lines.append(f"  nearby text: {snap.context_text}")
+    for src in snap.label_sources:
+        lines.append(
+            f"  visible text beside it (full element, editable): {src.selector} | {src.outer_html}"
+        )
     styles = "; ".join(f"{k}: {v}" for k, v in snap.styles.items() if v)
     if styles:
         lines.append(f"  computed styles: {styles}")

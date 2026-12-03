@@ -24,7 +24,7 @@ from janus.agents.fixability import (
     plan_cluster,
 )
 from janus.models.agents import IssueCluster
-from janus.models.dom import ElementSnapshot
+from janus.models.dom import ElementSnapshot, LabelSource
 from janus.models.evidence import EvidenceItem
 from janus.models.remediation import FixAuthorOutput
 
@@ -80,10 +80,71 @@ def errors_for(out: FixAuthorOutput, ctx: FixContext) -> str:
 # ---- label fixes -------------------------------------------------------------------------
 
 
-def test_wrapping_label_is_valid() -> None:
-    ctx = context(snap("#email", EMAIL, context="Email"))
+HINT = '<span class="hint">Email</span>'
+HINT_SEL = "form > div:nth-of-type(2) > span"
+
+
+def email_with_hint() -> ElementSnapshot:
+    return snap(
+        "#email", EMAIL, context="Email",
+        label_sources=[LabelSource(selector=HINT_SEL, text="Email", outer_html=HINT)],
+    )  # fmt: skip
+
+
+def hint_context(*snaps: ElementSnapshot) -> FixContext:
+    """Like the Fix Author's context: the hint beside the control is editable too."""
+    from janus.agents.fix_author import editable_snapshots
+
+    cluster = ClusterFixContext(
+        cluster_id="c1", patch_types=frozenset({"html", "attr"}),
+        snapshots=editable_snapshots(list(snaps)),
+    )  # fmt: skip
+    return FixContext(clusters={"c1": cluster}, max_diff_chars=600, max_css_chars=800)
+
+
+def test_wrapping_label_is_valid_without_visible_text_beside_it() -> None:
+    ctx = context(snap("#email", EMAIL, context="Contact details"))
     out = fix("html", **html("#email", '<label>Email <input id="email" type="email"></label>'))
     assert validate_output(out, ctx) == []
+
+
+def test_wrapping_label_that_repeats_visible_text_is_rejected() -> None:
+    ctx = hint_context(email_with_hint())
+    out = fix("html", **html("#email", '<label>Email: <input id="email" type="email"></label>'))
+    errors = errors_for(out, ctx)
+    assert "repeats visible text" in errors and HINT_SEL in errors and "label for" in errors
+
+
+def test_turning_visible_text_into_label_for_is_valid() -> None:
+    ctx = hint_context(email_with_hint())
+    out = fix("html", **html(HINT_SEL, '<label class="hint" for="email">Email</label>'))
+    assert validate_output(out, ctx) == []
+
+
+def test_html_fix_may_add_an_id_for_the_new_label() -> None:
+    ctx = hint_context(email_with_hint())
+    out = fix(
+        "html",
+        **html(HINT_SEL, '<label class="hint" for="em">Email</label>'),
+        **attr("#email", set={"id": "em"}),
+    )
+    assert validate_output(out, ctx) == []
+
+
+def test_attr_fix_still_takes_only_attr_edits() -> None:
+    ctx = hint_context(email_with_hint())
+    out = fix(
+        "attr",
+        **html(HINT_SEL, '<label class="hint" for="email">Email</label>'),
+        **attr("#email", set={"title": "Email"}),
+    )
+    assert "must fill only the attr field" in errors_for(out, ctx)
+
+
+def test_label_source_selectors_are_shown_but_unrelated_ones_are_not() -> None:
+    ctx = hint_context(email_with_hint())
+    out = fix("html", **html("form > div:nth-of-type(3) > span", "<label>Other</label>"))
+    assert "was not shown" in errors_for(out, ctx)
 
 
 def test_aria_labelledby_attr_fix_is_valid() -> None:
@@ -97,7 +158,7 @@ def test_sibling_label_insertion_is_rejected_with_hint() -> None:
     after = '<label for="email">Email</label><input id="email" type="email">'
     errors = errors_for(fix("html", **html("#email", after)), ctx)
     assert "exactly one element" in errors
-    assert "<label>Text <input …></label>" in errors
+    assert "turn the visible text beside it into <label for" in errors
 
 
 def test_stray_text_is_rejected() -> None:

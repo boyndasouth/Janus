@@ -110,8 +110,13 @@ HIDING_CSS: dict[str, re.Pattern[str]] = {
 _ATTR_NAME = re.compile(r"^[a-zA-Z_:][-a-zA-Z0-9_:.]*$")
 _PSEUDO_TAIL = re.compile(r"(::?[a-zA-Z-]+(\([^)]*\))?)+$")
 LABEL_HINT = (
-    "to label a control, wrap it (<label>Text <input …></label>) or point aria-labelledby at "
-    "existing text; never insert a sibling element"
+    'to label a control, turn the visible text beside it into <label for="id"> (an html edit '
+    "of that text element), point aria-labelledby at it, or wrap the control in a <label> only "
+    "when no visible text is beside it; never insert a sibling element"
+)
+DUPLICATE_LABEL = (
+    "the label repeats visible text that stays on the page ({text!r} in {source}), so it would "
+    'show twice; turn {source} into <label for="id"> instead of wrapping the control'
 )
 
 
@@ -408,7 +413,8 @@ def _check_draft(draft: FixDraft, ctx: ClusterFixContext, limits: FixContext) ->
             f"{sorted(ctx.patch_types)}"
         ]
     shape = {
-        "html": bool(draft.html_edits) and not draft.attr_edits and not draft.css,
+        # an html fix may also set attributes (e.g. an id for a new <label for>)
+        "html": bool(draft.html_edits) and not draft.css,
         "attr": bool(draft.attr_edits) and not draft.html_edits and not draft.css,
         "css": bool(draft.css and draft.css.strip()) and not draft.html_edits
         and not draft.attr_edits,
@@ -437,6 +443,32 @@ def _check_draft(draft: FixDraft, ctx: ClusterFixContext, limits: FixContext) ->
             errors += _check_attr_edit(edit, ctx, limits.max_diff_chars)
     if draft.patch_type == "css" and draft.css:
         errors += _check_css(draft.css, ctx, limits.max_css_chars)
+    return errors + _duplicate_labels(draft, ctx, seen)
+
+
+def label_key(text: str) -> str:
+    """Same normalisation as the Verifier's `labelKey`: case, spaces, trailing ':' or '*'."""
+    return " ".join(text.split()).lower().rstrip(" :*")
+
+
+def _duplicate_labels(
+    draft: FixDraft, ctx: ClusterFixContext, edited: set[tuple[int, str]]
+) -> list[str]:
+    """A control wrapped in a <label> whose new text repeats visible text left beside it."""
+    errors: list[str] = []
+    for edit in draft.html_edits:
+        snap = ctx.snapshots.get((edit.page_index, edit.selector))
+        if snap is None or not snap.label_sources:
+            continue
+        after = parse_fragment(edit.after_html)
+        if not any(e.tag == "label" for e in after.elements):
+            continue
+        added = Counter(label_key(t) for t in after.texts) - Counter(
+            label_key(t) for t in parse_fragment(snap.outer_html).texts
+        )
+        for src in snap.label_sources:
+            if (edit.page_index, src.selector) not in edited and added[label_key(src.text)]:
+                errors.append(DUPLICATE_LABEL.format(text=src.text, source=src.selector))
     return errors
 
 

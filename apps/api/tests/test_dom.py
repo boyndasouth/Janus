@@ -57,3 +57,26 @@ async def test_no_selectors(
     url = f"{fixture_base_url}/01-form-labels.html"
     async with open_page(url, browser=browser, settings=tool_settings) as session:
         assert await element_snapshots(session.page, 0, [], settings=tool_settings) == []
+
+
+async def test_label_sources_beside_form_controls(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    url = f"{fixture_base_url}/08-label-duplicates.html"
+    async with open_page(url, browser=browser, settings=tool_settings) as session:
+        snaps = await element_snapshots(
+            session.page,
+            0,
+            ["#city", 'input[name="postcode"]', "#age", "#email8", "#save"],
+            settings=tool_settings,
+        )
+        by_sel = {s.selector: s for s in snaps}
+        [city] = by_sel["#city"].label_sources
+        assert city.text == "City"
+        assert city.outer_html == '<span class="hint">City</span>'
+        assert await session.page.locator(city.selector).count() == 1  # unique, usable selector
+        [postcode] = by_sel['input[name="postcode"]'].label_sources
+        assert postcode.text == "Postcode"
+    assert by_sel["#age"].label_sources == []  # the paragraph is not beside the input
+    assert by_sel["#email8"].label_sources == []  # its <label for> already names it
+    assert by_sel["#save"].label_sources == []  # not a form control

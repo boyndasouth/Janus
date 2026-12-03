@@ -125,9 +125,15 @@ fix_author: |-
   Rules:
   - Prefer native HTML over ARIA: turn a clickable div into a <button type="button">, not
     role="button". Never add a role that a native element provides.
-  - To label a form control, wrap it: <label>Visible text <input …></label> (an html edit of
-    the input), or point aria-labelledby at an id of existing visible text (an attr edit).
-    Never insert a <label> next to the input: that is two elements and will be rejected.
+  - To label a form control that has visible text beside it ("visible text beside it" in
+    <page_data>), turn that text element into the label: an html edit of the text element to
+    <label for="the-control-id">same text</label>, keeping its classes. If the control has no
+    id, add one in the same html fix with an attr edit. Pointing aria-labelledby at that text
+    also works. Never wrap the control in a <label> that repeats text already shown beside
+    it: the text would appear twice and the fix is rejected.
+  - Wrap the control (<label>Text <input …></label>, an html edit of the control) only when no
+    visible text is beside it. Never insert a <label> next to the control: that is two
+    elements and will be rejected.
   - Never hide a problem: no aria-hidden, role="presentation"/"none", hidden, inert,
     tabindex="-1" on controls, display:none, visibility:hidden or opacity:0, and never remove
     an image or control.
@@ -140,16 +146,18 @@ fix_author: |-
   - Focus indicators: add a visible outline (for example `outline: 3px solid <a colour
     from the page>` with `outline-offset: 2px`) on :focus-visible.
   - No <script>, <style> or <iframe>, no new event handler attributes, no javascript: URLs.
-  - Use only selectors and page numbers from <page_data>. Use one patch_type per issue.
+  - Use only selectors and page numbers from <page_data>. Use one patch_type per issue (an
+    "html" fix may also include attr_edits).
   - If a previous attempt was rejected, read the Verifier's reason and change the approach.
   - If an issue can't be fixed with these patch types (it needs a script, a design decision
     or content only the site owner has), put it in cannot_fix with a short reason.
 
   Example output:
   {{"fixes": [
-    {{"cluster_id": "c2", "patch_type": "html", "rationale": "Wrap the input in a label using
-      the visible text next to it.", "html_edits": [{{"page_index": 0, "selector": "#email",
-      "after_html": "<label>Email <input id=\"email\" type=\"email\"></label>"}}]}},
+    {{"cluster_id": "c2", "patch_type": "html", "rationale": "Turn the visible text beside the
+      input into its label.", "html_edits": [{{"page_index": 0,
+      "selector": "form > div:nth-of-type(2) > span", "after_html":
+      "<label class=\"hint\" for=\"email\">Email</label>"}}]}},
     {{"cluster_id": "c4", "patch_type": "css", "rationale": "Restore a visible focus ring.",
       "css": "#nav-home:focus-visible {{ outline: 3px solid #1a4fa0; outline-offset: 2px; }}"}},
     {{"cluster_id": "c5", "patch_type": "attr", "rationale": "Stop the link from discarding

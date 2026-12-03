@@ -947,3 +947,20 @@ worker, Chromium (~1 GB per scan) and Redis.
   - **`web`:** Node 24, `npm ci`, then lint, typecheck and Vitest (including the `lib/api.ts` drift test).
 - Not in CI: `scripts/e2e_web.sh` (needs a live Supabase project), real-LLM evals, and the Docker image build (prod images are built on the VM).
 - **Minutes:** measured locally, backend pytest takes ~3.6 min. The estimate is ~10 min for backend (image pull, uv sync, tests, evals), ~3 min for web and under 1 min for secrets, about 14 runner-minutes per run. `cancel-in-progress` and `paths-ignore` for docs keep the count down. That is unlimited on a public repo, and roughly 140 runs/month inside a private repo's 2,000 free minutes.
+
+### Duplicated label text (the Milestone 5 gap)
+- **The gap:** wrapping `#topic` in `<label>Topic …</label>` verified, because axe `select-name` stopped firing, while `<span class="hint">Topic</span>` stayed visible. The text showed twice.
+- **Snapshot** (`tools/dom.py`, `ElementSnapshot.label_sources`):
+  - For a form control, it records up to 2 visible, non-interactive text elements beside it (previous and next sibling), each with a unique selector and its full markup.
+  - A `<label>` that already labels a control is not offered.
+  - The Fix Author sees these as "visible text beside it (full element, editable)", and they become shown selectors (`fix_author.editable_snapshots`).
+- **Preferred fix:** an html edit that turns that text into `<label for="id">`. The `html` patch type may now include attr edits, e.g. to add an id to a control that has none; `attr` and `css` stay pure. `aria-labelledby` pointing at the text is still allowed.
+- **Validator** (`fix_rules._duplicate_labels`): rejects a `<label>` wrap whose added text equals a label source left unedited. The normalisation (case, spaces, trailing `:`/`*`) matches the Verifier's.
+- **Verifier** (`label:duplicate-text`, `tools/verify.py`):
+  - Runs after every patch whose marked nodes are, or contain, form controls.
+  - Collects each control's visible labels (`control.labels` and `aria-labelledby` targets), minus the control's own text such as options.
+  - Fails when another visible element within the control's grandparent, outside every label, has the same text, and that duplicate wasn't already on the page before the patch. A failure rejects the fix.
+  - The check is recorded even when it passes, so verified label fixes show it.
+- **Fixture 08** (`08-label-duplicates.html`): a hint beside a select, a hint beside an input with no id, an input with no visible text where wrapping is correct, and a correctly labelled control (`must_not_flag`).
+- **Re-recorded (2026-12-03, real models):** Fix Author cassettes for fixtures 01/02/03/04/06/07 and the mini-site. The prompt text is part of the key, so every earlier Fix Author cassette was stale and is removed. Flash-Lite now writes `<label class="hint" for="email">Email</label>` and the same for `#topic`.
+- **Requests that day:** 2 (llm-check) + 12 (recording). Smoke evals are unchanged: 0.625 / 0.833, false verify 0.

@@ -69,14 +69,17 @@ async def run(
     )
 
 
-async def test_wrapping_label_is_verified(
+EMAIL_HINT = "form > div:nth-of-type(2) > span"
+
+
+async def test_label_from_visible_text_is_verified(
     browser: Browser, fixture_base_url: str, tool_settings: Settings, tmp_path: Path
 ) -> None:
     fix = proposal(
         html_edit(
-            "#email",
-            '<input id="email" type="email">',
-            '<label>Email <input id="email" type="email"></label>',
+            EMAIL_HINT,
+            '<span class="hint">Email</span>',
+            '<label class="hint" for="email">Email</label>',
         )
     )
     v = await run(
@@ -89,13 +92,86 @@ async def test_wrapping_label_is_verified(
         tmp_path,
     )
     assert v.status == "verified", v.reason
-    [check] = v.checks
-    assert (check.check, check.before, check.after) == ("axe:label", 1, 0)
+    checks = {c.check: c for c in v.checks}
+    assert (checks["axe:label"].before, checks["axe:label"].after) == (1, 0)
+    assert checks["label:duplicate-text"].detail == ""
     assert v.new_violations == []
     [applied] = v.applied
-    assert applied.after_html.startswith("<label>Email <input")
-    assert applied.before_html == '<input id="email" type="email">'  # not axe's leftovers
+    assert applied.after_html == '<label class="hint" for="email">Email</label>'
+    assert applied.before_html == '<span class="hint">Email</span>'
     assert len(v.evidence) == 2 and all(n > 0 for n in _sizes(v.evidence))
+
+
+async def test_wrapping_label_that_repeats_visible_text_is_rejected(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    """The M5 gap: axe passes, but "Topic" would show twice."""
+    fix = proposal(
+        html_edit(
+            "#topic",
+            '<select id="topic"><option>Billing</option><option>Support</option></select>',
+            '<label>Topic <select id="topic"><option>Billing</option>'
+            "<option>Support</option></select></label>",
+        )
+    )
+    v = await run(
+        browser,
+        tool_settings,
+        fixture_base_url,
+        "01-form-labels.html",
+        fix,
+        [ev("axe:p0:select-name", "axe", "select-name", ["#topic"])],
+    )
+    assert v.status == "rejected", v.reason
+    checks = {c.check: c for c in v.checks}
+    assert checks["axe:select-name"].after == 0  # axe alone would have verified it
+    dup = checks["label:duplicate-text"]
+    assert (dup.before, dup.after) == (0, 1)
+    assert "repeats visible text 'Topic'" in v.reason
+
+
+async def test_wrapping_label_without_visible_text_is_verified(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    fix = proposal(
+        html_edit(
+            "#age",
+            '<input id="age" type="number" min="18">',
+            '<label>Age <input id="age" type="number" min="18"></label>',
+        )
+    )
+    v = await run(
+        browser,
+        tool_settings,
+        fixture_base_url,
+        "08-label-duplicates.html",
+        fix,
+        [ev("axe:p0:label", "axe", "label", ["#age"])],
+    )
+    assert v.status == "verified", v.reason
+    assert {c.check for c in v.checks} == {"axe:label", "label:duplicate-text"}
+
+
+async def test_label_for_with_a_new_id_is_verified(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    fix = proposal(
+        html_edit(
+            "form > div:nth-of-type(2) > span",
+            '<span class="hint">Postcode</span>',
+            '<label class="hint" for="postcode">Postcode</label>',
+        ),
+        attr_edit('input[name="postcode"]', set={"id": "postcode"}),
+    )
+    v = await run(
+        browser,
+        tool_settings,
+        fixture_base_url,
+        "08-label-duplicates.html",
+        fix,
+        [ev("axe:p0:label", "axe", "label", ['input[name="postcode"]'])],
+    )
+    assert v.status == "verified", v.reason
 
 
 async def test_hiding_with_aria_hidden_is_rejected(
@@ -166,7 +242,10 @@ async def test_placeholder_label_fix(
         [ev("aria:p0:7", "aria", "placeholder_as_label", ["#phone"])],
     )
     assert v.status == "verified", v.reason
-    assert [(c.check, c.before, c.after) for c in v.checks] == [("placeholder", 1, 0)]
+    assert [(c.check, c.before, c.after) for c in v.checks] == [
+        ("placeholder", 1, 0),
+        ("label:duplicate-text", 0, 0),
+    ]
 
 
 async def test_not_reproduced_needs_human(

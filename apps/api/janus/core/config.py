@@ -120,6 +120,8 @@ class Settings(BaseSettings):
     fix_max_element_chars: int = 1_500
     """Elements longer than this are shown as their opening tag only (attribute edits only)."""
     fix_context_chars: int = 200
+    fix_label_source_chars: int = 80
+    """Longest visible text next to a form control offered as a label source."""
     fix_max_diff_chars: int = 600
     fix_max_css_chars: int = 800
     fix_feedback_chars: int = 600

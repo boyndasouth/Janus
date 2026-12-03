@@ -1,0 +1,12 @@
+{
+  "key": "68974afe137c69b8be8118d8259ec601d9dcfd0413f51b8dd4ade6cdacf91e13",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"violations\":[]}",
+  "prompt_tokens": 1154,
+  "completion_tokens": 4,
+  "recorded_at": "2026-12-03T17:59:47.027792Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/01-form-labels.html\nIssues found: 4; selected for fixing: 4; fix verified in a browser: 3; need a person: 1; not attempted: 0\nAutomated-check score as found: 31. With the verified fixes applied: 96.\n\nReport claims to review (id: text (refs))"
+}

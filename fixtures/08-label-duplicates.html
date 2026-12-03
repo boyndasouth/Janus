@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 08 — Label fixes that repeat visible text</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    .field { margin-bottom: 1rem; }
+    .hint { display: block; }
+  </style>
+</head>
+<body>
+  <!-- Wrapping these controls in <label>City …</label> passes axe but shows the text twice.
+       The fix must turn the visible text into the label (or aria-labelledby it). -->
+  <header><p>Fixture 08: delivery form</p></header>
+  <main>
+    <h1>Delivery details</h1>
+    <form action="#" onsubmit="return false">
+      <!-- SEEDED f08-city-hint: visible text beside a select, not associated -->
+      <div class="field">
+        <span class="hint">City</span>
+        <select id="city">
+          <option>Colombo</option>
+          <option>Kandy</option>
+        </select>
+      </div>
+
+      <!-- SEEDED f08-postcode-no-id: visible text beside an input that has no id -->
+      <div class="field">
+        <span class="hint">Postcode</span>
+        <input type="text" name="postcode" autocomplete="postal-code">
+      </div>
+
+      <!-- SEEDED f08-age-no-text: no text beside the input; wrapping it in a label is right -->
+      <p>We ask so we can check the delivery can be signed for.</p>
+      <div class="field">
+        <input id="age" type="number" min="18">
+      </div>
+
+      <!-- control: properly labelled -->
+      <div class="field">
+        <label for="email8">Email</label>
+        <input id="email8" type="email" autocomplete="email">
+      </div>
+
+      <button id="save" type="submit">Save details</button>
+    </form>
+  </main>
+</body>
+</html>

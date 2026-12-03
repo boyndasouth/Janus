@@ -52,7 +52,7 @@ from janus.models.remediation import (
 from janus.tools.aria import aria_snapshot
 from janus.tools.axe import run_axe
 from janus.tools.browser import PageSession, open_page
-from janus.tools.dom_js import SELECTOR_JS
+from janus.tools.dom_js import LABEL_TEXT_JS, SELECTOR_JS
 from janus.tools.keyboard import keyboard_walk
 
 log = logging.getLogger(__name__)
@@ -129,6 +129,50 @@ _APPLY_JS = (
   // cumulative: several apply calls (the combined re-audit) keep re-pointing targets
   window[after] = (window[after] || window[before] || []).map((n) => (n && replaced.get(n)) || n);
   return out;
+}
+"""
+)
+
+# Labels of the form controls among (or inside) the marked nodes whose text repeats another
+# visible element near the control: the M5 gap where wrapping a field in
+# <label>Topic …</label> verified while <span>Topic</span> stayed on screen.
+_DUPLICATE_LABEL_JS = (
+    "({ key }) => {"
+    + SELECTOR_JS
+    + LABEL_TEXT_JS
+    + r"""
+  const controls = new Set();
+  for (const n of window[key] || []) {
+    if (!n || !n.isConnected) continue;
+    if (isControl(n)) controls.add(n);
+    if (n.matches('label') && n.control) controls.add(n.control);
+    n.querySelectorAll(CONTROL).forEach((c) => controls.add(c));
+  }
+  const dups = [];
+  for (const c of controls) {
+    const labels = [...(c.labels || [])];
+    for (const id of (c.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean)) {
+      const t = document.getElementById(id);
+      if (t) labels.push(t);
+    }
+    const scope = (c.parentElement && c.parentElement.parentElement) || document.body;
+    for (const label of labels) {
+      if (!isVisible(label)) continue;
+      const own = label.cloneNode(true);
+      own.querySelectorAll(CONTROL + ', button, option').forEach((x) => x.remove());
+      const text = norm(own.textContent || '');
+      const k = labelKey(text);
+      if (!k) continue;
+      for (const el of scope.querySelectorAll('*')) {
+        if (el === c || el.contains(c) || c.contains(el)) continue;
+        if (labels.some((l) => l === el || l.contains(el) || el.contains(l))) continue;
+        if (!isVisible(el) || labelKey(el.innerText || '') !== k) continue;
+        dups.push({ text, selector: sel(el) });
+        break;
+      }
+    }
+  }
+  return { controls: controls.size, dups };
 }
 """
 )
@@ -320,6 +364,47 @@ async def mark_targets(page: Page, selectors: list[str], key: str = BEFORE) -> l
     )
 
 
+@dataclass(frozen=True)
+class DuplicateLabels:
+    controls: int
+    """Form controls among (or inside) the marked nodes."""
+    dups: list[tuple[str, str]]
+    """(label text, selector of the visible element that repeats it)."""
+
+
+async def duplicate_labels(page: Page, key: str) -> DuplicateLabels:
+    raw = cast(dict[str, Any], await page.evaluate(_DUPLICATE_LABEL_JS, {"key": key}))
+    return DuplicateLabels(
+        controls=int(raw["controls"]),
+        dups=[(str(d["text"]), str(d["selector"])) for d in raw["dups"]],
+    )
+
+
+def duplicate_label_check(
+    page_index: int, before: DuplicateLabels, after: DuplicateLabels
+) -> CheckResult | None:
+    """`label:duplicate-text`: fails when the patch leaves a label repeating visible text
+    beside its control (and that duplicate was not already on the page)."""
+    if not after.controls:
+        return None
+    known = {t.lower() for t, _ in before.dups}
+    new = [(t, s) for t, s in after.dups if t.lower() not in known]
+    detail = ""
+    if new:
+        text, where = new[0]
+        detail = (
+            f"label repeats visible text {text!r} ({where}), so it shows twice; turn that text "
+            "into the label (<label for>) or point aria-labelledby at it instead"
+        )
+    return CheckResult(
+        page_index=page_index,
+        check="label:duplicate-text",
+        before=len(before.dups),
+        after=len(after.dups),
+        detail=detail,
+    )
+
+
 async def apply_patches(
     page: Page, page_index: int, edits: Sequence[PatchEdit], css: Sequence[str]
 ) -> Applied:
@@ -465,6 +550,7 @@ async def _patch_and_judge(
     shots: Path | None,
 ) -> PageVerdict:
     stem = f"{proposal.cluster_id}-a{proposal.attempt}-p{page_index}"
+    dup_before = await duplicate_labels(page, BEFORE)
     applied = await apply_patches(page, page_index, edits, [proposal.css] if proposal.css else [])
     if applied.errors:
         return PageVerdict(
@@ -519,6 +605,12 @@ async def _patch_and_judge(
                 detail=failure or detail,
             )
         )
+
+    dup_check = duplicate_label_check(page_index, dup_before, await duplicate_labels(page, AFTER))
+    if dup_check is not None:
+        results.append(dup_check)
+        if dup_check.detail:
+            failed.append(dup_check.detail)
 
     new, warn = new_findings(found_before, found_after, {check_kind(c) for c in checks})
     new_violations = [

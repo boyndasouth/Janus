@@ -22,3 +22,21 @@ const sel = (el) => {
   return ['html', ...parts].join(' > ');
 };
 """
+
+# Form controls and label text (snapshot label sources, Verifier duplicate-label check).
+# `norm` collapses whitespace; `labelKey` also lower-cases and drops a trailing ":" or "*",
+# so "Topic:" and "topic" count as the same visible text.
+LABEL_TEXT_JS = r"""
+const INTERACTIVE = 'a[href], button, input, select, textarea, summary, '
+  + '[contenteditable=""], [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+const CONTROL = 'select, textarea, input:not([type=hidden]):not([type=submit]):not([type=reset])'
+  + ':not([type=button]):not([type=image])';
+const isControl = (el) => el.nodeType === 1 && el.matches(CONTROL);
+const norm = (text) => text.replace(/\s+/g, ' ').trim();
+const labelKey = (text) => norm(text).toLowerCase().replace(/[\s:*]+$/, '');
+const isVisible = (el) => {
+  if (!el.getClientRects().length) return false;
+  const cs = getComputedStyle(el);
+  return cs.visibility !== 'hidden' && cs.visibility !== 'collapse' && cs.opacity !== '0';
+};
+"""

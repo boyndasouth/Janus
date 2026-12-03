@@ -1,0 +1,12 @@
+{
+  "key": "a9a3f6c6ca8d5fe0714beac04ba12f4f1c26f58b82c59f871bc86b61490150dd",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"fixes\": [{\"cluster_id\": \"c1\", \"patch_type\": \"attr\", \"rationale\": \"Remove the onfocus attribute that calls blur() so keyboard users can focus and interact with the navigation links.\", \"attr_edits\": [{\"page_index\": 0, \"remove\": [\"onfocus\"], \"selector\": \"#nav-news\", \"set\": {}}, {\"page_index\": 0, \"remove\": [\"onfocus\"], \"selector\": \"#nav-tickets\", \"set\": {}}]}], \"cannot_fix\": []}",
+  "prompt_tokens": 2293,
+  "completion_tokens": 117,
+  "recorded_at": "2026-12-03T18:02:53.521486Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Navigation elements lose keyboard focus\nWCAG 2.1.1, 2.4.7, 3.2.1 | impact serious | kinds: focus_removed\nAllowed "
+}

@@ -8,6 +8,7 @@ from playwright.async_api import Page
 
 from janus.core.config import Settings
 from janus.models.dom import ElementSnapshot
+from janus.tools.dom_js import LABEL_TEXT_JS, SELECTOR_JS
 
 STYLE_PROPS: tuple[str, ...] = (
     "color",
@@ -20,8 +21,33 @@ STYLE_PROPS: tuple[str, ...] = (
     "box-shadow",
 )
 
-_SNAPSHOT_JS = """
-({ selectors, maxChars, contextChars, props }) => {
+_SNAPSHOT_JS = (
+    "({ selectors, maxChars, contextChars, props, sourceChars }) => {"
+    + SELECTOR_JS
+    + LABEL_TEXT_JS
+    + r"""
+  // Visible, non-interactive text elements beside a form control (what a label should reuse).
+  const labelSources = (el) => {
+    if (!isControl(el)) return [];
+    const out = [];
+    for (const near of [el.previousElementSibling, el.nextElementSibling]) {
+      if (!near || !isVisible(near) || near.matches(INTERACTIVE)) continue;
+      if (near.matches('label') && near.control) continue;  // already labels a control
+      if (near.querySelector(INTERACTIVE + ', img, svg, video, canvas, iframe')) continue;
+      const text = norm(near.innerText || near.textContent || '');
+      if (!text || text.length > sourceChars) continue;
+      const selector = sel(near);
+      let unique = false;
+      try {
+        unique = document.querySelectorAll(selector).length === 1;
+      } catch (e) {
+        unique = false;
+      }
+      if (!unique || near.outerHTML.length > maxChars) continue;
+      out.push({ selector, text, outer_html: near.outerHTML });
+    }
+    return out;
+  };
   const openTag = (el) => {
     const html = el.outerHTML;
     const end = html.indexOf('>');
@@ -50,13 +76,14 @@ _SNAPSHOT_JS = """
       outer_html: complete ? html : openTag(el),
       complete,
       parent_tag: parent && !container ? openTag(parent) : '',
-      context_text: parent && !container
-        ? clip((parent.innerText || '').replace(/\\s+/g, ' ').trim(), contextChars) : '',
+      context_text: parent && !container ? clip(norm(parent.innerText || ''), contextChars) : '',
+      label_sources: container ? [] : labelSources(el),
       styles,
     };
   });
 }
 """
+)
 
 
 async def element_snapshots(
@@ -75,6 +102,7 @@ async def element_snapshots(
                 "maxChars": settings.fix_max_element_chars,
                 "contextChars": settings.fix_context_chars,
                 "props": list(STYLE_PROPS),
+                "sourceChars": settings.fix_label_source_chars,
             },
         ),
     )

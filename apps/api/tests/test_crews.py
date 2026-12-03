@@ -401,7 +401,8 @@ async def test_fix_author_prompt_and_validation_retry() -> None:
     assert "Previous attempt 1 (attr) was rejected" in prompt
     assert "axe:label still fails (1 → 1)" in prompt
     assert "Allowed patch_type: html, attr" in prompt
-    assert "Never insert a <label> next to the input" in first["messages"][0]["content"] + prompt
+    assert "Never insert a <label> next to the control" in first["messages"][0]["content"] + prompt
+    assert "Never wrap the control in a <label> that repeats text" in first["messages"][0]["content"] + prompt
     assert "exactly one element" in retry["messages"][-1]["content"]
     assert ("agent.finished", "fix_author") in [(t, a) for t, a, _ in events.items]
 

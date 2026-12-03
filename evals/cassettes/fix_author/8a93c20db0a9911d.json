@@ -1,0 +1,12 @@
+{
+  "key": "8a93c20db0a9911d2dffbf094508fa325046b2ba5dda49dc62f53f77e1c23a43",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"fixes\":[{\"cluster_id\":\"c1\",\"patch_type\":\"attr\",\"rationale\":\"Provide descriptive alternative text for images.\",\"attr_edits\":[{\"page_index\":0,\"selector\":\"#no-alt\",\"set\":{\"alt\":\"Kayak\"}},{\"page_index\":0,\"selector\":\"#filename-alt\",\"set\":{\"alt\":\"Lake\"}},{\"page_index\":0,\"selector\":\"#generic-alt\",\"set\":{\"alt\":\"Team\"}}]},{\"cluster_id\":\"c2\",\"patch_type\":\"html\",\"rationale\":\"Replace the non‑semantic clickable div with a native button element.\",\"html_edits\":[{\"page_index\":0,\"selector\":\"#fake-button\",\"after_html\":\"<button id=\\\"fake-button\\\" class=\\\"btn\\\" type=\\\"button\\\" onclick=\\\"document.getElementById('status').textContent = 'Booked'\\\">Book now</button>\"}]}],\"cannot_fix\":[]}",
+  "prompt_tokens": 2882,
+  "completion_tokens": 632,
+  "recorded_at": "2026-12-03T18:02:04.172648Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Images lack appropriate alternative text\nWCAG 1.1.1 | impact critical | kinds: image-alt, alt_missing, alt_not_de"
+}

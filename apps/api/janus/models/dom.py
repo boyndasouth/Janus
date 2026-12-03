@@ -5,6 +5,19 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict
 
 
+class LabelSource(BaseModel):
+    """Visible text right next to a form control: what a label fix should reuse, not repeat."""
+
+    model_config = ConfigDict(frozen=True)
+
+    selector: str
+    """Unique selector of the text element (its #id, or a generated path checked to match once)."""
+    text: str
+    """Its visible text, whitespace collapsed."""
+    outer_html: str
+    """The whole element, so the Fix Author may turn it into a <label for> with an html edit."""
+
+
 class ElementSnapshot(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -21,6 +34,8 @@ class ElementSnapshot(BaseModel):
     """The parent's opening tag (context for wrapping fixes)."""
     context_text: str = ""
     """Visible text of the parent, clipped (grounding for label / link wording)."""
+    label_sources: list[LabelSource] = []
+    """For a form control: visible, non-interactive text elements beside it (at most 2)."""
     styles: dict[str, str] = {}
     """Computed styles relevant to contrast and focus fixes."""
     error: str | None = None
