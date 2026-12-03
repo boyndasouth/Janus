@@ -96,7 +96,7 @@ def _json(value: Any) -> str:
     return json.dumps(value, default=str)
 
 
-def _cluster_detail(
+def cluster_detail(
     cluster: IssueCluster, triaged: TriagedIssue | None, item: RemediationItem | None
 ) -> dict[str, Any]:
     detail: dict[str, Any] = {"cluster": cluster.model_dump(mode="json")}
@@ -237,7 +237,7 @@ async def write_snapshot(conn: Conn, state: ScanState) -> None:
             _json(cluster.selectors),
             t.priority if t is not None else None,
             cluster_status(t, item),
-            _json(_cluster_detail(cluster, t, item)),
+            _json(cluster_detail(cluster, t, item)),
         )
         cluster_ids[cluster.id] = row_id
 

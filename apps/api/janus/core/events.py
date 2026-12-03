@@ -19,9 +19,32 @@ class ScanEvent(BaseModel):
     scan_id: str
     ts: datetime
     type: str
-    """e.g. tool.started, tool.finished, tool.failed, agent.started, verification.result"""
+    """One of EVENT_TYPES."""
     agent: str
     payload: dict[str, Any] = Field(default_factory=dict[str, Any])
+
+
+EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        "scan.started", "scan.finished", "scan.failed", "ai.unavailable", "budget.exceeded",
+        "step.started", "step.finished", "tool.started", "tool.finished", "tool.failed",
+        "crawl.planned", "page.not_audited", "page.detected", "cluster.created",
+        "triage.selected", "fix.prepared", "remediation.stopped", "fix.needs_human",
+        "fix.proposed", "verify.started", "verify.finished", "fix.retry", "audit.final",
+        "report.drafted", "critic.finished", "report.revised", "report.withheld", "report.final",
+        "agent.started", "agent.finished", "agent.failed", "llm.invalid_output",
+        "llm.unavailable", "llm.fallback", "provider.exhausted", "persist.failed",
+    }
+)  # fmt: skip
+"""Every event type the live UI may receive. Payloads never carry exception text: failures use
+`{code, message}` from core/failures.py (tests/test_event_leaks.py checks every type)."""
+
+STRICT = False
+"""Tests set this: emitting an unregistered type raises instead of passing through."""
+
+
+class UnknownEventTypeError(ValueError):
+    pass
 
 
 EventSink = Callable[[ScanEvent], Awaitable[None]]
@@ -52,6 +75,8 @@ def set_event_sink(sink: EventSink | None) -> None:
 async def emit_event(
     scan_id: str, type: str, agent: str, payload: dict[str, Any] | None = None
 ) -> ScanEvent:
+    if STRICT and type not in EVENT_TYPES:
+        raise UnknownEventTypeError(type)
     event = ScanEvent(
         scan_id=scan_id, ts=datetime.now(UTC), type=type, agent=agent, payload=payload or {}
     )

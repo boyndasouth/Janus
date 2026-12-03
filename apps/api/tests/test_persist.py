@@ -88,7 +88,7 @@ def test_proposal_html_prefers_what_was_applied() -> None:
 # ---- recorder behaviour (no database) ------------------------------------------------------
 
 
-class _BrokenPool:
+class BrokenPool:
     def acquire(self) -> Any:
         raise OSError("connection refused")
 
@@ -99,7 +99,7 @@ async def test_recorder_failures_are_logged_and_emitted_not_raised() -> None:
     async def emit(scan_id: str, type: str, agent: str, payload: dict[str, Any] | None) -> None:
         events.append((scan_id, type, payload))
 
-    recorder = PostgresRecorder(cast(Any, _BrokenPool()), emit=emit)
+    recorder = PostgresRecorder(cast(Any, BrokenPool()), emit=emit)
     await recorder.sync(scan_state(), "triage")
     assert recorder.failures == 1
     [(scan_id, type_, payload)] = events
@@ -139,7 +139,7 @@ async def test_evidence_is_uploaded_once(tmp_path: Path) -> None:
     missing = tmp_path / "gone.png"
     state = _with_evidence(scan_state(), [before, after, missing])
     store = _Store()
-    recorder = PostgresRecorder(cast(Any, _BrokenPool()), store=store)
+    recorder = PostgresRecorder(cast(Any, BrokenPool()), store=store)
     await recorder.sync(state, "verify_fixes")
     await recorder.sync(state, "final")
     assert store.uploads == [

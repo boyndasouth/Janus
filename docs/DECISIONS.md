@@ -788,3 +788,23 @@ loop inside one `remediate` step.
   human (label/name mismatch), AI report, 0 banned phrases, no quota or budget events.
 - Smoke evals after the milestone: unchanged (fix_verified_rate 0.625 / verifiable 0.833,
   false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0, 22 replayed requests).
+
+## 2026-12-02 — Milestone 5 (frontend)
+
+### Public failure text: codes, never exception text (first commit)
+- Every failure a share-link reader can see is a stable `code` plus a plain `message` from
+  `core/failures.py`: `describe_failure` (scan), `describe_tool_error` (tools, page loads,
+  verification, re-audit: `url_rejected`, `page_timeout`, `browser_error`, `network_error`,
+  `internal`) and `describe_llm_error` (`llm_unavailable`, `quota_exhausted`, `invalid_output`,
+  `budget_exceeded`, `cassette_miss`). The exception itself is logged server-side only.
+- Events changed: `tool.failed`, `page.not_audited`, `agent.failed`, `ai.unavailable`,
+  `llm.unavailable`, `llm.invalid_output` (+ `fields`: schema paths only),
+  `report.withheld` and `audit.final.errors[]` now carry `{code, message}`;
+  `provider.exhausted` drops the provider's text for `code: daily_quota`. The same applies to
+  the share-readable fields built from them (verification and cluster reasons, report notes,
+  page reasons). Budget text ("scan tokens budget exceeded (x of y)") is app-written and stays.
+- `core/events.EVENT_TYPES` registers every type; tests run with `events.STRICT`.
+  `tests/test_event_leaks.py` runs 13 scenarios that inject a fake traceback with a secret at
+  every failure site and checks events, share-readable data, type coverage (every registered
+  type must be emitted by some scenario) and that the details reach the server log.
+- CLI output loses the raw exception text in these places; it is in the log (stderr) instead.

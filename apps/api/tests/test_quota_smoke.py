@@ -106,7 +106,7 @@ async def test_one_exhausted_provider_continues_on_the_rest() -> None:
         "text": ["groq/fallback"],
         "vision": ["openrouter/v/vision:free"],
     }
-    assert "free-models-per-day" in exhausted[0]["message"]
+    assert exhausted[0]["code"] == "daily_quota" and "message" not in exhausted[0]
     assert "gemini" in llm.exhausted_providers()
 
 

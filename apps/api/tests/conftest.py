@@ -132,6 +132,16 @@ def _reset_quota_watcher() -> Iterator[None]:
     WATCHER.clear()
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _strict_event_types() -> Iterator[None]:
+    """emit_event refuses event types missing from core/events.EVENT_TYPES during tests."""
+    from janus.core import events
+
+    events.STRICT = True
+    yield
+    events.STRICT = False
+
+
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "")
 

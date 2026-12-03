@@ -9,6 +9,7 @@ its deterministic answer and the state records why (SPEC §10 graceful degradati
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -47,6 +48,14 @@ from janus.agents.report import (
 )
 from janus.agents.scoring import site_score
 from janus.core.config import Settings
+from janus.core.failures import (
+    HONESTY_FAILED,
+    INVALID_OUTPUT,
+    TIME_BUDGET,
+    ScanFailure,
+    describe_llm_error,
+    describe_tool_error,
+)
 from janus.core.honesty import HonestyError
 from janus.core.persist import NullRecorder, ScanRecorder
 from janus.core.ssrf import Resolver, UrlRejectedError, system_resolver
@@ -79,6 +88,8 @@ from janus.tools.dom import element_snapshots
 from janus.tools.keyboard import keyboard_walk
 from janus.tools.verify import VERIFY_ERRORS, apply_and_retest, reaudit_page
 from janus.tools.vision import capture_images
+
+log = logging.getLogger(__name__)
 
 _TOOL_ERRORS: tuple[type[Exception], ...] = (
     UrlRejectedError,
@@ -144,9 +155,11 @@ class ScanFlow(Flow[ScanState]):
             self.state.quota_exhausted.update(exc.exhausted)
         if isinstance(exc, LLMUnavailableError):
             if not self.state.ai_unavailable:
+                failure = describe_llm_error(exc)
+                log.warning("scan %s: AI unavailable (%s): %s", self.state.scan_id, agent, exc)
                 self.state.ai_unavailable = True
-                self.state.ai_unavailable_reason = exc.reason
-                await self._event("ai.unavailable", "flow", {"reason": exc.reason})
+                self.state.ai_unavailable_reason = failure.message
+                await self._event("ai.unavailable", "flow", failure.payload())
         elif isinstance(exc, BudgetExceededError):
             if self.state.partial_reason is None:
                 self.state.partial_reason = str(exc)
@@ -159,6 +172,14 @@ class ScanFlow(Flow[ScanState]):
             self.state.agent_failures.append(f"{agent}: {exc.error.splitlines()[0][:200]}")
         else:
             self.state.agent_failures.append(f"{agent}: {exc}")
+
+    def _tool_failure(self, exc: BaseException, tool: str, page: str | int) -> ScanFailure:
+        """The public code + message for a tool error; the exception goes to the server log."""
+        log.warning(
+            "scan %s: %s failed on %s: %s: %s",
+            self.state.scan_id, tool, page, type(exc).__name__, exc,
+        )  # fmt: skip
+        return describe_tool_error(exc)
 
     async def _step[T](self, name: str, body: Callable[[], Awaitable[T]]) -> T:
         started = time.monotonic()
@@ -187,10 +208,10 @@ class ScanFlow(Flow[ScanState]):
         try:
             result = await body()
         except _TOOL_ERRORS as exc:
-            message = f"{type(exc).__name__}: {str(exc).splitlines()[0][:200] if str(exc) else ''}"
-            page.tool_errors[tool] = message
+            failure = self._tool_failure(exc, tool, page.url)
+            page.tool_errors[tool] = failure.message
             await self._event(
-                "tool.failed", agent, {"tool": tool, "page": page.url, "error": message}
+                "tool.failed", agent, {"tool": tool, "page": page.url} | failure.payload()
             )
             return None
         await self._event(
@@ -272,7 +293,7 @@ class ScanFlow(Flow[ScanState]):
             async with semaphore:
                 if self.deps.ledger.elapsed_s >= settings.max_scan_seconds:
                     self.state.skipped_pages.append(page.url)
-                    await self._not_audited(page, "scan time budget exceeded before this page")
+                    await self._not_audited(page, TIME_BUDGET.code, TIME_BUDGET.message)
                     if self.state.partial_reason is None:
                         self.state.partial_reason = "scan time budget exceeded"
                         await self._event("budget.exceeded", "flow", {"kind": "time"})
@@ -345,19 +366,25 @@ class ScanFlow(Flow[ScanState]):
         if not loaded:
             errors = [v for k, v in sorted(page.tool_errors.items()) if k.startswith("open_page:")]
             await self._not_audited(
-                page, f"page could not be loaded: {errors[0] if errors else 'unknown error'}"
+                page,
+                "page_load_failed",
+                f"The page could not be loaded. {errors[0] if errors else ''}".strip(),
             )
         return out
 
-    async def _not_audited(self, page: PageResult, reason: str) -> None:
+    async def _not_audited(self, page: PageResult, code: str, message: str) -> None:
         page.status = "not_audited"
-        page.not_audited_reason = reason
-        await self._event("page.not_audited", "flow", {"page": page.url, "reason": reason})
+        page.not_audited_reason = message
+        await self._event(
+            "page.not_audited", "flow", {"page": page.url, "code": code, "message": message}
+        )
 
     async def _page_failed(self, page: PageResult, what: str, exc: Exception) -> None:
-        message = f"{type(exc).__name__}: {str(exc).splitlines()[0][:200] if str(exc) else ''}"
-        page.tool_errors[what] = message
-        await self._event("tool.failed", "flow", {"tool": what, "page": page.url, "error": message})
+        failure = self._tool_failure(exc, what, page.url)
+        page.tool_errors[what] = failure.message
+        await self._event(
+            "tool.failed", "flow", {"tool": what, "page": page.url} | failure.payload()
+        )
 
     async def _detect_page(self, page: PageResult) -> None:
         got = await self._collect(page)
@@ -508,7 +535,7 @@ class ScanFlow(Flow[ScanState]):
 
         pending = [i for i in state.remediation.values() if i.status == "pending"]
         urls = {p.page_index: p.url for p in state.pages if p.status == "audited"}
-        load_errors: dict[int, str] = {}
+        load_errors: dict[int, ScanFailure] = {}
         snaps: dict[tuple[int, str], ElementSnapshot] = {}
         for n in sorted({t.page_index for i in pending for t in i.targets}):
             selectors = [t.selector for i in pending for t in i.targets if t.page_index == n]
@@ -525,10 +552,10 @@ class ScanFlow(Flow[ScanState]):
                     ):
                         snaps[(n, snap.selector)] = snap
             except _TOOL_ERRORS as exc:
-                load_errors[n] = f"{type(exc).__name__}: {str(exc).splitlines()[0][:200]}"
+                load_errors[n] = self._tool_failure(exc, "element_snapshots", n)
                 await self._event(
-                    "tool.failed", "fix_author", {"tool": "element_snapshots", "page": n,
-                                                  "error": load_errors[n]},
+                    "tool.failed", "fix_author",
+                    {"tool": "element_snapshots", "page": n} | load_errors[n].payload(),
                 )  # fmt: skip
         state.element_snapshots = list(snaps.values())
 
@@ -539,11 +566,13 @@ class ScanFlow(Flow[ScanState]):
             ]  # fmt: skip
             if not usable:
                 pages = sorted({t.page_index for t in item.targets})
-                why = "; ".join(load_errors[p] for p in pages if p in load_errors)
+                why = " ".join(
+                    dict.fromkeys(load_errors[p].message for p in pages if p in load_errors)
+                )
                 self._settle(
                     item,
                     "needs_human",
-                    f"the page could not be loaded to prepare a fix ({why})"
+                    f"the page could not be loaded to prepare a fix. {why}"
                     if why
                     else "the affected element could not be found exactly once on a fresh load",
                 )
@@ -572,8 +601,8 @@ class ScanFlow(Flow[ScanState]):
         """Why no Fix Author call may start now: (reason, is a budget stop)."""
         state, settings, ledger = self.state, self.deps.settings, self.deps.ledger
         if self.deps.agents is None or state.ai_unavailable:
-            why = state.ai_unavailable_reason or "no LLM configured"
-            return f"AI unavailable, and fixes are written by AI ({why})", False
+            why = state.ai_unavailable_reason or "No AI model is configured."
+            return f"AI unavailable, and fixes are written by AI. {why}", False
         if state.partial_reason:
             return state.partial_reason, True
         left = ledger.requests_left()
@@ -666,15 +695,17 @@ class ScanFlow(Flow[ScanState]):
             except LLMError as exc:
                 await self._on_llm_error(exc, "fix_author")
                 if isinstance(exc, OutputValidationError):
-                    first = exc.error.splitlines()[0][:300]
+                    log.warning("scan %s: fix author output invalid: %s", state.scan_id, exc)
                     for item in batch:
                         self._settle(
                             item, "needs_human",
-                            f"the Fix Author's output failed validation twice: {first}",
+                            f"the Fix Author's output failed validation twice. "
+                            f"{INVALID_OUTPUT.message}",
                         )  # fmt: skip
                     continue
                 rest = [i for later in batches[b:] for i in later]
-                await self._stop_remediation(*(self._fix_blocker() or (str(exc), True)), rest)
+                fallback = (describe_llm_error(exc).message, True)
+                await self._stop_remediation(*(self._fix_blocker() or fallback), rest)
                 return
             drafts = {d.cluster_id: d for d in out.fixes}
             cannot = {c.cluster_id: c.reason for c in out.cannot_fix}
@@ -792,6 +823,7 @@ class ScanFlow(Flow[ScanState]):
             )
             return
         audit = FinalAudit(ran=True)
+        audit_errors: list[dict[str, Any]] = []
         evidence = {e.id: e for p in audited for e in p.evidence}
         urls = {p.page_index: p.url for p in audited}
         for n in sorted({n for i in verified for n in fix_pages(i)} & set(urls)):
@@ -808,7 +840,9 @@ class ScanFlow(Flow[ScanState]):
                 try:
                     result = await reaudit_page(load, fixes, page_index=n, settings=settings)
                 except VERIFY_ERRORS as exc:
-                    audit.errors.append(f"page {n}: {type(exc).__name__}: {str(exc)[:200]}")
+                    failure = self._tool_failure(exc, "reaudit_page", n)
+                    audit.errors.append(f"page {n}: {failure.message}")
+                    audit_errors.append({"page": n} | failure.payload())
                     break
                 failed = dict(result.failed)
                 if result.new:
@@ -853,7 +887,7 @@ class ScanFlow(Flow[ScanState]):
             "audit.final", "verifier",
             {"pages": audit.pages, "score_before": state.score_before,
              "score_after": state.score_after, "downgraded": sorted(audit.downgraded),
-             "errors": audit.errors},
+             "errors": audit_errors},
         )  # fmt: skip
 
     # ---- Crew D: reporting -----------------------------------------------------------------
@@ -862,7 +896,7 @@ class ScanFlow(Flow[ScanState]):
         """Why the next reporting LLM call may not start (the report is then deterministic)."""
         state, settings, ledger = self.state, self.deps.settings, self.deps.ledger
         if self.deps.agents is None or state.ai_unavailable:
-            return f"AI unavailable ({state.ai_unavailable_reason or 'no LLM configured'})"
+            return f"AI unavailable: {state.ai_unavailable_reason or 'No AI model is configured.'}"
         if not state.fix_enabled:
             return (
                 "fixing was turned off for this scan, so only the automated-check report is shown"
@@ -914,11 +948,14 @@ class ScanFlow(Flow[ScanState]):
             )
         except LLMError as exc:
             await self._on_llm_error(exc, "compliance_reporter")
-            state.report = base.model_copy(
-                update={"origin_note": "the Compliance Reporter's output could not be "
-                        f"used ({type(exc).__name__})"}
+            failure = describe_llm_error(exc)
+            log.warning("scan %s: compliance reporter failed: %s", state.scan_id, exc)
+            note = f"the Compliance Reporter's output could not be used. {failure.message}"
+            state.report = base.model_copy(update={"origin_note": note})
+            await self._event(
+                "report.drafted", "compliance_reporter",
+                {"origin": "deterministic", "code": failure.code, "reason": note},
             )  # fmt: skip
-            await self._event("report.drafted", "compliance_reporter", {"origin": "deterministic"})
             return
         await self._event("report.drafted", "compliance_reporter", {"origin": "ai"})
 
@@ -955,9 +992,10 @@ class ScanFlow(Flow[ScanState]):
                     )  # fmt: skip
                 except LLMError as exc:
                     await self._on_llm_error(exc, "honesty_critic")
+                    log.warning("scan %s: honesty critic failed: %s", state.scan_id, exc)
                     critic.note = (
-                        f"Honesty Critic unavailable ({type(exc).__name__}); code checks still "
-                        "applied"
+                        f"Honesty Critic unavailable. {describe_llm_error(exc).message} "
+                        "Code checks still applied."
                     )
             if flagged and self._report_blocker() is None:
                 try:
@@ -978,7 +1016,8 @@ class ScanFlow(Flow[ScanState]):
             assert_report_honest(final, banned)
         except HonestyError as exc:
             # never publish it; the template report is checked the same way below
-            await self._event("report.withheld", "honesty_critic", {"error": str(exc)[:300]})
+            log.warning("scan %s: AI report withheld: %s", state.scan_id, exc)
+            await self._event("report.withheld", "honesty_critic", HONESTY_FAILED.payload())
             final = base.model_copy(
                 update={
                     "origin_note": "the AI-written report was withheld because it failed the "

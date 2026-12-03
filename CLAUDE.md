@@ -42,7 +42,6 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
   - Free-tier limits recorded so far: Upstash, Supabase session pooler. Still to record: Supabase DB/Storage quotas, Langfuse, the backend host (Day 6).
   - test-db outlives a test run: API/worker tests use unique URLs and the worker e2e test fails other tests' leftover queued/running rows first. `docker compose --profile db down` resets it.
-  - `scan.failed` / `persist.failed` now carry `{code, message}` only (`core/failures.py`), but other progress events (page load errors, agent failures, verify errors) still include short exception summaries like `TimeoutError: …`; sanitize them before the public UI shows them.
   - Dev disk is nearly full (C: ~3 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)
 - **Frontend:** `apps/web`

@@ -9,6 +9,7 @@ flow decides how to degrade.
 from __future__ import annotations
 
 import base64
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
@@ -21,6 +22,7 @@ from pydantic import BaseModel
 from janus.agents.evidence import digest
 from janus.agents.fix_author import FixRequest, fix_context, render_requests
 from janus.core.config import Settings
+from janus.core.failures import describe_llm_error
 from janus.llm.client import EmitFn, LLMResult, Messages, RoutedLLM, json_instructions
 from janus.llm.errors import LLMError
 from janus.llm.router import Family
@@ -41,6 +43,8 @@ from janus.models.keyboard import KeyboardWalkResult
 from janus.models.remediation import FixAuthorOutput
 from janus.models.report import CriticReview, CriticViolation, ReportDraft
 from janus.models.vision import CapturedImage, ImageCapture
+
+log = logging.getLogger(__name__)
 
 _DIR = Path(__file__).resolve().parent
 
@@ -142,11 +146,9 @@ class Agents:
                 context=context,
             )
         except LLMError as exc:
+            log.warning("agent %s failed: %s: %s", name, type(exc).__name__, exc)
             await self._emit(
-                self._scan_id,
-                "agent.failed",
-                name,
-                summary | {"error_type": type(exc).__name__, "error": str(exc)[:300]},
+                self._scan_id, "agent.failed", name, summary | describe_llm_error(exc).payload()
             )
             raise
         await self._emit(
