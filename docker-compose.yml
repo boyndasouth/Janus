@@ -37,6 +37,25 @@ services:
       - fixtures-site
       - redis
 
+  # Runs queued scans (same image, second entrypoint: arq). Concurrency = WORKER_MAX_JOBS.
+  worker:
+    image: janus-api:dev
+    command: ["uv", "run", "arq", "janus.worker.WorkerSettings"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *janus-env
+      DB_POOL_MAX_SIZE: "3"
+    volumes:
+      - ./apps/api:/app
+      - ./fixtures:/fixtures:ro
+      - ./evals:/evals
+    shm_size: "1gb"
+    depends_on:
+      - api
+      - redis
+
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]

@@ -224,8 +224,9 @@ async def scan_report(pool: Any, scan_id: str) -> dict[str, Any] | None:
     return {"body": _json(row["body"]), "critic_passes": row["critic_passes"]}
 
 
-async def mark_failed(pool: Any, scan_id: str, error: str) -> None:
-    await pool.execute(
+async def mark_failed(pool: Any, scan_id: str, error: str) -> bool:
+    """Fail a queued or running scan. Returns False if it had already finished."""
+    status: str = await pool.execute(
         """
         update public.scans set status = 'failed', error = $2, finished_at = now()
          where id = $1::uuid and status in ('queued', 'running')
@@ -233,3 +234,4 @@ async def mark_failed(pool: Any, scan_id: str, error: str) -> None:
         scan_id,
         error,
     )
+    return status == "UPDATE 1"

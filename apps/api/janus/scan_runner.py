@@ -12,7 +12,7 @@ from janus.core.config import Settings
 from janus.core.db import finish_scan
 from janus.core.events import emit_event
 from janus.core.persist import EvidenceStore, PostgresRecorder
-from janus.core.ssrf import Resolver, system_resolver
+from janus.core.ssrf import Resolver, UrlRejectedError, system_resolver
 from janus.flows.run import run_scan, scan_status
 from janus.llm.client import EmitFn
 from janus.models.scan import ScanState
@@ -21,10 +21,14 @@ STOPPED_MESSAGE = "scan was stopped before it finished (job timeout or worker sh
 
 
 def failure_message(exc: BaseException) -> str:
+    """The `error` stored on a failed scan. Shown to anyone who can read the scan, so it never
+    carries exception text from inside the system (that goes to logs and the scan.failed
+    event); a rejected URL says why."""
     if isinstance(exc, asyncio.CancelledError):
         return STOPPED_MESSAGE
-    text = str(exc)
-    return (f"{type(exc).__name__}: {text}" if text else type(exc).__name__)[:500]
+    if isinstance(exc, UrlRejectedError):
+        return f"The URL cannot be scanned: {exc.message}"[:500]
+    return f"The scan failed unexpectedly ({type(exc).__name__})."
 
 
 async def run_persisted_scan(

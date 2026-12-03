@@ -719,3 +719,25 @@ loop inside one `remediate` step.
   slots at the median recent scan duration (default `MAX_SCAN_SECONDS`), running scans need
   their remaining time, plus one poll interval.
 - `error` on a scan is shown to anyone who can read it; the worker stores plain messages.
+
+### Worker (`janus/worker.py`)
+- `arq janus.worker.WorkerSettings`; options built by `worker_options(settings)` (also used by
+  tests). Job id = scan id. `max_jobs = WORKER_MAX_JOBS` (1), `job_timeout = MAX_SCAN_SECONDS +
+  JOB_TIMEOUT_GRACE_S`, `keep_result` 60 s, `health_check_interval` 3600 s.
+- **Never retried** (each run spends LLM quota): `retry_jobs=False`, so a cancelled job
+  (timeout, SIGTERM) is failed, not re-queued; the runner marks the row failed in a shielded
+  write before the cancellation propagates. If the process dies outright, arq hands the job out
+  again once its in-progress lock expires (`job_try` 2, hence `max_tries=2`): that try only
+  marks the scan failed ("worker restarted"), emitting `scan.failed` once.
+- **Claim:** `queued → running` in one UPDATE; a row that is not queued is skipped (duplicate
+  delivery). Heartbeat every `WORKER_HEARTBEAT_S` (30 s) into `scans.heartbeat_at`.
+- **Startup reconciler:** `running` scans with a heartbeat older than 3× the interval are failed
+  ("worker stopped responding"); `queued` scans whose arq job is missing are re-enqueued
+  (Redis data loss, e.g. in-container Redis on restart).
+- **Event ordering:** `PostgresEventSink` serializes inserts per process, so ids commit in
+  order and the SSE `id > cursor` tail cannot skip a late-committing row.
+- **Stored errors are plain:** "The URL cannot be scanned: …", "The scan failed unexpectedly
+  (TimeoutError).", "… stopped before it finished (job timeout or worker shutdown)". Exception
+  text goes to logs and the `scan.failed` event, not the scan row.
+- Local evidence copies are deleted after the job when Storage is configured. Evidence
+  retention runs daily at 03:17 (arq cron).
