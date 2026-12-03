@@ -681,3 +681,16 @@ loop inside one `remediate` step.
   what the Verifier applied when it ran, otherwise the first proposed edit.
 - CLI (`cli scan` with `DATABASE_URL`) and the worker share `run_persisted_scan`. Evals and
   tests without a database use `NullRecorder`.
+
+### Evidence screenshots → Supabase Storage (`core/storage.py`, `core/retention.py`)
+- Private bucket `evidence` (created by `SupabaseStorage.ensure_bucket` at worker startup;
+  idempotent). Objects are `<scan_id>/<file>.png`, uploaded with `x-upsert` after each verify
+  round by the recorder; rows store object paths, the API signs them on read (one batch
+  `POST /object/sign/{bucket}` per request, TTL `EVIDENCE_SIGNED_URL_TTL_S`).
+- Round trip checked against the project on 2026-12-02: create bucket (second call reports it
+  exists), upload, batch sign (a missing object maps to None), fetch the signed URL (200), public
+  URL refused (400), list, delete.
+- Retention: a daily worker cron deletes anonymous, non-example scans' objects older than
+  `EVIDENCE_RETENTION_DAYS_ANON` (7) by listing each scan's prefix, then clears the rows'
+  `evidence`/`evidence_url`. Signed-in users' evidence is kept.
+- Without `SUPABASE_URL` (CLI, tests) nothing is uploaded and the files stay in `EVIDENCE_DIR`.

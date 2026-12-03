@@ -23,6 +23,7 @@ from typing import Any, Literal, Protocol, cast
 import asyncpg  # pyright: ignore[reportMissingTypeStubs]
 import httpx
 
+from janus.core.storage import StorageError
 from janus.models.agents import IssueCluster, TriagedIssue
 from janus.models.remediation import Attempt, RemediationItem
 from janus.models.scan import PageResult, ScanState
@@ -125,6 +126,7 @@ _PERSIST_ERRORS: tuple[type[Exception], ...] = (
     OSError,
     TimeoutError,
     httpx.HTTPError,
+    StorageError,
 )
 
 
