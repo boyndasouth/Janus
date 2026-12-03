@@ -131,6 +131,20 @@ async def test_cli_scan_command_persists_events(
     ]
     assert types[0] == "scan.started" and types[-1] == "scan.finished"
     assert {"ai.unavailable", "step.started", "tool.finished", "triage.selected"} <= set(types)
+    assert "persist.failed" not in types
+    # Results are persisted during the scan (Milestone 4), not only the events.
+    [counts] = await _rows(
+        pool,
+        """
+        select (select count(*) from public.pages where scan_id = $1::uuid) as pages,
+               (select count(*) from public.issue_clusters where scan_id = $1::uuid) as clusters,
+               (select count(*) from public.reports where scan_id = $1::uuid) as reports,
+               (select score_before from public.scans where id = $1::uuid) as score_before
+        """,
+        scan_id,
+    )
+    assert counts["pages"] == 1 and counts["clusters"] == len(state.clusters)
+    assert counts["reports"] == 1 and counts["score_before"] == state.score_before
 
 
 async def test_create_scan_sets_cache_key_and_start_time(pool: asyncpg.Pool) -> None:

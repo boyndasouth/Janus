@@ -130,3 +130,21 @@ def _reset_quota_watcher() -> Iterator[None]:
     WATCHER.clear()
     yield
     WATCHER.clear()
+
+
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
+TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "")
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def db_pool(tool_settings: Settings) -> AsyncIterator[Any]:
+    """asyncpg pool on the compose `test-db` (skips without TEST_DATABASE_URL)."""
+    if not TEST_DATABASE_URL:
+        pytest.skip("TEST_DATABASE_URL not set (compose test-db)")
+    from janus.core.db import create_pool
+
+    pool = await create_pool(tool_settings.model_copy(update={"database_url": TEST_DATABASE_URL}))
+    try:
+        yield pool
+    finally:
+        await pool.close()

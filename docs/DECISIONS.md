@@ -667,3 +667,17 @@ loop inside one `remediate` step.
   `started_at`, `heartbeat_at` (worker liveness).
 - Upgrade tested against rows in the 0001 shape (CLI test rows): pages get `page_index`, a
   single SC becomes a one-element array, `aria_attr` proposals become `attr`.
+
+### Persistence during the scan (`core/persist.py`, `scan_runner.py`)
+- `ScanFlow._step` calls `deps.recorder.sync(state, step)` after every step (plan … honesty_check,
+  each verify round included), and `run_persisted_scan` syncs once more at the end. Each sync is
+  one transaction that upserts the whole snapshot: pages, clusters (and deletes clusters that
+  were merged away since the last sync), proposals + verifications, report, scores, tokens.
+- Recorder failures are logged and emitted as `persist.failed`, never fatal (same rule as the
+  scan_events sink). The final sync repairs anything missed in between.
+- Cluster status: verified → `fixed_verified`; needs_human/rejected → `needs_human`; selected
+  but not fixed → `not_attempted`; not selected → `open`. `axe_violation_count` = failed axe WCAG
+  rules on the page (best-practice/candidate findings excluded). Proposal before/after HTML is
+  what the Verifier applied when it ran, otherwise the first proposed edit.
+- CLI (`cli scan` with `DATABASE_URL`) and the worker share `run_persisted_scan`. Evals and
+  tests without a database use `NullRecorder`.

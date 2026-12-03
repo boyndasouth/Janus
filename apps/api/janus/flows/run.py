@@ -10,6 +10,7 @@ from typing import cast
 from janus.agents.crews import Agents
 from janus.core.config import Settings
 from janus.core.events import emit_event
+from janus.core.persist import NullRecorder, ScanRecorder
 from janus.core.ssrf import Resolver, system_resolver, validate_url
 from janus.flows.scan_flow import ScanDeps, ScanFlow, origin_of
 from janus.llm.cassette import Cassette
@@ -37,6 +38,7 @@ async def run_scan(
     fix: bool = True,
     router: CompletionRouter | None = None,
     resolver: Resolver = system_resolver,
+    recorder: ScanRecorder | None = None,
 ) -> ScanState:
     """Audit `url` (up to `page_budget` pages), fix and verify the selected issues (unless
     `fix` is False), and report. Raises UrlRejectedError."""
@@ -88,6 +90,7 @@ async def run_scan(
                     emit=emit,
                     agents=agents,
                     resolver=resolver,
+                    recorder=recorder or NullRecorder(),
                 )
             )
             await flow.kickoff_async(  # pyright: ignore[reportUnknownMemberType]
