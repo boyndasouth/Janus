@@ -1,0 +1,12 @@
+{
+  "key": "cc4a51d6bc167495971b51242bc330f8122b0db6407603f00b06ac5e35e50272",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"issues\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"user_impact\": 4,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Adding a lang attribute to the <html> element is a simple one-line fix that ensures screen readers pronounce page content correctly.\"\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"user_impact\": 3,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Updating link text to be descriptive helps users understand where links lead without relying on surrounding context.\"\n    },\n    {\n      \"cluster_id\": \"c3\",\n      \"user_impact\": 2,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Fixing heading hierarchy issues improves document structure and navigation for screen reader users.\"\n    },\n    {\n      \"cluster_id\": \"c4\",\n      \"user_impact\": 3,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Adding a main landmark allows screen reader users to quickly jump to the primary content of the page.\"\n    },\n    {\n      \"cluster_id\": \"c5\",\n      \"user_impact\": 2,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Ensuring all content is contained within landmarks helps users navigate the page efficiently.\"\n    }\n  ],\n  \"merges\": [\n    {\n      \"cluster_id\": \"c6\",\n      \"into\": \"c4\",\n      \"reason\": \"Both clusters describe the missing main landmark issue on the same page.\"\n    },\n    {\n      \"cluster_id\": \"c7\",\n      \"into\": \"c3\",\n      \"reason\": \"Both clusters describe the skipped heading levels issue on the same page.\"\n    }\n  ]\n}",
+  "prompt_tokens": 1236,
+  "completion_tokens": 424,
+  "recorded_at": "2026-12-03T18:16:03.401255Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Missing page language attribute | impact serious | violation | SC 3.1.1 | reach 1 | sources axe | evidence axe:p0:html-has-lang | root cause: The root <html> element is missing the required lang attribute,"
+}

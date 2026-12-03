@@ -1,0 +1,12 @@
+{
+  "key": "9b0d5010243d12da15274a14be99107ff74014026981ebb77801a59e3dc4b787",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [\n    {\n      \"evidence_ids\": [\n        \"aria:p0:0\"\n      ],\n      \"title\": \"Heading level skipped from h1 to h4\",\n      \"user_impact\": \"As a screen reader user navigating by headings, encountering a jump from level 1 to level 4 breaks the expected document hierarchy and makes it confusing to understand the outline of the page.\",\n      \"severity\": \"minor\"\n    },\n    {\n      \"evidence_ids\": [\n        \"aria:p0:1\"\n      ],\n      \"title\": \"Missing main landmark\",\n      \"user_impact\": \"Screen reader users who rely on landmarks to quickly jump directly to the primary content of the page will find that no main landmark is available.\",\n      \"severity\": \"minor\"\n    },\n    {\n      \"evidence_ids\": [\n        \"aria:p0:2\"\n      ],\n      \"title\": \"Vague link text 'click here'\",\n      \"user_impact\": \"When navigating a list of links, 'click here' gives no indication of where the link goes without listening to all the surrounding text.\",\n      \"severity\": \"moderate\"\n    },\n    {\n      \"evidence_ids\": [\n        \"aria:p0:3\"\n      ],\n      \"title\": \"Vague link text 'Click here'\",\n      \"user_impact\": \"When navigating a list of links, 'Click here' gives no indication of where the link goes without listening to all the surrounding text.\",\n      \"severity\": \"moderate\"\n    },\n    {\n      \"evidence_ids\": [\n        \"aria:p0:4\"\n      ],\n      \"title\": \"Vague link text 'click here' for reporting potholes\",\n      \"user_impact\": \"When navigating a list of links, 'click here' gives no indication of where the link goes without listening to all the surrounding text.\",\n      \"severity\": \"moderate\"\n    }\n  ],\n  \"judgments\": []\n}",
+  "prompt_tokens": 1433,
+  "completion_tokens": 451,
+  "recorded_at": "2026-12-03T18:15:31.284008Z",
+  "request_preview": "Page: <origin>/05-structure.html\n\nAutomated accessibility-tree findings (evidence):\n[aria:p0:0] aria/skipped_heading_level | best_practice | minor | SC none (best practice) | page 0 | 1x | targets: - | Heading level jumps from h1 to h4. (name: \"Trash pickup\")\n[aria:p0:1] aria/no_main_landmark | best"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "33e03f12b8913e2f0ba7079e5efe5cbd26c164714bb992d19a310d8b5ced70bc",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":5,\"fix_effort\":\"low\",\"rationale\":\"Without labels screen reader users cannot identify form fields, blocking form completion, but adding label or aria-label attributes is a one-line change.\"}],\"merges\":[]}",
+  "prompt_tokens": 930,
+  "completion_tokens": 322,
+  "recorded_at": "2026-12-03T18:14:33.510825Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Missing Form Element Labels and Accessible Names | impact critical | violation | SC 4.1.2 | reach 1 | sources axe,aria | evidence axe:p0:label,axe:p0:select-name,aria:p0:0,aria:p0:1,aria:p0:2 | root cause:"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "77533eee7396172bd486ba242e0fff9cd35463d69bdfe3a6e99833c0d4632e9d",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"clusters\": [\n    {\n      \"title\": \"Missing page language attribute\",\n      \"root_cause\": \"The root <html> element is missing the required lang attribute, preventing screen readers from identifying the primary language.\",\n      \"evidence_ids\": [\n        \"axe:p0:html-has-lang\"\n      ]\n    },\n    {\n      \"title\": \"Non-descriptive link text\",\n      \"root_cause\": \"Links use generic labels like 'click here' instead of descriptive text indicating their destination.\",\n      \"evidence_ids\": [\n        \"aria:p0:2\",\n        \"aria:p0:3\",\n        \"aria:p0:4\",\n        \"kb:p0:j0\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 1062,
+  "completion_tokens": 179,
+  "recorded_at": "2026-12-03T18:15:47.570096Z",
+  "request_preview": "Site: <origin>/05-structure.html\nPages audited:\npage 0: <origin>/05-structure.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:heading-order] axe/heading-order | best_practice | moderate | SC none (best practice) | page 0 | 1x | targets: #skipped | Heading levels should only increase by"
+}

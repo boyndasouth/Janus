@@ -1,0 +1,12 @@
+{
+  "key": "8dbb1e7338fac2254c4c35d9b53761ce6dd6974561448cc613acfaa7384d80ee",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": [\n    {\n      \"kind\": \"illogical_focus_order\",\n      \"quote\": \"1 | #cta-1 | a | click here | visible\\n2 | #cta-2 | a | Click here | visible\\n3 | #cta-3 | a | click here | visible\\n4 | #good-link | a | park opening hours | visible\",\n      \"selectors\": [\n        \"#cta-1\",\n        \"#cta-2\",\n        \"#cta-3\",\n        \"#good-link\"\n      ],\n      \"title\": \"Ambiguous and repetitive link text in focus order\",\n      \"user_impact\": \"Keyboard users tabbing through the page encounter multiple identical links labeled 'click here' out of context, making it difficult to understand where each link goes before activating it.\",\n      \"severity\": \"moderate\"\n    }\n  ]\n}",
+  "prompt_tokens": 860,
+  "completion_tokens": 206,
+  "recorded_at": "2026-12-03T18:15:39.279251Z",
+  "request_preview": "Page: <origin>/05-structure.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #cta-1 | a | click here | visible\n2 | #cta-2 | a | Click here | visible\n3 | #ct"
+}

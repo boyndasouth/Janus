@@ -1,0 +1,12 @@
+{
+  "key": "135b0c9c5179b5801855dcf6a3585c0c31b20181bcd12f9353961f463c3e1ed7",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[],\"judgments\":[]}",
+  "prompt_tokens": 943,
+  "completion_tokens": 367,
+  "recorded_at": "2026-12-03T18:14:20.252097Z",
+  "request_preview": "Page: <origin>/08-label-duplicates.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #city | select | Colombo Kandy | visible\n2 | html > body > main > form >"
+}
