@@ -27,12 +27,14 @@ import openai
 from litellm.types.router import RouterRateLimitError
 from pydantic import BaseModel, ValidationError
 
+from janus.core import tracing
 from janus.core.config import Settings
 from janus.core.events import ScanEvent, emit_event
-from janus.core.failures import DAILY_QUOTA, INVALID_OUTPUT, LLM_UNAVAILABLE
+from janus.core.failures import DAILY_QUOTA, INVALID_OUTPUT, LLM_UNAVAILABLE, describe_llm_error
 from janus.llm.cassette import Cassette
 from janus.llm.errors import (
     CassetteMissError,
+    LLMError,
     LLMUnavailableError,
     OutputValidationError,
     QuotaExhaustedError,
@@ -122,6 +124,9 @@ class _Reply:
     provider: str
     fallback: bool
     replayed: bool
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    cost_usd: float = 0.0
 
 
 class RoutedLLM:
@@ -246,6 +251,40 @@ class RoutedLLM:
     async def _call(
         self, agent: str, family: Family, messages: Messages, response_model: type[BaseModel]
     ) -> _Reply:
+        """One request (or replay), traced as a Langfuse generation: model, tokens, cost."""
+        with tracing.span(
+            f"llm.{agent}",
+            {
+                "langfuse.observation.type": "generation",
+                "janus.agent": agent,
+                "janus.llm.family": family,
+                "gen_ai.request.model": self._chains[family][0],
+            },
+        ) as span:
+            try:
+                reply = await self._request(agent, family, messages, response_model)
+            except LLMError as exc:
+                tracing.fail(span, describe_llm_error(exc).code)
+                raise
+            usage = {"input": reply.prompt_tokens, "output": reply.completion_tokens}
+            tracing.set_attributes(
+                span,
+                {
+                    "gen_ai.response.model": reply.served_model,
+                    "janus.llm.provider": reply.provider,
+                    "gen_ai.usage.input_tokens": reply.prompt_tokens,
+                    "gen_ai.usage.output_tokens": reply.completion_tokens,
+                    "langfuse.observation.usage_details": usage,
+                    "langfuse.observation.cost_details": {"total": round(reply.cost_usd, 8)},
+                    "janus.llm.replayed": reply.replayed,
+                    "janus.llm.fallback": reply.fallback,
+                },
+            )
+            return reply
+
+    async def _request(
+        self, agent: str, family: Family, messages: Messages, response_model: type[BaseModel]
+    ) -> _Reply:
         self._ledger.check()
         cassette = self._cassette
         key = ""
@@ -269,6 +308,8 @@ class RoutedLLM:
                     provider=recording.provider,
                     fallback=recording.served_model != self._chains[family][0],
                     replayed=True,
+                    prompt_tokens=recording.prompt_tokens,
+                    completion_tokens=recording.completion_tokens,
                 )
             if cassette.mode == "replay":
                 raise CassetteMissError(agent, key, str(cassette.path(agent, key)))
@@ -317,13 +358,14 @@ class RoutedLLM:
 
         content, served, provider, prompt_tokens, completion_tokens = _unpack(response)
         fallback = served != primary
+        cost = _cost(response)
         self._ledger.record(
             agent=agent,
             provider=provider,
             model=served,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
-            cost_usd=_cost(response),
+            cost_usd=cost,
         )
         if fallback:
             await self._emit(
@@ -350,6 +392,9 @@ class RoutedLLM:
             provider=provider,
             fallback=fallback,
             replayed=False,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_usd=cost,
         )
 
 

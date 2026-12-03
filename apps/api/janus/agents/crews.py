@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from janus.agents.evidence import digest
 from janus.agents.fix_author import FixRequest, fix_context, render_requests
+from janus.core import tracing
 from janus.core.config import Settings
 from janus.core.failures import INVALID_OUTPUT, describe_llm_error
 from janus.llm.client import EmitFn, LLMResult, Messages, RoutedLLM, json_instructions
@@ -138,21 +139,22 @@ class Agents:
     ) -> LLMResult[T]:
         messages = render_messages(self._specs[name], inputs, response_model, images)
         await self._emit(self._scan_id, "agent.started", name, summary)
-        try:
-            result = await self._llm.complete(
-                agent=name,
-                messages=messages,
-                response_model=response_model,
-                family=family,
-                context=context,
-                max_attempts=max_attempts,
-            )
-        except LLMError as exc:
-            log.warning("agent %s failed: %s: %s", name, type(exc).__name__, exc)
-            await self._emit(
-                self._scan_id, "agent.failed", name, summary | describe_llm_error(exc).payload()
-            )
-            raise
+        with tracing.span(f"agent.{name}", {"janus.agent": name}) as span:
+            try:
+                result = await self._llm.complete(
+                    agent=name,
+                    messages=messages,
+                    response_model=response_model,
+                    family=family,
+                    context=context,
+                    max_attempts=max_attempts,
+                )
+            except LLMError as exc:
+                failure = describe_llm_error(exc)
+                tracing.fail(span, failure.code)
+                log.warning("agent %s failed: %s: %s", name, type(exc).__name__, exc)
+                await self._emit(self._scan_id, "agent.failed", name, summary | failure.payload())
+                raise
         await self._emit(
             self._scan_id,
             "agent.finished",

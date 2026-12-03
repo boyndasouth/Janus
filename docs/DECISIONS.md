@@ -1020,3 +1020,26 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **Remaining fixture 05 mismatches:**
   - The `<main>` landmark issues need a human; they are expected to verify.
   - `f05-heading-skip` (the aria duplicate of the heading skip) is graded `not_attempted` but came out `verified`, because the Auditor clustered it with the axe finding this time. The expectation is left as written.
+
+### Langfuse traces (OpenTelemetry)
+- **Dependency (approved):** `opentelemetry-sdk` and `opentelemetry-exporter-otlp-proto-http` 1.45.3. They were already in the lock through crewai and are now direct dependencies; the lock diff is metadata only. No `langfuse` SDK.
+- **`janus/core/tracing.py`:**
+  - A private `TracerProvider` that is never set as the global one, so spans other libraries create (CrewAI, LiteLLM) can't reach Langfuse.
+  - Export: `BatchSpanProcessor`, OTLP/HTTP to `{LANGFUSE_HOST}/api/public/otel/v1/traces` with Basic auth.
+  - Off unless `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST` are all set. Optional `TRACE_SAMPLE_RATE` (default 1.0).
+  - The test conftest already drops every Settings variable, so tests never export.
+- **One trace per scan:** `scan` root, `langfuse.session.id` = scan id → `step.<name>` (flow steps) → `agent.<name>` → `llm.<agent>` (Langfuse generations). `tool.<name>` spans sit under their step.
+- **What spans carry:**
+  - Generations: requested and served model, input/output tokens, usage and cost details, replayed, fallback.
+  - The root: status, pages, clusters, verified, requests, tokens and cost.
+  - Failures: only the public `code`.
+- **What never goes in:** prompts, completions, page HTML, URLs, selectors, user ids, exception text, exception events.
+  - Only allowlisted keys with scalar values are set, and strings are clipped to 80 characters.
+  - `tests/test_tracing.py` runs a replayed fixture 01 scan into an in-memory exporter and checks the tree, the allowlist, and that no URL, markup or page text appears. It also checks the no-key case.
+- **Checked live (2026-12-03, real fixture 04 scan, 8 requests):** the trace arrived with 31 observations (1 scan, 10 steps, 4 tools, 8 agents, 8 generations). Generations show tokens and cost. No input or output was sent.
+- **Langfuse API change:** Langfuse Cloud removed the v3 read endpoints (`/api/public/traces`, `/api/public/observations`) on 2026-11-16. Reads use `GET /api/public/v2/observations`; ingestion over OTLP is unchanged.
+
+### Free-tier limits: Langfuse Hobby (owner, langfuse.com/pricing, 2026-12-03)
+- **Plan:** 50k units/month, where units are traces + observations + scores. 30 days of data access. 2 users.
+- **Per-scan cost:** a one-page scan is about 32 units (1 trace + 31 observations). A 5-page scan adds about 4 tool spans per page plus more agent and LLM spans, so about 80–100 units.
+- **What that buys:** roughly 500–1,500 scans a month, more than the scan rate limits allow a demo. If needed, `TRACE_SAMPLE_RATE` lowers it without code changes.

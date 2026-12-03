@@ -47,12 +47,14 @@ from janus.agents.report import (
     render_issues,
 )
 from janus.agents.scoring import site_score
+from janus.core import tracing
 from janus.core.config import Settings
 from janus.core.failures import (
     HONESTY_FAILED,
     INVALID_OUTPUT,
     TIME_BUDGET,
     ScanFailure,
+    describe_failure,
     describe_llm_error,
     describe_tool_error,
 )
@@ -184,7 +186,12 @@ class ScanFlow(Flow[ScanState]):
     async def _step[T](self, name: str, body: Callable[[], Awaitable[T]]) -> T:
         started = time.monotonic()
         await self._event("step.started", "flow", {"step": name})
-        result = await body()
+        with tracing.span(f"step.{name}", {"janus.step": name}) as span:
+            try:
+                result = await body()
+            except Exception as exc:
+                tracing.fail(span, describe_failure(exc).code)
+                raise
         self._sync_usage()
         await self.deps.recorder.sync(self.state, name)
         await self._event(
@@ -205,10 +212,17 @@ class ScanFlow(Flow[ScanState]):
         self, page: PageResult, agent: str, tool: str, body: Callable[[], Awaitable[T]]
     ) -> T | None:
         await self._event("tool.started", agent, {"tool": tool, "page": page.url})
-        try:
-            result = await body()
-        except _TOOL_ERRORS as exc:
-            failure = self._tool_failure(exc, tool, page.url)
+        result: T | None = None
+        failure: ScanFailure | None = None
+        with tracing.span(f"tool.{tool}", {"janus.tool": tool, "janus.agent": agent}) as span:
+            try:
+                result = await body()
+            except _TOOL_ERRORS as exc:
+                failure = self._tool_failure(exc, tool, page.url)
+                tracing.fail(span, failure.code)
+            else:
+                tracing.set_attributes(span, {"janus.tool.status": "ok"})
+        if failure is not None:
             page.tool_errors[tool] = failure.message
             await self._event(
                 "tool.failed", agent, {"tool": tool, "page": page.url} | failure.payload()

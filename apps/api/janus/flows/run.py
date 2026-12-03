@@ -9,6 +9,7 @@ import uuid
 from typing import cast
 
 from janus.agents.crews import Agents
+from janus.core import tracing
 from janus.core.config import Settings
 from janus.core.events import emit_event
 from janus.core.failures import AI_DISABLED, NO_LLM, ScanFailure, describe_failure
@@ -79,6 +80,58 @@ async def run_scan(
         )
         agents = Agents(llm, settings=settings, scan_id=scan_id, emit=emit)
 
+    tracing.configure(settings)
+    with tracing.scan_trace(
+        scan_id, {"janus.scan.page_budget": page_budget, "janus.scan.ai": agents is not None}
+    ) as root:
+        try:
+            state = await _run_flow(
+                url, settings=settings, page_budget=page_budget, scan_id=scan_id, emit=emit,
+                agents=agents, no_llm=no_llm, fix=fix, ledger=ledger, resolver=resolver,
+                recorder=recorder,
+            )  # fmt: skip
+        except Exception as exc:
+            tracing.fail(root, describe_failure(exc).code)
+            raise
+        finally:
+            usage = ledger.snapshot().total
+            tracing.set_attributes(
+                root,
+                {
+                    "janus.scan.requests": usage.requests,
+                    "janus.scan.tokens": usage.total_tokens,
+                    "janus.scan.cost_usd": round(usage.cost_usd, 6),
+                },
+            )
+        tracing.set_attributes(
+            root,
+            {
+                "janus.scan.status": scan_status(state),
+                "janus.scan.pages": len(state.pages),
+                "janus.scan.clusters": len(state.clusters),
+                "janus.scan.verified": sum(
+                    i.status == "verified" for i in state.remediation.values()
+                ),
+            },
+        )
+    tracing.flush()
+    return state
+
+
+async def _run_flow(
+    url: str,
+    *,
+    settings: Settings,
+    page_budget: int,
+    scan_id: str,
+    emit: EmitFn,
+    agents: Agents | None,
+    no_llm: ScanFailure | None,
+    fix: bool,
+    ledger: TokenLedger,
+    resolver: Resolver,
+    recorder: ScanRecorder | None,
+) -> ScanState:
     started = time.monotonic()
     await emit(
         scan_id,

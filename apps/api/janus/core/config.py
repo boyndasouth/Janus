@@ -195,6 +195,13 @@ class Settings(BaseSettings):
     sse_max_seconds: float = 900.0
     sse_batch_size: int = 200
 
+    # Observability (Langfuse over OTLP/HTTP; off unless all three are set)
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = ""
+    """The Langfuse region URL from the project settings, e.g. https://cloud.langfuse.com."""
+    trace_sample_rate: float = Field(default=1.0, ge=0.0, le=1.0)
+
     # Queue / worker (arq). Local Redis in dev and tests; Upstash only when deployed.
     redis_url: str = ""
     arq_queue_name: str = "arq:queue"
