@@ -68,7 +68,8 @@ Deviations from SPEC.md, approved dependencies, pinned versions, and why.
   bind-mounted `/app`, so `uv run` must not re-sync (which needed network on every call).
 - **Migrations check.** `docker compose --profile tools run --rm migrations-check` applies
   migrations to Postgres 16 with a Supabase `auth` stub and asserts the RLS model. Applying to
-  the real project is done via the Supabase SQL editor (no Supabase CLI dependency).
+  the real project: `docker compose --profile tools run --rm migrate` (Milestone 4; psql, no
+  Supabase CLI dependency).
 
 ### Free-tier limits
 To be confirmed at account setup (Gemini, Groq, Cerebras, Supabase, Upstash, Langfuse, backend host).
@@ -648,3 +649,21 @@ loop inside one `remediate` step.
   - API and worker must run in that same container (honcho or a shell script), so it supports a
     single instance only. Scaling out later means moving back to a managed Redis.
 - Decide on Day 6 with the chosen host's RAM and restart behaviour.
+
+### Migrations (`supabase/migrations/0002_m4_persistence.sql`, `scripts/apply_migrations.sh`)
+- `migrate` compose service (profile `tools`, `postgres:17` = Supabase's server major) applies
+  each migration file once, in its own transaction, and records it in
+  `janus_meta.schema_migrations` (not in `public`, so PostgREST does not expose it). Idempotent.
+- Applied 0001 + 0002 to the Supabase project on 2026-12-02. The project had no tables before,
+  so nothing was converted or lost.
+- 0002 keys persisted rows by the flow's own ids (`ref`: cluster `c3`, proposal `c3-a1`) with
+  unique constraints, so every write is an idempotent upsert. The full Pydantic models are kept
+  in `detail`/`edits`/`checks`; the SPEC §7 columns stay as the queryable summary.
+- Schema fixes against the M3 models: `issue_clusters.wcag_sc` text → `text[]` (several SCs, or
+  none for best practice); `fix_proposals.patch_type` check `aria_attr` → `attr` (the Fix
+  Author's type); verifications keep every evidence path (`evidence` jsonb), `evidence_url`
+  is the first one.
+- New scan columns: `normalized_url` (24h cache key, NOT NULL; backfilled from `start_url`),
+  `started_at`, `heartbeat_at` (worker liveness).
+- Upgrade tested against rows in the 0001 shape (CLI test rows): pages get `page_index`, a
+  single SC becomes a one-element array, `aria_attr` proposals become `attr`.

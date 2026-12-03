@@ -75,6 +75,19 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
 
+  # Apply supabase/migrations to the Supabase project in DATABASE_URL (each file once).
+  #   docker compose --profile tools run --rm migrate
+  migrate:
+    profiles: ["tools"]
+    image: postgres:17
+    entrypoint: ["sh", "/scripts/apply_migrations.sh"]
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./supabase:/supabase:ro
+      - ./scripts:/scripts:ro
+
   # One-off: validate supabase/migrations against a throwaway Postgres + RLS assertions.
   #   docker compose --profile tools run --rm migrations-check
   migrations-check:

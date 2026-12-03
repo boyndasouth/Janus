@@ -131,3 +131,28 @@ async def test_cli_scan_command_persists_events(
     ]
     assert types[0] == "scan.started" and types[-1] == "scan.finished"
     assert {"ai.unavailable", "step.started", "tool.finished", "triage.selected"} <= set(types)
+
+
+async def test_create_scan_sets_cache_key_and_start_time(pool: asyncpg.Pool) -> None:
+    running, queued = str(uuid.uuid4()), str(uuid.uuid4())
+    await create_scan(pool, scan_id=running, start_url="https://a.gov/x", page_budget=2)
+    await create_scan(
+        pool,
+        scan_id=queued,
+        start_url="https://A.gov:443/x",
+        normalized_url="https://a.gov/x",
+        page_budget=5,
+        status="queued",
+    )
+    rows = {
+        str(r["id"]): r
+        for r in await _rows(
+            pool,
+            "select id, normalized_url, started_at from public.scans where id = any($1::uuid[])",
+            [running, queued],
+        )
+    }
+    assert rows[running]["normalized_url"] == "https://a.gov/x"  # defaults to start_url
+    assert rows[running]["started_at"] is not None
+    assert rows[queued]["normalized_url"] == "https://a.gov/x"
+    assert rows[queued]["started_at"] is None  # set by the worker when the job starts
