@@ -3,11 +3,12 @@
 import type { Session } from "@supabase/supabase-js";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { GithubIcon } from "@/components/icons";
 import { buttonClass } from "@/components/ui/button";
 import { browserSupabase } from "@/lib/supabase/browser";
+import { useSession } from "@/lib/use-session";
 
 export function signInWithGithub(next: string): Promise<unknown> {
   const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
@@ -41,17 +42,10 @@ export function SignInButton({ next, label = "Sign in with GitHub" }: { next?: s
 
 /** Header auth area. Client-side so pages stay static; the session lives in cookies. */
 export function AuthMenu() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined);
-
-  useEffect(() => {
-    const supabase = browserSupabase();
-    void supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
-    return () => data.subscription.unsubscribe();
-  }, []);
+  const session = useSession();
 
   if (session === undefined) return <div className="min-h-11 w-40" aria-hidden="true" />;
-  if (!session || session.user.is_anonymous) return <SignInButton />;
+  if (!session) return <SignInButton />;
   return (
     <div className="flex items-center gap-2">
       <Link href="/dashboard" className={buttonClass("quiet")}>
