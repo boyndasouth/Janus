@@ -64,6 +64,7 @@ testpaths = ["tests"]
 markers = [
     "browser: needs Chromium (run inside the Docker image)",
     "db: needs TEST_DATABASE_URL (compose `test-db` service, profile db)",
+    "redis: needs TEST_REDIS_URL (compose `redis` service; tests use db 15 and flush it)",
 ]
 filterwarnings = [
     # litellm 1.105 TypedDicts use ReadOnly; harmless, emitted on first Router call

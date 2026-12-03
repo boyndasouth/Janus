@@ -148,3 +148,19 @@ async def db_pool(tool_settings: Settings) -> AsyncIterator[Any]:
         yield pool
     finally:
         await pool.close()
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def redis_client() -> AsyncIterator[Any]:
+    """arq Redis on the compose `redis` service (skips without TEST_REDIS_URL). Flushed before
+    each test: point TEST_REDIS_URL at a dedicated db (e.g. redis://redis:6379/15)."""
+    if not TEST_REDIS_URL:
+        pytest.skip("TEST_REDIS_URL not set (compose redis)")
+    from arq.connections import RedisSettings, create_pool
+
+    redis = await create_pool(RedisSettings.from_dsn(TEST_REDIS_URL))
+    await redis.flushdb()  # pyright: ignore[reportUnknownMemberType]
+    try:
+        yield redis
+    finally:
+        await redis.aclose()

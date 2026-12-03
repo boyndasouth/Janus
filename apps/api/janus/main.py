@@ -19,7 +19,7 @@ from janus.core.db import create_pool
 from janus.core.errors import install_error_handlers
 from janus.core.queue import redis_settings
 from janus.core.storage import SupabaseStorage
-from janus.routes import health
+from janus.routes import health, me, public, scans
 from janus.routes.deps import Resources
 
 log = logging.getLogger(__name__)
@@ -86,6 +86,9 @@ def create_app(settings: Settings | None = None, *, resources: Resources | None 
     )
     install_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(scans.router)
+    app.include_router(public.router)
+    app.include_router(me.router)
     return app
 
 

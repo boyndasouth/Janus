@@ -694,3 +694,28 @@ loop inside one `remediate` step.
   `EVIDENCE_RETENTION_DAYS_ANON` (7) by listing each scan's prefix, then clears the rows'
   `evidence`/`evidence_url`. Signed-in users' evidence is kept.
 - Without `SUPABASE_URL` (CLI, tests) nothing is uploaded and the files stay in `EVIDENCE_DIR`.
+
+### API: scans, access, safety (`routes/`, `core/repo.py`, `core/ratelimit.py`)
+- **Access.** A scan is readable by its signed-in owner (bearer token) or with its share slug
+  (`?slug=` for EventSource, or `X-Share-Slug`); compared in constant time. Anything else is the
+  same 404 as a missing scan. The API uses the service role, so these checks are in code.
+- **POST order:** auth → SSRF (`validate_url`; the worker validates again) → page budget
+  (anon 5, signed in 15; larger requests are capped, not refused) → 24 h cache → rate limit →
+  queue depth → insert + enqueue (`_job_id = scan_id`, so a job is never queued twice).
+  Failures after the rate-limit check refund the request's entry. An enqueue failure marks
+  the row `failed` ("could not be queued").
+- **Cache.** Key = the URL as normalized by `validate_url` (lowercase host, default port and
+  fragment dropped; query kept). Reused if queued/running/completed/partial, newer than
+  `SCAN_CACHE_HOURS`, covers the requested pages, and is anonymous or the caller's own: another
+  user's scan is never handed out. A hit returns 200 `cached: true` and costs no rate limit.
+- **Rate limits.** Redis sliding log per salted IP hash (`IP_HASH_SALT`) or per user id; 4
+  commands per request; refused requests are not counted; `Retry-After` = when the oldest
+  counted scan leaves the window. Redis unavailable → 503 (fails closed). Behind a proxy,
+  `TRUSTED_PROXY_HOPS` picks the X-Forwarded-For entry the outermost trusted proxy added.
+  Supabase anonymous sign-ins (`is_anonymous`) get anonymous limits.
+- **Queue.** Global concurrency = worker `max_jobs` (`WORKER_MAX_JOBS`, default 1; SPEC allows
+  up to 2). `MAX_QUEUE_DEPTH` (20) queued scans → 503 `queue_full`. Position and
+  `estimated_start_seconds` come from Postgres (no Redis commands): scans ahead fill the worker
+  slots at the median recent scan duration (default `MAX_SCAN_SECONDS`), running scans need
+  their remaining time, plus one poll interval.
+- `error` on a scan is shown to anyone who can read it; the worker stores plain messages.
