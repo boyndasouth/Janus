@@ -901,3 +901,37 @@ loop inside one `remediate` step.
 - Manual DoD result (2026-12-03): GitHub login, dashboard, sign out and Docker hot reload all
   passed (owner). Screenshots of the main pages (light and dark) and each result tab are in
   `docs/screenshots/`.
+
+## 2026-12-03 — Milestone 6 (evals, observability, deploy)
+
+### Backend host: Oracle Cloud Always Free A1 VM (owner's choice)
+Free tiers checked 2026-12-03 on the providers' own pages. Janus needs about 2 GB for api,
+worker, Chromium (~1 GB per scan) and Redis.
+
+| Host | Finding |
+|---|---|
+| Hugging Face Spaces (Docker) | Docker and Gradio Spaces on cpu-basic need PRO ($9/mo; free accounts get HTTP 402). cpu-basic is 2 vCPU / 16 GB and pauses after 48 h idle. **Outbound traffic is limited to ports 80, 443 and 8080**, which blocks Supabase Postgres (5432/6543) and Upstash (6379). Ruled out. |
+| Koyeb | One free instance per org: 512 MB / 0.1 vCPU, scales to zero after 1 h, no worker services, no volumes; card required ($29 hold). Smallest 2 GB instance: `eco-medium`, $10.71/mo. |
+| Render | Free web services: 512 MB / 0.1 CPU, spin down after 15 min (~1 min wake), no workers or disks. 2 GB: $25/mo. |
+| Oracle Always Free | Ampere A1 arm64 VM. Docs say 4 OCPU / 24 GB; 2026 reports say the allowance was cut to 2 / 12. Never sleeps. Risks: idle reclaim (p95 CPU < 20% over 7 days, Always Free accounts only) and capacity errors. |
+| Google Cloud Run | Free tier is request-scoped; an always-on arq worker needs paid min instances. Not compared further. |
+
+- **Choice:** one A1 VM at **2 OCPU / 12 GB** (inside the reduced limit). It runs `compose.prod.yml`: Caddy (automatic HTTPS on a DuckDNS subdomain), api, worker, Redis.
+- **Images:** built on the VM (native arm64; no registry, no CI minutes).
+- **PAYG vs staying Always Free:** left to the owner (trade-offs in `docs/DEPLOY.md` §1.2).
+- **Frontend:** Vercel.
+- **Database and auth:** a separate Supabase project (`janus-prod`). Reasons:
+  - The dev scripts (`e2e_web.sh`, `seed_examples.sh`, `dod_m4.sh`) write test rows to the project in `.env`.
+  - The session pooler's 15-client limit would otherwise be shared between the local stack and prod.
+
+### Redis in a container on the VM, not Upstash
+- Decided with the Day 6 option above. The VM has the RAM, so Redis gets its own compose service rather than sharing the api container. api and worker stay separate containers from one image.
+- `ARQ_POLL_DELAY_S=0.5`: queue latency drops from up to 15 s to under 1 s, with no command quota.
+- Redis runs without persistence, with `maxmemory 128mb` and `noeviction` (arq must not lose keys silently).
+- A restart loses queued jobs and rate-limit windows. The worker's startup reconciler re-enqueues `queued` scans from Postgres, so no scan is lost; rate limits reset.
+- Upstash stays supported (`REDIS_URL=rediss://…`, `ARQ_POLL_DELAY_S=15`) if the backend ever moves to a host without room for Redis.
+
+### Free-tier limits checked for Day 6 (2026-12-03)
+- **Supabase:** free projects pause after about 1 week of low database activity (pricing page, pausing guide). They can be restored from the dashboard for up to a year, and a warning email arrives about a week before. A daily GitHub Actions `keepalive` calls `/healthz`, which reads the `scans` table. The free plan allows 2 active projects (dev + `janus-prod`).
+- **GitHub Actions:** standard runners are free on public repositories. Private repositories get 2,000 min/month on GitHub Free; an unconfirmed report says this is now expressed as a dollar allowance. The CI budget is estimated in the CI commit.
+- **Langfuse Hobby:** to be recorded when the account is created (checkpoint H0).

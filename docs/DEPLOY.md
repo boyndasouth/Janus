@@ -1,0 +1,229 @@
+# Deploying Janus
+
+Production layout:
+
+- **Backend:** one Oracle Cloud Always Free Ampere A1 VM (arm64, 2 OCPU / 12 GB) runs `compose.prod.yml`: Caddy (HTTPS), api, worker and Redis.
+- **Frontend:** Vercel.
+- **Database and auth:** a separate Supabase project, `janus-prod`.
+- **Traces:** Langfuse Cloud.
+
+The reasons are in `docs/DECISIONS.md` (Milestone 6).
+
+Steps marked **(owner)** happen in a web console and can't be scripted. Do them in order.
+
+---
+
+## 1. Oracle Cloud (owner)
+
+### 1.1 Account
+1. Go to <https://cloud.oracle.com> and choose **Sign up**.
+2. Choose the **home region** carefully:
+   - It can't be changed later.
+   - Always Free A1 capacity varies by region.
+   - Pick the region closest to your Supabase region (Supabase → Project Settings → General).
+3. A card is needed for identity verification. On the Always Free tier it isn't charged.
+
+### 1.2 Always Free or Pay As You Go: your choice
+Both keep Always Free resources free. They differ in what can go wrong.
+
+| | Stay Always Free | Upgrade to Pay As You Go |
+|---|---|---|
+| Cost | $0; nothing can be charged | $0 while you stay within Always Free limits; **a paid resource created by mistake is billed** |
+| Idle reclaim | Oracle may stop instances whose p95 CPU stays under 20% for 7 days. A quiet demo can hit this. | Idle reclaim applies to Always Free accounts only. |
+| A1 capacity | "Out of host capacity" is common in busy regions | PAYG accounts get A1 capacity more easily |
+| Card | Kept on file for verification | Used for billing |
+
+**If you choose PAYG**, do these first, in this order:
+1. Billing & Cost Management → **Budgets** → Create Budget: monthly, **$1**, with an alert rule at 100% of actual spend sent to your email.
+2. Then Billing → **Upgrade and manage payment** → Pay As You Go.
+
+Janus never generates fake CPU load to dodge idle reclaim.
+
+### 1.3 SSH key (on your PC)
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/janus_oci     # upload ~/.ssh/janus_oci.pub below; keep the private key
+```
+
+### 1.4 Network
+1. Networking → Virtual Cloud Networks → **Start VCN Wizard**.
+2. Choose "Create VCN with Internet Connectivity" and keep the defaults. This creates a public subnet.
+
+### 1.5 Instance
+Compute → Instances → **Create instance**:
+
+| Field | Value |
+|---|---|
+| Name | `janus` |
+| Image | **Canonical Ubuntu 24.04** (the aarch64 build is picked automatically for Ampere) |
+| Shape | Change shape → Ampere → **VM.Standard.A1.Flex**, **2 OCPU, 12 GB** |
+| Networking | the wizard's VCN, its **public subnet**, "Assign a public IPv4 address" = yes |
+| SSH keys | upload `janus_oci.pub` |
+| Boot volume | default (~47 GB; Always Free covers 200 GB of block storage in total) |
+
+- Create the instance and note its **public IP**.
+- On "Out of capacity", retry later or try another availability domain.
+
+### 1.6 Ingress rules
+1. Networking → your VCN → the public subnet → **Default Security List** → Add Ingress Rules.
+2. Add two rules, both stateful, from source CIDR `0.0.0.0/0`, protocol TCP:
+   - destination port **80** (Let's Encrypt HTTP challenge and the redirect to HTTPS)
+   - destination port **443**
+3. Port 22 is already open. Optionally restrict it to your own IP.
+
+### 1.7 Hostname (DuckDNS)
+1. Sign in at <https://www.duckdns.org>.
+2. Create a subdomain such as `janus-yourname`, so the host is `janus-yourname.duckdns.org`.
+3. Set it to the instance's public IP.
+4. Keep the **token** private. It goes only into a root-only file on the VM (step 2.2).
+
+---
+
+## 2. The VM
+
+### 2.1 First login
+```bash
+ssh -i ~/.ssh/janus_oci ubuntu@<public-ip>
+```
+
+### 2.2 Bootstrap (idempotent; safe to re-run)
+```bash
+sudo git clone https://github.com/<owner>/Janus.git /opt/janus   # private repo: use a read-only deploy key
+sudo chown -R ubuntu:ubuntu /opt/janus
+sudo DUCKDNS_DOMAIN=janus-yourname bash /opt/janus/scripts/vm_bootstrap.sh
+# The script asks for the DuckDNS token on stdin and stores it in /root/duckdns.token (mode 600).
+```
+
+What the script does:
+- **OS updates:** `apt full-upgrade`, then `unattended-upgrades` for security updates with an automatic reboot at 04:00 UTC.
+- **Hardening:** UTC timezone, `fail2ban` for sshd, and SSH password login asserted off.
+- **Firewall:** opens 80/443 in the image's iptables rules. OCI's Ubuntu images reject everything except 22 by default. The rules are saved with `netfilter-persistent`.
+- **Docker:** Engine and the compose plugin from Docker's apt repository, enabled at boot. Logs rotate at 10 MB × 3.
+- **Swap:** a 2 GB swapfile.
+- **DuckDNS:** a cron job that updates the IP every 5 minutes.
+
+Only Caddy publishes ports (80/443). Docker-published ports bypass host firewall rules, so `api` and `redis` publish nothing.
+
+### 2.3 Secrets
+1. Create `/opt/janus/.env.prod` from `.env.prod.example`, either on the VM or by `scp` from your PC.
+2. Run `chmod 600 /opt/janus/.env.prod`.
+
+The file is gitignored and never enters an image. It holds:
+- the prod Supabase database URL and keys
+- the LLM provider keys
+- the Langfuse keys
+- a new random `IP_HASH_SALT` (`openssl rand -hex 32`)
+- `CORS_ALLOWED_ORIGINS` (the Vercel URL)
+- `JANUS_HOST` (the DuckDNS host)
+- `APP_ENV=production`, which makes the api and worker refuse to start with dev-only settings
+
+### 2.4 Deploy and roll back
+```bash
+cd /opt/janus && bash scripts/deploy.sh            # origin/main
+bash scripts/deploy.sh <git-sha>                   # deploy (or roll back to) a specific commit
+```
+`deploy.sh`:
+1. checks out the ref
+2. builds the arm64 image on the VM
+3. runs `docker compose -f compose.prod.yml --env-file .env.prod up -d`
+4. waits for `https://$JANUS_HOST/healthz` to report `db` and `redis` as `ok`
+5. prunes old images
+
+Containers use `restart: unless-stopped`, and Docker starts at boot, so the stack comes back by itself after a reboot.
+
+### 2.5 Migrations
+Migrations are a manual step that runs before a deploy that needs them. Run it from your PC with the prod database URL:
+```bash
+docker compose --profile tools run --rm -e DATABASE_URL='<prod session pooler URL>' migrate
+```
+
+---
+
+## 3. Supabase prod project (owner)
+1. Create a new project, `janus-prod`, in the same region as the VM. The free plan allows 2 active projects, and dev uses the other one.
+2. Storage: create a **private** bucket named `evidence`.
+3. Apply the migrations (step 2.5).
+4. Authentication → **URL Configuration**:
+   - Site URL: `https://<project>.vercel.app`
+   - Redirect URLs: add `https://<project>.vercel.app/auth/callback`
+5. Authentication → **Providers → GitHub**: enable it and paste the Client ID and Secret from step 5.
+6. Copy into `.env.prod`:
+   - `SUPABASE_URL`
+   - `SUPABASE_SECRET_KEY`
+   - the session-pooler `DATABASE_URL` (Connect → Session pooler, port 5432)
+
+   Copy into Vercel (step 4):
+   - the URL
+   - the anon/publishable key
+
+**Inactivity pause:** free projects pause after about one week of low database activity.
+- The `keepalive` GitHub Actions workflow calls `https://<host>/healthz` once a day. `/healthz` reads a row from the `scans` table, so each call is real database activity.
+- If the workflow emails you a failure, check the VM (`docker compose ps`) and the Supabase dashboard.
+- It needs the repo variable `JANUS_HOST` (Settings → Secrets and variables → Actions → Variables). Until that is set, the workflow does nothing.
+
+---
+
+## 4. Vercel (owner)
+1. Add New → Project → import the GitHub repository.
+   - **Root Directory: `apps/web`**
+   - Framework: Next.js
+   - Node.js version: 24.x (Settings → Build and Deployment)
+   - Leave "Include files outside the root directory in the Build Step" **on**. `/how-it-works` imports `evals/results/latest.json` at build time.
+2. Environment Variables (Production):
+
+| Name | Value |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | prod project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | prod anon / publishable key (never the secret key; the build refuses it) |
+| `NEXT_PUBLIC_API_URL` | `https://<host>.duckdns.org` |
+| `API_INTERNAL_URL` | `https://<host>.duckdns.org` (Vercel functions reach the API over the public URL) |
+| `NEXT_TELEMETRY_DISABLED` | `1` |
+
+3. Deploy, and note the production URL `https://<project>.vercel.app`.
+4. Put that URL in `CORS_ALLOWED_ORIGINS` in `.env.prod` and run `deploy.sh` again.
+
+---
+
+## 5. GitHub OAuth app for prod (owner)
+An OAuth app has a single callback URL, so prod gets its own app. The dev app stays unchanged.
+
+1. GitHub → Settings → Developer settings → OAuth Apps → **New OAuth App**:
+   - Application name: `Janus (prod)`
+   - Homepage URL: `https://<project>.vercel.app`
+   - Authorization callback URL: `https://<prod-ref>.supabase.co/auth/v1/callback`
+2. Generate a client secret.
+3. Paste the Client ID and secret into Supabase (step 3.5).
+
+---
+
+## 6. Langfuse (owner)
+1. Create a Langfuse Cloud account and a project.
+2. In Project Settings → API Keys, create a key pair.
+3. Set these in both `.env` (local) and `.env.prod`:
+   - `LANGFUSE_PUBLIC_KEY`
+   - `LANGFUSE_SECRET_KEY`
+   - `LANGFUSE_HOST`: the region URL shown in the project settings, e.g. `https://cloud.langfuse.com`
+
+Tracing is off whenever any of the three is missing.
+
+---
+
+## 7. Checks after a deploy
+```bash
+bash scripts/prod_smoke.sh <host>.duckdns.org
+```
+The script checks:
+- `/healthz`
+- that SSRF targets on the VM's network are rejected (422)
+- that a spoofed `X-Forwarded-For` doesn't bypass the anonymous rate limit
+- that an unknown origin gets no CORS headers
+
+Then do the phone walkthrough from SPEC §13 Day 6.
+
+## 8. Operations
+| Task | How |
+|---|---|
+| Logs | `docker compose -f compose.prod.yml logs -f api worker` |
+| Memory | `docker stats` (the worker peaks during Chromium page loads) |
+| OS updates | automatic (security updates; reboot at 04:00 UTC when a kernel update needs one) |
+| Example scans | `docker compose -f compose.prod.yml --env-file .env.prod run --rm worker python -m janus.cli scan <url> --pages 3 --example` |
+| Backend down | the landing page keeps showing the last examples (Vercel ISR); scans and share links return `unavailable` until it is back |
