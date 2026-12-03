@@ -898,3 +898,6 @@ loop inside one `remediate` step.
    (Supabase Redirect URLs already include `http://localhost:3000/**`.)
 2. **Hot reload.** With `web` running, edit a visible string (e.g. the hero sentence in
    `apps/web/app/page.tsx`), save, and watch the browser update within ~2–4 s without a reload.
+- Manual DoD result (2026-12-03): GitHub login, dashboard, sign out and Docker hot reload all
+  passed (owner). Screenshots of the main pages (light and dark) and each result tab are in
+  `docs/screenshots/`.

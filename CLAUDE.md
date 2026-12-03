@@ -10,7 +10,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
 `SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
  
 ## Current status
-- Milestone: **5 — Frontend — DONE on branch `milestone-5` (not merged)**. Automated DoD met 2026-12-03: a fixture scan started from the browser, watched live, fixes/report/needs-a-human tabs, share link opened by a fresh visitor, every page and tab axe-clean in light and dark (`scripts/e2e_web.sh`, 16 tests). Manual DoD still open: GitHub login → dashboard → sign out, and hot reload in Docker (instructions in the Milestone 5 summary / docs/DECISIONS.md).
+- Milestone: **5 — Frontend — DONE, merged into `main`** (DoD met 2026-12-03: automated — a fixture scan started from the browser, watched live, fixes/report/needs-a-human tabs, share link opened by a fresh visitor, every page and tab axe-clean in light and dark (`scripts/e2e_web.sh`, 16 tests); manual — GitHub login → dashboard → sign out and Docker hot reload checked by the owner). Screenshots in `docs/screenshots/`.
 - Milestone 4 (API + queue + safety) DONE, merged into `main` (DoD 2026-12-02, `scripts/dod_m4.sh`).
 - Done (Milestones 1–2 + pre-Milestone-3 fixes): tools, fixtures 01–06 + mini-site, `cli raw`, migration + RLS check; CrewAI 1.15.47 ScanFlow through triage, LiteLLM layer (fallback chains, budgets, ledger, per-provider daily quotas, cassettes, `cli llm-check`), YAML agents with context validators, Postgres event sink. Details in docs/DECISIONS.md.
 - Done (Milestone 3, details in docs/DECISIONS.md):
@@ -42,14 +42,14 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Auth: Supabase GitHub OAuth (`@supabase/ssr`): PKCE callback with same-origin `next`, POST sign-out, `proxy.ts` session refresh, `getClaims()` on the server; redirects use the request Host.
   - Pages: landing (form, examples, Audit → Fix → Prove, honest limits), `/scan/[id]` (SSE hook with dedupe/resume, pure reducer, React Flow graph with an aria-hidden non-focusable canvas + hidden text list, step-grouped timeline, score card, batched polite live region, queue banner), result tabs (issues, side-by-side diffs with verdicts/checks/evidence, report, needs a human), `/r/[slug]`, `/dashboard`, `/how-it-works` (eval table from `evals/results/latest.json`).
   - Tests: Vitest 100 (reducer, wording for every event type, announcer, SSE hook, form errors, diff/tabs, env guard, banned phrases in all UI copy); Python e2e 16 (`apps/api/tests_e2e`, axe on every page and tab in both themes, graph read once, keyboard, share link, rate-limit alert, reduced motion).
-- Next: merge `milestone-5` after the manual DoD checks; then **Milestone 6** (SPEC §13 Day 6): CI, Langfuse, deploy (Vercel + backend host), real example scans.
+- Next: **Milestone 6** (SPEC §13 Day 6): CI (lint, typecheck, unit tests, smoke evals, web tests), Langfuse traces, deploy (Vercel + backend host), real example scans; record the remaining free-tier limits.
 - Known issues / open questions:
   - Flash-Lite as Fix Author sometimes declines fixable work (W3C BAD: removing 14 `onfocus="blur()"` handlers, which fixture 06 shows it can do). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
   - The gate skips id-style `#selectors` and URLs inside text; class selectors (`.ada-compliant`) in prose are still scanned.
   - The request budget counts logical calls (including validation retries) but not LiteLLM's internal HTTP retries; real runs use `LLM_NUM_RETRIES=0`.
   - Fixture 05 has fix expectations but no recorded cassettes. The mini-site's crawl-planner cassette no longer matches its request, so dev examples are fixtures 01/03/04 only.
   - Fix quality (seen in the UI): wrapping a field in a `<label>` that repeats text already shown nearby (fixture 01 "Topic") verifies, because no check looks for duplicated visible text.
-  - The signed-in dashboard is not covered by automated tests (a Supabase session cannot be minted safely in tests); check it by hand.
+  - The signed-in dashboard is not covered by automated tests (a Supabase session cannot be minted safely in tests); it was checked by hand for Milestone 5.
   - Hot reload in Docker uses webpack polling (~2–4 s); Turbopack does not reload through the Windows bind mount. ESLint is pinned to 9 (deprecated upstream) and TypeScript to 5.9 until `eslint-config-next`/`openapi-typescript` support newer.
   - `scripts/e2e_web.sh` and `scripts/seed_examples.sh` write to the Supabase project in `.env` (like `dod_m4.sh`).
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
