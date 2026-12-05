@@ -15,3 +15,8 @@ evals/results/*.tmp
 # Verifier evidence screenshots (EVIDENCE_DIR)
 evidence/
 apps/api/evidence/
+
+# Local OCI launch helper (owner machine only)
+scripts/oci_retry_launch.ps1
+scripts/oci_retry_launch.config.json
+scripts/oci_retry_launch.log
