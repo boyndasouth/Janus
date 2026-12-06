@@ -29,13 +29,17 @@ Both keep Always Free resources free. They differ in what can go wrong.
 | | Stay Always Free | Upgrade to Pay As You Go |
 |---|---|---|
 | Cost | $0; nothing can be charged | $0 while you stay within Always Free limits; **a paid resource created by mistake is billed** |
-| Idle reclaim | Oracle may stop instances whose p95 CPU stays under 20% for 7 days. A quiet demo can hit this. | Idle reclaim applies to Always Free accounts only. |
-| A1 capacity | "Out of host capacity" is common in busy regions | PAYG accounts get A1 capacity more easily |
+| Idle reclaim | Oracle may reclaim idle Always Free instances: over 7 days, p95 CPU, network and (A1) memory all under 20%. A quiet demo can hit this. | Oracle's page doesn't say PAYG is exempt, so treat it as a risk either way. |
+| A1 capacity | "Out of host capacity" is common in busy regions | Commonly reported to help; Oracle's out-of-capacity note suggests upgrading, but doesn't promise capacity |
+| Upgrade | (none) | Oracle authorizes **$100** on the card and reverses it; the bank may show the hold for days |
 | Card | Kept on file for verification | Used for billing |
 
 **If you choose PAYG**, do these first, in this order:
 1. Billing & Cost Management → **Budgets** → Create Budget: monthly, **$1**, with an alert rule at 100% of actual spend sent to your email.
 2. Then Billing → **Upgrade and manage payment** → Pay As You Go.
+3. Then add the quota policy (§1.8), which blocks paid compute instead of only emailing about it.
+
+An alert doesn't stop anything, and Oracle's cost data can lag by hours.
 
 Janus never generates fake CPU load to dodge idle reclaim.
 
@@ -55,13 +59,14 @@ Compute → Instances → **Create instance**:
 |---|---|
 | Name | `janus` |
 | Image | **Canonical Ubuntu 24.04** (the aarch64 build is picked automatically for Ampere) |
-| Shape | Change shape → Ampere → **VM.Standard.A1.Flex**, **2 OCPU, 12 GB** |
+| Shape | Change shape → Ampere → **VM.Standard.A1.Flex**, **1 OCPU / 6 GB** (or up to 2 / 12). Never A2 or A4: those are paid shapes |
 | Networking | the wizard's VCN, its **public subnet**, "Assign a public IPv4 address" = yes |
 | SSH keys | upload `janus_oci.pub` |
 | Boot volume | default (~47 GB; Always Free covers 200 GB of block storage in total) |
 
 - Create the instance and note its **public IP**.
-- On "Out of capacity", retry later or try another availability domain.
+- Leave the fault domain unset. On "Out of capacity", try the other availability domains, then retry later.
+- **Out of capacity everywhere:** `scripts/oci_retry_launch.ps1` (local only, gitignored) retries the same launch through the OCI CLI in every AD every 10 minutes. It never creates a second `janus` and stops at the first success. It reads the tenancy and subnet OCIDs from an untracked `scripts/oci_retry_launch.config.json`, and `-DryRun` tests everything without launching.
 
 ### 1.6 Ingress rules
 1. Networking → your VCN → the public subnet → **Default Security List** → Add Ingress Rules.
@@ -75,6 +80,21 @@ Compute → Instances → **Create instance**:
 2. Create a subdomain such as `janus-yourname`, so the host is `janus-yourname.duckdns.org`.
 3. Set it to the instance's public IP.
 4. Keep the **token** private. It goes only into a root-only file on the VM (step 2.2).
+
+### 1.8 Quota policy (Pay As You Go only)
+A compartment quota blocks every compute shape except Always Free A1, so a wrong click can't create a paid instance. Create it with the OCI CLI (or Governance → Quotas → Create quota):
+
+```
+zero compute-core quotas in tenancy
+set compute-core quota standard-a1-core-count to 2 in tenancy where request.ad = <your AD>
+zero compute-memory quotas in tenancy
+set compute-memory quota standard-a1-memory-count to 12 in tenancy where request.ad = <your AD>
+```
+
+- Statements in one policy run in order, and a later `set` overrides an earlier `zero` for the same resource. Keep all four in one policy, in this order.
+- A1 quotas count per availability domain, so pin them to the VM's AD. "2 in tenancy" alone would allow 2 in every AD.
+- New policies take up to 10 minutes to apply. Check with `oci limits resource-availability get --service-name compute --limit-name standard-a1-core-count --availability-domain <AD>`: the VM's AD shows the free remainder, other ADs and paid shapes (e.g. `standard-e4-core-count`) show 0.
+- To undo, delete the quota.
 
 ---
 
@@ -131,10 +151,14 @@ bash scripts/deploy.sh <git-sha>                   # deploy (or roll back to) a 
 Containers use `restart: unless-stopped`, and Docker starts at boot, so the stack comes back by itself after a reboot.
 
 ### 2.5 Migrations
-Migrations are a manual step that runs before a deploy that needs them. Run it from your PC with the prod database URL:
+Migrations are a manual step that runs before a deploy that needs them. Run it from your PC (Git Bash), with the filled-in `.env.prod` in the repo root (untracked):
 ```bash
-docker compose --profile tools run --rm -e DATABASE_URL='<prod session pooler URL>' migrate
+bash scripts/migrate_prod.sh            # or: bash scripts/migrate_prod.sh path/to/env-file
 ```
+- It reads `DATABASE_URL` and `SUPABASE_URL` only from that file.
+- It refuses unless the database user's project ref (`postgres.<ref>`) matches `SUPABASE_URL`, and refuses your dev project's ref (from `.env`) or a non-5432 port.
+- The URL reaches the `postgres:17` container through a temporary 600 file, never the command line.
+- Each migration runs once, in its own transaction, so re-running is safe.
 
 ---
 
