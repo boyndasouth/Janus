@@ -35,7 +35,12 @@ trap 'rm -f "$tmp"' EXIT
 chmod 600 "$tmp"
 printf 'DATABASE_URL=%s\n' "$url" > "$tmp"
 
+# Git Bash on Windows: Docker needs the Windows form of the temp path (path conversion is off
+# below so the volume mounts pass through unchanged).
+env_path="$tmp"
+if command -v cygpath >/dev/null 2>&1; then env_path="$(cygpath -w "$tmp")"; fi
+
 echo "migrating production project: $prod_ref"
-MSYS_NO_PATHCONV=1 docker run --rm --env-file "$tmp" \
+MSYS_NO_PATHCONV=1 docker run --rm --env-file "$env_path" \
   -v "$PWD/supabase:/supabase:ro" -v "$PWD/scripts:/scripts:ro" \
   postgres:17 sh /scripts/apply_migrations.sh
