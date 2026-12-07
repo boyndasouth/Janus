@@ -180,6 +180,9 @@ class VerifyFinishedPayload(_Payload):
 
 class FixRetryPayload(_Payload):
     cluster_ids: list[str]
+    reason: Literal["rejected", "declined"] | None = None
+    """`declined`: issues the Fix Author declined on their first try, sent once to the next
+    model in the chain. Missing on older rows (rejected fixes)."""
 
 
 class AuditError(_Failure):
@@ -249,6 +252,8 @@ class AgentPayload(_Payload):
     retries: int | None = None
     validation_retry: bool | None = None
     """Fix Author: a second call only for the issues whose draft broke a rule."""
+    decline_retry: bool | None = None
+    """Fix Author: one call on the next model for issues declined on their first try."""
     revision: bool | None = None
     claims: int | None = None
     served_model: str | None = None
@@ -262,6 +267,14 @@ class AgentPayload(_Payload):
 class LlmInvalidOutputPayload(_Failure):
     attempt: int
     fields: list[str]
+
+
+class LlmJsonTailIgnoredPayload(_Payload):
+    """A reply was a complete JSON object followed by stray characters; the tail was ignored and
+    the object validated as usual. `chars` is the tail's length (never its text)."""
+
+    attempt: int
+    chars: int
 
 
 class LlmUnavailablePayload(_Failure):
@@ -315,6 +328,7 @@ PAYLOADS: dict[str, type[BaseModel]] = {
     "agent.finished": AgentPayload,
     "agent.failed": AgentPayload,
     "llm.invalid_output": LlmInvalidOutputPayload,
+    "llm.json_tail_ignored": LlmJsonTailIgnoredPayload,
     "llm.unavailable": LlmUnavailablePayload,
     "llm.fallback": LlmFallbackPayload,
     "provider.exhausted": ProviderExhaustedPayload,

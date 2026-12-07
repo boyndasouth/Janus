@@ -236,6 +236,8 @@ export interface components {
             clusters?: number | null;
             /** Code */
             code?: string | null;
+            /** Decline Retry */
+            decline_retry?: boolean | null;
             /** Evidence */
             evidence?: number | null;
             /** Fallback */
@@ -759,6 +761,8 @@ export interface components {
         FixRetryPayload: {
             /** Cluster Ids */
             cluster_ids: string[];
+            /** Reason */
+            reason?: ("rejected" | "declined") | null;
         };
         /** Health */
         Health: {
@@ -844,6 +848,38 @@ export interface components {
             fields: string[];
             /** Message */
             message: string;
+        };
+        /**
+         * LlmJsonTailIgnoredEvent
+         * @description A `llm.json_tail_ignored` event (the data of a `scan_event` SSE frame).
+         */
+        LlmJsonTailIgnoredEvent: {
+            /** Agent */
+            agent: string;
+            /** Id */
+            id: number;
+            payload: components["schemas"]["LlmJsonTailIgnoredPayload"];
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "llm.json_tail_ignored";
+        };
+        /**
+         * LlmJsonTailIgnoredPayload
+         * @description A reply was a complete JSON object followed by stray characters; the tail was ignored and
+         *     the object validated as usual. `chars` is the tail's length (never its text).
+         */
+        LlmJsonTailIgnoredPayload: {
+            /** Attempt */
+            attempt: number;
+            /** Chars */
+            chars: number;
         };
         /**
          * LlmUnavailableEvent
@@ -2152,7 +2188,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScanStartedEvent"] | components["schemas"]["ScanFinishedEvent"] | components["schemas"]["ScanFailedEvent"] | components["schemas"]["AiUnavailableEvent"] | components["schemas"]["BudgetExceededEvent"] | components["schemas"]["StepStartedEvent"] | components["schemas"]["StepFinishedEvent"] | components["schemas"]["ToolStartedEvent"] | components["schemas"]["ToolFinishedEvent"] | components["schemas"]["ToolFailedEvent"] | components["schemas"]["CrawlPlannedEvent"] | components["schemas"]["PageNotAuditedEvent"] | components["schemas"]["PageDetectedEvent"] | components["schemas"]["ClusterCreatedEvent"] | components["schemas"]["TriageSelectedEvent"] | components["schemas"]["FixPreparedEvent"] | components["schemas"]["RemediationStoppedEvent"] | components["schemas"]["FixNeedsHumanEvent"] | components["schemas"]["FixProposedEvent"] | components["schemas"]["VerifyStartedEvent"] | components["schemas"]["VerifyFinishedEvent"] | components["schemas"]["FixRetryEvent"] | components["schemas"]["AuditFinalEvent"] | components["schemas"]["ReportDraftedEvent"] | components["schemas"]["CriticFinishedEvent"] | components["schemas"]["ReportRevisedEvent"] | components["schemas"]["ReportWithheldEvent"] | components["schemas"]["ReportFinalEvent"] | components["schemas"]["AgentStartedEvent"] | components["schemas"]["AgentFinishedEvent"] | components["schemas"]["AgentFailedEvent"] | components["schemas"]["LlmInvalidOutputEvent"] | components["schemas"]["LlmUnavailableEvent"] | components["schemas"]["LlmFallbackEvent"] | components["schemas"]["ProviderExhaustedEvent"] | components["schemas"]["PersistFailedEvent"];
+                    "application/json": components["schemas"]["ScanStartedEvent"] | components["schemas"]["ScanFinishedEvent"] | components["schemas"]["ScanFailedEvent"] | components["schemas"]["AiUnavailableEvent"] | components["schemas"]["BudgetExceededEvent"] | components["schemas"]["StepStartedEvent"] | components["schemas"]["StepFinishedEvent"] | components["schemas"]["ToolStartedEvent"] | components["schemas"]["ToolFinishedEvent"] | components["schemas"]["ToolFailedEvent"] | components["schemas"]["CrawlPlannedEvent"] | components["schemas"]["PageNotAuditedEvent"] | components["schemas"]["PageDetectedEvent"] | components["schemas"]["ClusterCreatedEvent"] | components["schemas"]["TriageSelectedEvent"] | components["schemas"]["FixPreparedEvent"] | components["schemas"]["RemediationStoppedEvent"] | components["schemas"]["FixNeedsHumanEvent"] | components["schemas"]["FixProposedEvent"] | components["schemas"]["VerifyStartedEvent"] | components["schemas"]["VerifyFinishedEvent"] | components["schemas"]["FixRetryEvent"] | components["schemas"]["AuditFinalEvent"] | components["schemas"]["ReportDraftedEvent"] | components["schemas"]["CriticFinishedEvent"] | components["schemas"]["ReportRevisedEvent"] | components["schemas"]["ReportWithheldEvent"] | components["schemas"]["ReportFinalEvent"] | components["schemas"]["AgentStartedEvent"] | components["schemas"]["AgentFinishedEvent"] | components["schemas"]["AgentFailedEvent"] | components["schemas"]["LlmInvalidOutputEvent"] | components["schemas"]["LlmJsonTailIgnoredEvent"] | components["schemas"]["LlmUnavailableEvent"] | components["schemas"]["LlmFallbackEvent"] | components["schemas"]["ProviderExhaustedEvent"] | components["schemas"]["PersistFailedEvent"];
                     "text/event-stream": unknown;
                 };
             };

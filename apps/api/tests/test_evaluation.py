@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from janus.agents.fixability import RETRY_ON_DECLINE
 from janus.evaluation import (
     Incidental,
     Negative,
@@ -153,3 +154,15 @@ def test_median_page_seconds() -> None:
     runs = [a.model_copy(update={"seconds": s}) for s in (10.0, 30.0, 20.0)]
     assert summarize(runs)["median_page_seconds"] == 20.0
     assert summarize([])["median_page_seconds"] is None
+
+
+def test_retry_on_decline_kinds_each_have_a_verified_fix_on_a_fixture() -> None:
+    """The decline retry only covers kinds a fixture shows the Fix Author can fix and the
+    Verifier can verify, so the list can't drift into guesses."""
+    verified = {
+        issue.rule
+        for spec in load_typed().pages.values()
+        for issue in spec.issues
+        if issue.fix is not None and issue.fix.expect == "verified"
+    }
+    assert RETRY_ON_DECLINE <= verified, sorted(RETRY_ON_DECLINE - verified)

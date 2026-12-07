@@ -135,6 +135,28 @@ NO_ELEMENT = (
     "the accessibility tree doesn't say which element this is, so no patch can target it; a "
     "person needs to find and fix it"
 )
+# Kinds the Fix Author has fixed and the Verifier has verified on the fixtures (each one has an
+# `expect: verified` seed in fixtures/expected.yaml; a test keeps it that way). When the Fix
+# Author declines an issue with one of these kinds on its first try, the issue gets one more
+# call on the next model in the chain (scan_flow._author_fixes).
+RETRY_ON_DECLINE: frozenset[str] = frozenset(
+    {
+        "html-has-lang",
+        "label",
+        "select-name",
+        "button-name",
+        "link-name",
+        "heading-order",
+        "region",
+        "focus_removed",
+    }
+)
+
+
+def retry_on_decline(kinds: list[str]) -> bool:
+    return any(k in RETRY_ON_DECLINE for k in kinds)
+
+
 # Accessibility-tree findings carry no DOM selector; axe reports the same problem per element.
 COVERED_BY_AXE: dict[str, str] = {
     "unnamed_button": "button-name",

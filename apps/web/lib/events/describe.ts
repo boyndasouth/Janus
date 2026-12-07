@@ -123,7 +123,9 @@ export function describeEvent(event: ScanEvent, titles: Titles = {}): Line | nul
       };
     }
     case "fix.retry":
-      return { kind: "info", text: `Rejected fixes go back to the Fix Author with the reason (${plural(event.payload.cluster_ids.length, "issue")}).` };
+      return event.payload.reason === "declined"
+        ? { kind: "info", text: `Issues the Fix Author declined go once to the next AI model (${plural(event.payload.cluster_ids.length, "issue")}).` }
+        : { kind: "info", text: `Rejected fixes go back to the Fix Author with the reason (${plural(event.payload.cluster_ids.length, "issue")}).` };
     case "audit.final": {
       const p = event.payload;
       if (p.errors.length) return { kind: "human", text: `${who}: the combined re-audit could not run on every page.` };
@@ -149,6 +151,8 @@ export function describeEvent(event: ScanEvent, titles: Titles = {}): Line | nul
       return { kind: "bad", text: `${who}: ${event.payload.message ?? "this step failed"}` };
     case "llm.invalid_output":
       return { kind: "info", text: `${who}: the AI's answer did not match the expected format (try ${event.payload.attempt}).` };
+    case "llm.json_tail_ignored":
+      return { kind: "info", text: `${who}: ignored stray characters after a complete answer; it was checked as usual.` };
     case "llm.unavailable":
       return { kind: "bad", text: `${who}: ${event.payload.message}` };
     case "llm.fallback":

@@ -67,6 +67,7 @@ ALLOWED_ATTRIBUTES: frozenset[str] = frozenset(
         "janus.llm.provider",
         "janus.llm.replayed",
         "janus.llm.fallback",
+        "janus.llm.json_tail_chars",
         "janus.error.code",
     }
 )

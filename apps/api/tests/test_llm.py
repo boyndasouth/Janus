@@ -9,11 +9,17 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from pydantic import BaseModel, ValidationInfo, field_validator
+from pydantic import BaseModel, ValidationError, ValidationInfo, field_validator
 
 from janus.core.config import Settings
 from janus.llm.cassette import Cassette, CassetteMode
-from janus.llm.client import RETRY_PROMPT, RoutedLLM, json_instructions, parse_output
+from janus.llm.client import (
+    RETRY_PROMPT,
+    RoutedLLM,
+    json_instructions,
+    parse_output,
+    parse_output_with_tail,
+)
 from janus.llm.errors import (
     BudgetExceededError,
     CassetteMissError,
@@ -406,3 +412,85 @@ async def test_replayed_response_urls_follow_the_current_origin(tmp_path: Path) 
         agent="judge", messages=msgs2, response_model=Verdict
     )
     assert result.value.label == "see http://127.0.0.1:5555/a.html"
+
+
+# ---- stray tail after a complete JSON object; the next model in the chain ---------------
+
+STRAY = '],"cannot_fix":[]}'
+
+
+def test_complete_object_with_stray_tail_parses() -> None:
+    value, tail = parse_output_with_tail('{"label": "a", "score": 1}' + STRAY, Verdict)
+    assert (value.label, value.score, tail) == ("a", 1, len(STRAY))
+    assert parse_output_with_tail(GOOD, Verdict)[1] == 0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"label": "a", "score": 1',  # incomplete: no bracket is ever added
+        '{"label": "a", "score": }' + STRAY,  # invalid before the tail
+        '[{"label": "a", "score": 1}]' + STRAY,  # not an object first
+        '{"label": "a", "score": 1,}',  # other JSON errors are not tolerated
+    ],
+)
+def test_incomplete_or_invalid_json_still_fails(text: str) -> None:
+    with pytest.raises(ValueError):
+        parse_output_with_tail(text, Verdict)
+
+
+def test_complete_object_that_breaks_the_schema_still_fails() -> None:
+    with pytest.raises(ValidationError):
+        parse_output_with_tail('{"label": "a"}' + STRAY, Verdict)
+
+
+async def test_stray_tail_is_logged_and_needs_no_retry() -> None:
+    router = FakeRouter(model_response('{"label": "ok", "score": 3}' + STRAY))
+    events = Events()
+    llm = _llm(router, events=events)
+    result = await llm.complete(agent="judge", messages=MSGS, response_model=Verdict)
+    assert result.attempts == 1 and result.value.score == 3
+    assert events.items == [("llm.json_tail_ignored", "judge", {"attempt": 1, "chars": len(STRAY)})]
+    assert llm.ledger.requests == 1
+
+
+async def test_stray_tail_after_an_object_that_breaks_the_schema_retries() -> None:
+    router = FakeRouter(model_response('{"label": "ok"}' + STRAY), model_response(GOOD))
+    events = Events()
+    result = await _llm(router, events=events).complete(
+        agent="judge", messages=MSGS, response_model=Verdict
+    )
+    assert result.attempts == 2
+    assert events.types() == ["llm.invalid_output"]
+
+
+async def test_skip_primary_goes_to_the_next_model_and_is_counted() -> None:
+    router = FakeRouter(model_response(GOOD, model="groq/fallback"))
+    ledger = TokenLedger(max_tokens=None, max_seconds=None, max_requests=5)
+    llm = _llm(router, ledger=ledger)
+    assert llm.has_live_fallback()
+    result = await llm.complete(
+        agent="judge", messages=MSGS, response_model=Verdict, skip_primary=True, max_attempts=1
+    )
+    assert router.calls[0]["model"] == "text|groq/fallback"
+    assert result.fallback and ledger.requests == 1
+
+
+async def test_skip_primary_without_a_live_fallback_sends_nothing() -> None:
+    router = FakeRouter()
+    ledger = TokenLedger(max_tokens=None, max_seconds=None, max_requests=5)
+    llm = _llm(router, settings=_settings(llm_fallback_models=[]), ledger=ledger)
+    assert not llm.has_live_fallback()
+    with pytest.raises(LLMUnavailableError):
+        await llm.complete(agent="judge", messages=MSGS, response_model=Verdict, skip_primary=True)
+    assert router.calls == [] and ledger.requests == 0
+
+
+async def test_skip_primary_respects_the_request_budget() -> None:
+    router = FakeRouter(model_response(GOOD))
+    ledger = TokenLedger(max_tokens=None, max_seconds=None, max_requests=1)
+    llm = _llm(router, ledger=ledger)
+    await llm.complete(agent="judge", messages=MSGS, response_model=Verdict)
+    with pytest.raises(BudgetExceededError):
+        await llm.complete(agent="judge", messages=MSGS, response_model=Verdict, skip_primary=True)
+    assert len(router.calls) == 1

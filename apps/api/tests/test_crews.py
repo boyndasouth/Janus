@@ -402,6 +402,8 @@ async def test_fix_author_prompt_and_validation_retry() -> None:
     assert "axe:label still fails (1 → 1)" in prompt
     assert "Allowed patch_type: html, attr" in prompt
     assert "Never insert a <label> next to the control" in first["messages"][0]["content"] + prompt
+    assert "Answer with one JSON object and nothing after it." in prompt
+    assert "braces are ordinary characters" in prompt
     assert (
         "Never wrap the control in a <label> that repeats text"
         in first["messages"][0]["content"] + prompt

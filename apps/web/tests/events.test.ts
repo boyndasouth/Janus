@@ -30,6 +30,12 @@ describe("describeEvent", () => {
     );
   });
 
+  it("tells a declined retry apart from a rejected one", () => {
+    const declined = { ...SAMPLES["fix.retry"], payload: { cluster_ids: ["c2", "c3"], reason: "declined" } } as ScanEvent;
+    expect(describeEvent(declined)?.text).toBe("Issues the Fix Author declined go once to the next AI model (2 issues).");
+    expect(describeEvent(SAMPLES["fix.retry"])?.text).toBe("Rejected fixes go back to the Fix Author with the reason (1 issue).");
+  });
+
   it("hides chatty events", () => {
     for (const type of ["tool.started", "agent.started", "agent.finished", "step.finished"] as const) {
       expect(describeEvent(SAMPLES[type])).toBeNull();

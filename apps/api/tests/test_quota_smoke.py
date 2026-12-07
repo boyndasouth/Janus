@@ -286,3 +286,15 @@ async def test_smoke_check_only_filter() -> None:
         ("text", "gemini/primary"),
         ("vision", "gemini/primary"),
     }
+
+
+async def test_next_model_call_skips_a_provider_out_of_daily_quota() -> None:
+    watcher = QuotaWatcher()
+    watcher.record("groq/fallback", "requests per day (RPD)")
+    router = FakeRouter()
+    llm = _llm(router, watcher, Events())
+    # the only model besides the primary is out of quota: nothing is sent
+    assert not llm.has_live_fallback()
+    with pytest.raises(LLMUnavailableError):
+        await llm.complete(agent="judge", messages=MSGS, response_model=Verdict, skip_primary=True)
+    assert router.calls == []

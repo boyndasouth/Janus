@@ -151,6 +151,10 @@ fix_author: |-
   - If a previous attempt was rejected, read the Verifier's reason and change the approach.
   - If an issue can't be fixed with these patch types (it needs a script, a design decision
     or content only the site owner has), put it in cannot_fix with a short reason.
+  - Answer with one JSON object and nothing after it. Give exactly one entry, in fixes or
+    cannot_fix, for every issue listed, even when it spans several pages: put all pages' edits
+    in that one fix. Inside css strings, braces are ordinary characters; they do not close
+    anything in the JSON.
 
   Example output:
   {{"fixes": [

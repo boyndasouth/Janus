@@ -171,6 +171,11 @@ async def results(fixture_base_url: str, tool_settings: Settings) -> AsyncIterat
             router=PickyRouter({"fix_author": bad_json, "compliance_reporter": LEAKY_MESSAGE}),
         )
 
+        # the Fix Author's JSON object is followed by stray text: only its length is reported
+        await scan(
+            "json_tail", f01, router=AgentScriptRouter(fix_tail=f'],"x":"{LEAKY_MESSAGE}"}}')
+        )
+
         # the critic fails, then a wording bug makes the report fail the honesty gate
         import janus.flows.scan_flow as scan_flow
 

@@ -226,6 +226,9 @@ class RemediationItem(BaseModel):
     """Decided by code (no Fix Author call)."""
     combined_ok: bool | None = None
     """Set by the final re-audit with all verified fixes applied together."""
+    decline_retry: bool = False
+    """Declined by the Fix Author on its first try and sent once to the next model in the
+    chain (fixability.RETRY_ON_DECLINE)."""
 
     @property
     def last(self) -> Attempt | None:

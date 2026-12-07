@@ -20,7 +20,7 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import litellm
 import openai
@@ -68,17 +68,43 @@ def json_instructions(response_model: type[BaseModel]) -> str:
     )
 
 
-def parse_output[T: BaseModel](
+def _decode(text: str) -> tuple[Any, int]:
+    """`json.loads`, with one tolerance: when the text is a complete, valid JSON object followed
+    by stray characters ("Extra data", e.g. a duplicated `],"cannot_fix":[]}`), return that
+    object and the length of the ignored tail. Nothing is repaired: every other JSON error
+    (missing or unbalanced brackets, bad values, an array or scalar first) still raises."""
+    try:
+        return json.loads(text), 0
+    except json.JSONDecodeError as exc:
+        if exc.msg != "Extra data":
+            raise
+        value, end = json.JSONDecoder().raw_decode(text)
+        if not isinstance(value, dict):
+            raise
+        obj: dict[str, Any] = cast(dict[str, Any], value)
+        return obj, len(text) - end
+
+
+def parse_output_with_tail[T: BaseModel](
     content: str, response_model: type[T], context: dict[str, Any] | None = None
-) -> T:
-    """Parse model text into `response_model`. Raises ValueError / ValidationError."""
+) -> tuple[T, int]:
+    """Parse model text into `response_model`: (value, characters of stray tail ignored).
+    Raises ValueError / ValidationError. The value goes through the full schema validation."""
     text = _FENCE_RE.sub("", content.strip()).strip()
     if not text.startswith(("{", "[")):
         start, end = text.find("{"), text.rfind("}")
         if start == -1 or end <= start:
             raise ValueError("no JSON object found in the reply")
         text = text[start : end + 1]
-    return response_model.model_validate(json.loads(text), context=context)
+    data, tail = _decode(text)
+    return response_model.model_validate(data, context=context), tail
+
+
+def parse_output[T: BaseModel](
+    content: str, response_model: type[T], context: dict[str, Any] | None = None
+) -> T:
+    """Parse model text into `response_model`. Raises ValueError / ValidationError."""
+    return parse_output_with_tail(content, response_model, context)[0]
 
 
 def _error_fields(exc: Exception) -> list[str]:
@@ -172,14 +198,17 @@ class RoutedLLM:
         family: Family = "text",
         context: dict[str, Any] | None = None,
         max_attempts: int = 2,
+        skip_primary: bool = False,
     ) -> LLMResult[T]:
-        """`max_attempts` 1 turns off the validation retry (the caller is already a retry)."""
+        """`max_attempts` 1 turns off the validation retry (the caller is already a retry).
+        `skip_primary` sends the request to the next live model of the family's chain instead
+        of the primary (NoFallbackModelError when there is none); it is budgeted like any call."""
         conversation = list(messages)
         last = max(1, min(2, max_attempts))
         for attempt in range(1, last + 1):
-            reply = await self._call(agent, family, conversation, response_model)
+            reply = await self._call(agent, family, conversation, response_model, skip_primary)
             try:
-                value = parse_output(reply.content, response_model, context)
+                value, tail = parse_output_with_tail(reply.content, response_model, context)
             except (ValidationError, ValueError) as exc:
                 error = _short_error(exc)
                 log.info("%s: invalid output (attempt %d): %s", agent, attempt, error)
@@ -197,6 +226,21 @@ class RoutedLLM:
                     {"role": "user", "content": RETRY_PROMPT.format(error=error)},
                 ]
                 continue
+            if tail:
+                log.info(
+                    "%s: ignored %d stray characters after a complete JSON object", agent, tail
+                )
+                with tracing.span(
+                    "llm.json_tail_ignored",
+                    {"janus.agent": agent, "janus.llm.json_tail_chars": tail},
+                ):
+                    pass
+                await self._emit(
+                    self._scan_id,
+                    "llm.json_tail_ignored",
+                    agent,
+                    {"attempt": attempt, "chars": tail},
+                )
             return LLMResult(
                 value=value,
                 served_model=reply.served_model,
@@ -249,7 +293,12 @@ class RoutedLLM:
             )
 
     async def _call(
-        self, agent: str, family: Family, messages: Messages, response_model: type[BaseModel]
+        self,
+        agent: str,
+        family: Family,
+        messages: Messages,
+        response_model: type[BaseModel],
+        skip_primary: bool = False,
     ) -> _Reply:
         """One request (or replay), traced as a Langfuse generation: model, tokens, cost."""
         with tracing.span(
@@ -262,7 +311,7 @@ class RoutedLLM:
             },
         ) as span:
             try:
-                reply = await self._request(agent, family, messages, response_model)
+                reply = await self._request(agent, family, messages, response_model, skip_primary)
             except LLMError as exc:
                 tracing.fail(span, describe_llm_error(exc).code)
                 raise
@@ -282,8 +331,17 @@ class RoutedLLM:
             )
             return reply
 
+    def has_live_fallback(self, family: Family = "text") -> bool:
+        """True when a model other than the primary is configured and not out of quota."""
+        return any(m != self._chains[family][0] for m in self._live(family))
+
     async def _request(
-        self, agent: str, family: Family, messages: Messages, response_model: type[BaseModel]
+        self,
+        agent: str,
+        family: Family,
+        messages: Messages,
+        response_model: type[BaseModel],
+        skip_primary: bool = False,
     ) -> _Reply:
         self._ledger.check()
         cassette = self._cassette
@@ -323,6 +381,10 @@ class RoutedLLM:
             # checked again inside the semaphore: a call that just finished may have used up
             # a provider's quota while this one waited
             live = self._raise_if_chain_exhausted(agent, family)
+            if skip_primary:
+                live = [m for m in live if m != primary]
+                if not live:  # nothing is sent, so nothing is counted
+                    raise LLMUnavailableError(agent, "no live model besides the primary")
             routing: dict[str, Any] = {}
             if live != self._chains[family]:
                 # skip exhausted providers; the watcher's pre-call check also refuses them

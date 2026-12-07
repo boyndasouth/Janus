@@ -136,6 +136,7 @@ class Agents:
         images: Sequence[CapturedImage] = (),
         family: Family = "text",
         max_attempts: int = 2,
+        skip_primary: bool = False,
     ) -> LLMResult[T]:
         messages = render_messages(self._specs[name], inputs, response_model, images)
         await self._emit(self._scan_id, "agent.started", name, summary)
@@ -148,6 +149,7 @@ class Agents:
                     family=family,
                     context=context,
                     max_attempts=max_attempts,
+                    skip_primary=skip_primary,
                 )
             except LLMError as exc:
                 failure = describe_llm_error(exc)
@@ -347,8 +349,23 @@ class Agents:
         out.merge_retry(second.value)
         return out
 
+    async def author_declined(self, requests: list[FixRequest]) -> FixAuthorOutput:
+        """One call on the next live model in the chain for issues the Fix Author declined on
+        their first try (each request carries `declined`). No retry of any kind: invalid drafts
+        stay in `output.invalid`. Budgeted and quota-checked like every call."""
+        result = await self._author("fix_author", requests, decline_retry=True)
+        return result.value
+
+    def can_retry_on_next_model(self) -> bool:
+        return self._llm.has_live_fallback("text")
+
     async def _author(
-        self, name: str, requests: list[FixRequest], *, validation_retry: bool
+        self,
+        name: str,
+        requests: list[FixRequest],
+        *,
+        validation_retry: bool = False,
+        decline_retry: bool = False,
     ) -> LLMResult[FixAuthorOutput]:
         return await self._run(
             name,
@@ -359,8 +376,10 @@ class Agents:
                 "issues": [r.cluster.id for r in requests],
                 "retries": sum(r.previous is not None for r in requests),
             }
-            | ({"validation_retry": True} if validation_retry else {}),
-            max_attempts=1 if validation_retry else 2,
+            | ({"validation_retry": True} if validation_retry else {})
+            | ({"decline_retry": True} if decline_retry else {}),
+            max_attempts=1 if validation_retry or decline_retry else 2,
+            skip_primary=decline_retry,
         )
 
     # ---- Crew D: reporting -------------------------------------------------------------

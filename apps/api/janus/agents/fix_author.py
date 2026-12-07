@@ -37,6 +37,8 @@ class FixRequest:
     previous: Attempt | None = None
     invalid: str | None = None
     """Validation errors of this issue's draft in the same round (the validation retry)."""
+    declined: str | None = None
+    """Why the first model declined this issue (the one retry on the next model)."""
 
 
 def editable_snapshots(snapshots: list[ElementSnapshot]) -> dict[tuple[int, str], ElementSnapshot]:
@@ -142,6 +144,13 @@ def render_request(r: FixRequest, settings: Settings) -> str:
             "Your fix for this issue broke the rules and was not applied:",
             f"  {_clip(r.invalid, settings.fix_feedback_chars)}",
             "  Write a corrected fix, or put the issue in cannot_fix.",
+        ]
+    if r.declined is not None:
+        page_data += [
+            "A first attempt declined this issue:",
+            f"  {_clip(r.declined, settings.fix_feedback_chars)}",
+            "  Issues of this kind are usually fixable with the patch types allowed. Write a fix "
+            "if you can; otherwise put the issue in cannot_fix with a short reason.",
         ]
     lines += ["<page_data>", *page_data, "</page_data>"]
     return "\n".join(lines)

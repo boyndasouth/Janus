@@ -39,6 +39,7 @@ export const SAMPLES: Record<ScanEventType, ScanEvent> = {
   "agent.started": ev({ type: "agent.started", agent: "auditor", payload: { evidence: 9, pages: 1 } }),
   "agent.finished": ev({ type: "agent.finished", agent: "auditor", payload: { served_model: "gemini/x", attempts: 1, fallback: false, replayed: true } }),
   "agent.failed": ev({ type: "agent.failed", agent: "screen_reader_simulator", payload: { code: "llm_unavailable", message: "The AI providers could not be reached." } }),
+  "llm.json_tail_ignored": ev({ type: "llm.json_tail_ignored", agent: "fix_author", payload: { attempt: 1, chars: 18 } }),
   "llm.invalid_output": ev({ type: "llm.invalid_output", agent: "fix_author", payload: { attempt: 1, code: "invalid_output", message: "The AI's answer did not match the expected format.", fields: ["fixes"] } }),
   "llm.unavailable": ev({ type: "llm.unavailable", agent: "auditor", payload: { family: "text", code: "llm_unavailable", message: "The AI providers could not be reached." } }),
   "llm.fallback": ev({ type: "llm.fallback", agent: "auditor", payload: { family: "text", requested: "a", served: "b" } }),

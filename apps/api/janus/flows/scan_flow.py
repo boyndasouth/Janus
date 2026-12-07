@@ -12,7 +12,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -34,7 +34,7 @@ from janus.agents.evidence import (
 )
 from janus.agents.fix_author import FixRequest, ImageNote, fix_context
 from janus.agents.fix_rules import build_proposal
-from janus.agents.fixability import allowed_alt, plan_cluster
+from janus.agents.fixability import allowed_alt, plan_cluster, retry_on_decline
 from janus.agents.report import (
     Facts,
     assemble,
@@ -78,7 +78,13 @@ from janus.models.axe import AxeResult
 from janus.models.dom import ElementSnapshot
 from janus.models.evidence import EvidenceItem
 from janus.models.keyboard import KeyboardWalkResult
-from janus.models.remediation import Attempt, FinalAudit, RemediationItem, RemediationStatus
+from janus.models.remediation import (
+    Attempt,
+    FinalAudit,
+    FixAuthorOutput,
+    RemediationItem,
+    RemediationStatus,
+)
 from janus.models.report import CriticResult, Report, ReportDraft
 from janus.models.scan import PageResult, ScanState
 from janus.models.vision import ImageCapture
@@ -691,11 +697,13 @@ class ScanFlow(Flow[ScanState]):
         counted = False
         size = max(1, settings.fix_batch_size)
         batches = [todo[n : n + size] for n in range(0, len(todo), size)]
+        declined: list[tuple[RemediationItem, FixRequest, str]] = []
         for b, batch in enumerate(batches):
             blocker = self._fix_blocker()
             if blocker is not None:
                 rest = [i for later in batches[b:] for i in later]
                 await self._stop_remediation(*blocker, rest)
+                await self._announce_needs_human([i for i, _, _ in declined])
                 return
             agents = self.deps.agents
             if agents is None:  # _fix_blocker already refused this; keeps the type checker happy
@@ -720,43 +728,111 @@ class ScanFlow(Flow[ScanState]):
                 rest = [i for later in batches[b:] for i in later]
                 fallback = (describe_llm_error(exc).message, True)
                 await self._stop_remediation(*(self._fix_blocker() or fallback), rest)
+                await self._announce_needs_human([i for i, _, _ in declined])
                 return
-            drafts = {d.cluster_id: d for d in out.fixes}
-            cannot = {c.cluster_id: c.reason for c in out.cannot_fix}
-            ctx = fix_context(requests, settings)
-            for item, request in zip(batch, requests, strict=True):
-                draft = drafts.get(item.cluster_id)
-                if draft is None and item.cluster_id in out.invalid:
-                    self._settle(
-                        item, "needs_human",
-                        f"the Fix Author's fix for this issue failed validation twice. "
-                        f"{INVALID_OUTPUT.message}",
-                    )  # fmt: skip
-                    await self._event(
-                        "fix.needs_human", "fix_author",
-                        {"cluster_id": item.cluster_id, "reason": item.reason},
-                    )  # fmt: skip
-                    continue
-                if draft is None:
-                    self._settle(
-                        item, "needs_human",
-                        f"Fix Author: {cannot.get(item.cluster_id, 'no fix was proposed')}",
-                    )  # fmt: skip
-                    await self._event(
-                        "fix.needs_human", "fix_author",
-                        {"cluster_id": item.cluster_id, "reason": item.reason},
-                    )  # fmt: skip
-                    continue
-                proposal = build_proposal(
-                    draft, ctx.clusters[item.cluster_id], request.cluster, len(item.attempts) + 1
-                )
-                item.attempts.append(Attempt(proposal=proposal))
-                await self._event(
-                    "fix.proposed", "fix_author",
-                    {"cluster_id": item.cluster_id, "attempt": proposal.attempt,
-                     "patch_type": proposal.patch_type, "edits": len(proposal.edits),
-                     "wording_review": proposal.wording_review},
+            declined += await self._apply_fix_output(batch, requests, out, retry_declines=True)
+        await self._retry_declined(declined)
+
+    async def _apply_fix_output(
+        self,
+        batch: list[RemediationItem],
+        requests: list[FixRequest],
+        out: FixAuthorOutput,
+        *,
+        retry_declines: bool,
+    ) -> list[tuple[RemediationItem, FixRequest, str]]:
+        """Turn the Fix Author's answer into proposals (verified later) or settled items.
+
+        Returns the issues declined on their first try whose kinds are usually fixable
+        (fixability.RETRY_ON_DECLINE), when `retry_declines`: they are settled `needs_human`
+        for now and get one more call on the next model (`_retry_declined`)."""
+        settings = self.deps.settings
+        drafts = {d.cluster_id: d for d in out.fixes}
+        cannot = {c.cluster_id: c.reason for c in out.cannot_fix}
+        ctx = fix_context(requests, settings)
+        declined: list[tuple[RemediationItem, FixRequest, str]] = []
+        for item, request in zip(batch, requests, strict=True):
+            draft = drafts.get(item.cluster_id)
+            if draft is None and item.cluster_id in out.invalid:
+                self._settle(
+                    item, "needs_human",
+                    f"the Fix Author's fix for this issue failed validation twice. "
+                    f"{INVALID_OUTPUT.message}",
                 )  # fmt: skip
+                await self._event(
+                    "fix.needs_human", "fix_author",
+                    {"cluster_id": item.cluster_id, "reason": item.reason},
+                )  # fmt: skip
+                continue
+            if draft is None:
+                why = cannot.get(item.cluster_id, "no fix was proposed")
+                self._settle(item, "needs_human", f"Fix Author: {why}")
+                if (
+                    retry_declines and not item.attempts and not item.decline_retry
+                    and retry_on_decline(item.kinds)
+                ):  # fmt: skip
+                    declined.append((item, request, why))
+                    continue
+                await self._event(
+                    "fix.needs_human", "fix_author",
+                    {"cluster_id": item.cluster_id, "reason": item.reason},
+                )  # fmt: skip
+                continue
+            proposal = build_proposal(
+                draft, ctx.clusters[item.cluster_id], request.cluster, len(item.attempts) + 1
+            )
+            if item.status == "needs_human":  # a declined issue the next model did fix
+                item.status, item.reason = "pending", None
+            item.attempts.append(Attempt(proposal=proposal))
+            await self._event(
+                "fix.proposed", "fix_author",
+                {"cluster_id": item.cluster_id, "attempt": proposal.attempt,
+                 "patch_type": proposal.patch_type, "edits": len(proposal.edits),
+                 "wording_review": proposal.wording_review},
+            )  # fmt: skip
+        return declined
+
+    async def _retry_declined(
+        self, declined: list[tuple[RemediationItem, FixRequest, str]]
+    ) -> None:
+        """One call on the next live model for issues declined on their first try. It is a
+        normal request: counted by the budget, refused for exhausted providers, and its
+        drafts go through the same validation and the Verifier. A second decline stays
+        `needs_human`, as does anything that stops the call."""
+        if not declined:
+            return
+        agents = self.deps.agents
+        if (
+            agents is None
+            or self._fix_blocker() is not None
+            or not agents.can_retry_on_next_model()
+        ):
+            await self._announce_needs_human([item for item, _, _ in declined])
+            return
+        items = [item for item, _, _ in declined]
+        requests = [replace(request, declined=why) for _, request, why in declined]
+        for item in items:
+            item.decline_retry = True
+        await self._event(
+            "fix.retry",
+            "flow",
+            {"cluster_ids": [i.cluster_id for i in items], "reason": "declined"},
+        )
+        try:
+            out = await agents.author_declined(requests)
+        except LLMError as exc:
+            await self._on_llm_error(exc, "fix_author")
+            await self._announce_needs_human(items)
+            return
+        await self._apply_fix_output(items, requests, out, retry_declines=False)
+
+    async def _announce_needs_human(self, items: list[RemediationItem]) -> None:
+        for item in items:
+            await self._event(
+                "fix.needs_human",
+                "fix_author",
+                {"cluster_id": item.cluster_id, "reason": item.reason},
+            )
 
     @router(author_fixes)
     async def verify_fixes(self) -> str:

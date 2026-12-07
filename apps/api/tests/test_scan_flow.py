@@ -194,10 +194,14 @@ class AgentScriptRouter:
         fail_with: Exception | None = None,
         fix_script: FixScript = smart_fix,
         critic_flags: list[str] | None = None,
+        fix_tail: str = "",
     ) -> None:
         self.fail_with = fail_with
         self.fix_script = fix_script
         self.critic_flags = critic_flags or []
+        self.fix_tail = fix_tail
+        """Appended to every Fix Author reply (stray characters after the JSON object)."""
+        self.fix_models: list[str] = []
         self.prompts: dict[str, list[str]] = {}
         self.fix_attempts: dict[str, int] = {}
         self.fix_prompts: list[str] = []
@@ -227,7 +231,9 @@ class AgentScriptRouter:
             if messages[-1]["role"] == "user" and "### Issue" not in prompt:
                 prompt = _user_text(messages[:2])  # a validation retry: answer the same issues
             self.fix_prompts.append(prompt)
+            self.fix_models.append(model)
             reply = _fix_reply(prompt, self.fix_script, self.fix_attempts)
+            return model_response(json.dumps(reply) + self.fix_tail)
         else:
             reply = _reply_for(agent, prompt)
         return model_response(json.dumps(reply))
@@ -911,3 +917,144 @@ async def test_flagged_claim_is_dropped_without_a_revision(
     assert report is not None and report.critic.ran and not report.critic.revised
     assert report.critic.dropped == ["summary[0]"]
     assert not any(c.text.startswith("Automated checks found problems") for c in report.summary)
+
+
+# ---- declined issues get one call on the next model; stray JSON tails ------------------
+
+
+def _declines_lang(fix_on_retry: bool) -> FixScript:
+    """Declines the html-has-lang issue on its first try; fixes it on the retry if asked."""
+
+    def script(cid: str, section: str, attempt: int) -> dict[str, Any] | None:
+        if not re.search(r"kinds: html-has-lang$", section, re.M):
+            return smart_fix(cid, section, attempt)
+        if fix_on_retry and "A first attempt declined this issue" in section:
+            edit = {"page_index": 0, "selector": "html", "set": {"lang": "en"}}
+            return {"cluster_id": cid, "patch_type": "attr", "rationale": "x", "attr_edits": [edit]}
+        return None
+
+    return script
+
+
+def _never(kinds: list[str]) -> bool:
+    return False
+
+
+def _lang_item(state: ScanState) -> Any:
+    return next(i for i in state.remediation.values() if "html-has-lang" in i.kinds)
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("fix_on_retry", [True, False])
+async def test_declined_fixable_issue_gets_one_call_on_the_next_model(
+    fixture_base_url: str, tool_settings: Settings, fix_on_retry: bool
+) -> None:
+    router = AgentScriptRouter(fix_script=_declines_lang(fix_on_retry))
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/05-structure.html",
+        settings=flow_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        router=router,
+    )
+    lang = _lang_item(state)
+    assert lang.decline_retry
+    retries = [p for t, _, p in events.items if t == "fix.retry" and p.get("reason") == "declined"]
+    assert len(retries) == 1 and lang.cluster_id in retries[0]["cluster_ids"]
+    retry_calls = [m for m, p in zip(router.fix_models, router.fix_prompts, strict=True)
+                   if "A first attempt declined this issue" in p]  # fmt: skip
+    assert retry_calls == ["text|groq/fallback"]  # exactly one call, on the next model
+    if fix_on_retry:
+        assert lang.status == "verified", lang.reason  # through the Verifier like any fix
+        assert lang.last.verification.status == "verified"
+    else:
+        assert lang.status == "needs_human" and not lang.attempts
+        assert lang.reason == "Fix Author: Scripted: needs a script change."
+    needs = [p for t, _, p in events.items if t == "fix.needs_human"]
+    assert sum(p["cluster_id"] == lang.cluster_id for p in needs) == (0 if fix_on_retry else 1)
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("why", ["kind_not_listed", "no_fallback_model", "no_budget"])
+async def test_declined_issue_is_not_retried(
+    fixture_base_url: str, tool_settings: Settings, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    over: dict[str, Any] = {}
+    if why == "kind_not_listed":
+        monkeypatch.setattr("janus.flows.scan_flow.retry_on_decline", _never)
+    elif why == "no_fallback_model":
+        over["llm_fallback_models"] = []
+    router = AgentScriptRouter(fix_script=_declines_lang(True))
+    events = Events()
+    settings = flow_settings(tool_settings, **over)
+    if why == "no_budget":
+        # every call up to and including the first Fix Author round, and not one more
+        probe = AgentScriptRouter(fix_script=_declines_lang(True))
+        await run_scan(f"{fixture_base_url}/05-structure.html", settings=settings,
+                       page_budget=1, emit=Events(), router=probe)  # fmt: skip
+        first_fix = probe.agents.index("fix_author")
+        settings = settings.model_copy(update={"max_llm_requests_per_scan": first_fix + 1})
+    state = await run_scan(
+        f"{fixture_base_url}/05-structure.html",
+        settings=settings,
+        page_budget=1,
+        emit=events,
+        router=router,
+    )
+    lang = _lang_item(state)
+    assert lang.status == "needs_human" and not lang.attempts
+    assert not any("A first attempt declined" in p for p in router.fix_prompts)
+    assert not any(t == "fix.retry" and p.get("reason") == "declined" for t, _, p in events.items)
+    assert any(t == "fix.needs_human" and p["cluster_id"] == lang.cluster_id
+               for t, _, p in events.items)  # fmt: skip
+
+
+@pytest.mark.browser
+async def test_rejected_issue_that_is_declined_later_is_not_retried(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    def script(cid: str, section: str, attempt: int) -> dict[str, Any] | None:
+        if not re.search(r"kinds: html-has-lang$", section, re.M):
+            return smart_fix(cid, section, attempt)
+        if attempt == 1:  # a fix that changes nothing the check looks at: rejected
+            return {"cluster_id": cid, "patch_type": "attr", "rationale": "no-op",
+                    "attr_edits": [{"page_index": 0, "selector": "html",
+                                    "set": {"data-x": "1"}}]}  # fmt: skip
+        return None
+
+    router = AgentScriptRouter(fix_script=script)
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/05-structure.html",
+        settings=flow_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        router=router,
+    )
+    lang = _lang_item(state)
+    assert lang.attempts and not lang.decline_retry
+    assert lang.status == "needs_human"
+    retried = [c for t, _, p in events.items if t == "fix.retry" and p.get("reason") == "declined"
+               for c in p["cluster_ids"]]  # fmt: skip
+    assert lang.cluster_id not in retried
+
+
+@pytest.mark.browser
+async def test_stray_json_tail_is_ignored_and_fixes_are_still_verified(
+    fixture_base_url: str, tool_settings: Settings
+) -> None:
+    router = AgentScriptRouter(fix_tail='],"cannot_fix":[]}')
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/01-form-labels.html",
+        settings=flow_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        router=router,
+    )
+    tails = [p for t, _, p in events.items if t == "llm.json_tail_ignored"]
+    assert tails and all(p["chars"] == len('],"cannot_fix":[]}') for p in tails)
+    assert "llm.invalid_output" not in events.types()
+    verified = [i for i in state.remediation.values() if i.status == "verified"]
+    assert verified and all(i.last and i.last.verification for i in verified)
