@@ -1144,10 +1144,11 @@ worker, Chromium (~1 GB per scan) and Redis.
   - Rejected issues are never sent this way.
   - Event: `fix.retry {reason: "declined"}`.
 - **The list:**
-  - `html-has-lang`, `label`, `select-name`, `button-name`, `link-name`, `heading-order`, `region`, `focus_removed`.
-  - A test requires each to have an `expect: verified` seed in `fixtures/expected.yaml`.
+  - `html-has-lang`, `label`, `select-name`, `button-name`, `link-name`, `heading-order`, `focus_removed`.
+  - A test requires each to have an `expect: verified` seed in `fixtures/expected.yaml` **that verified in the last full eval** (`evals/results/latest.json`).
   - `html-lang-valid` was dropped from the planned list because no fixture verifies it.
-- **Eval:** `summary.decline_retries` counts retries and verified outcomes per kind. In the 2026-12-07 full eval **no decline retry happened at all**, so `region` (like every other kind) has no evidence of helping yet. The prod Deque case would have retried `html-has-lang`.
+  - `region` was removed (owner decision, 2026-12-07): its only fixture seed, `f05-no-main-region`, never verifies (it ends `needs_human`), so a retry there would most likely spend a request for nothing.
+- **Eval:** `summary.decline_retries` counts retries and verified outcomes per kind. In the 2026-12-07 full eval **no decline retry fired at all**, so the whole set is unproven: no kind has evidence yet that the retry helps. The prod Deque case would have retried `html-has-lang`. Removing `region` changed no eval result (replay before and after identical).
 
 ### `<label for>` over aria-label
 - **Rule:** the validator rejects an aria-label on a form control when the aria-label **contains text shown beside that control** (`label_sources`). That text should become the control's `<label for>`.

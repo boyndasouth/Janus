@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from janus.agents.fixability import RETRY_ON_DECLINE
@@ -160,12 +161,21 @@ def test_median_page_seconds() -> None:
 
 def test_retry_on_decline_kinds_each_have_a_verified_fix_on_a_fixture() -> None:
     """The decline retry only covers kinds a fixture shows the Fix Author can fix and the
-    Verifier can verify, so the list can't drift into guesses."""
-    verified = {
-        issue.rule
+    Verifier can verify: an `expect: verified` seed that really verified in the last full eval
+    (evals/results/latest.json), so the list can't drift into guesses. `region` fails this
+    (f05-no-main-region ends needs_human) and is not in the list."""
+    rule_of = {
+        issue.id: issue.rule
         for spec in load_typed().pages.values()
         for issue in spec.issues
         if issue.fix is not None and issue.fix.expect == "verified"
+    }
+    latest = json.loads((fixtures_dir().parent / "evals" / "results" / "latest.json").read_text())
+    verified = {
+        rule_of[seed["seed"]]
+        for page in latest["pages"]
+        for seed in page["seeds"]
+        if seed["seed"] in rule_of and seed["outcome"] == "verified"
     }
     assert RETRY_ON_DECLINE <= verified, sorted(RETRY_ON_DECLINE - verified)
 

@@ -136,7 +136,8 @@ NO_ELEMENT = (
     "person needs to find and fix it"
 )
 # Kinds the Fix Author has fixed and the Verifier has verified on the fixtures (each one has an
-# `expect: verified` seed in fixtures/expected.yaml; a test keeps it that way). When the Fix
+# `expect: verified` seed in fixtures/expected.yaml that verified in the last full eval; a test
+# keeps it that way, which is why `region` is not here: its only seed never verifies). When the Fix
 # Author declines an issue with one of these kinds on its first try, the issue gets one more
 # call on the next model in the chain (scan_flow._author_fixes).
 RETRY_ON_DECLINE: frozenset[str] = frozenset(
@@ -147,7 +148,6 @@ RETRY_ON_DECLINE: frozenset[str] = frozenset(
         "button-name",
         "link-name",
         "heading-order",
-        "region",
         "focus_removed",
     }
 )
