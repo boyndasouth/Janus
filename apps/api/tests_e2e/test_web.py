@@ -211,6 +211,7 @@ async def test_share_link_opens_the_read_only_report(
     ("path", "text"),
     [
         ("/how-it-works", "Measured, not claimed"),
+        ("/bot", "Opting out with robots.txt"),
         ("/dashboard", "Sign in with GitHub to keep a history"),
         ("/r/not-a-real-link", "Not found"),
     ],

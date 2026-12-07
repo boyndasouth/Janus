@@ -35,6 +35,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from janus.core.config import Settings
 from janus.core.ssrf import (
+    HopCheck,
     Resolver,
     UrlRejectedError,
     is_blocked_ip,
@@ -156,13 +157,21 @@ async def open_page(
     settings: Settings,
     resolver: Resolver = system_resolver,
     http_client: httpx.AsyncClient | None = None,
+    check_hop: HopCheck | None = None,
 ) -> AsyncGenerator[PageSession]:
-    """Validate `url`, resolve its redirect chain safely, and yield a loaded, guarded page."""
+    """Validate `url`, resolve its redirect chain safely, and yield a loaded, guarded page.
+
+    `check_hop` is passed to `safe_get`: it runs on every hop before that hop is requested."""
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient()
     try:
         pre = await safe_get(
-            url, client=client, settings=settings, resolver=resolver, read_body=False
+            url,
+            client=client,
+            settings=settings,
+            resolver=resolver,
+            read_body=False,
+            check_hop=check_hop,
         )
     finally:
         if owns_client:

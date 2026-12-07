@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     page_budget_auth: int = 15
     crawl_max_candidates: int = 50
     crawl_max_sitemap_urls: int = 500
+    crawl_max_robots_origins: int = 5
+    """robots.txt files read per crawl (start host included). Pages on further hosts of the
+    same site are skipped, never crawled unchecked."""
     crawl_max_bytes: int = 2_000_000
     max_tabs: int = 60
     max_concurrent_pages: int = 1

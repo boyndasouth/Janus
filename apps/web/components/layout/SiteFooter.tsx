@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { ThemeSwitch } from "./ThemeSwitch";
 
 export function SiteFooter() {
@@ -9,7 +11,10 @@ export function SiteFooter() {
           find some barriers, not all: a person still needs to review what is listed under
           “Needs a human”.
         </p>
-        <ThemeSwitch />
+        <div className="flex items-center gap-6">
+          <Link href="/bot" className="underline underline-offset-4">About JanusBot</Link>
+          <ThemeSwitch />
+        </div>
       </div>
     </footer>
   );

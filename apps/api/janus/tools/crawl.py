@@ -8,6 +8,7 @@ deterministic fallback.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import xml.etree.ElementTree as ET  # noqa: S405 (expat in 3.12 has entity-amplification limits; no external entities; size-capped)
 from functools import cache
@@ -22,6 +23,7 @@ from playwright.async_api import Browser, Page
 from janus.core.config import Settings
 from janus.core.ssrf import Resolver, UrlRejectedError, safe_get, system_resolver, validate_url
 from janus.models.crawl import CrawlCandidate, CrawlResult, RobotsRules, SkippedUrl
+from janus.models.ssrf import ValidatedUrl
 from janus.tools.browser import open_page
 from janus.tools.robots import is_allowed, robots_check
 
@@ -163,17 +165,47 @@ async def crawl(
 ) -> CrawlResult:
     owns_client = client is None
     http = client or httpx.AsyncClient()
+    robots_by_origin: dict[str, RobotsRules] = {}
+
+    async def robots_for(url: str) -> RobotsRules:
+        origin = _origin(url)
+        if origin not in robots_by_origin:
+            robots_by_origin[origin] = await robots_check(
+                url, client=http, settings=settings, resolver=resolver
+            )
+        return robots_by_origin[origin]
+
+    async def check_hop(hop: ValidatedUrl) -> None:
+        """robots.txt is read before the start page or any redirect target is requested."""
+        rules = await robots_for(hop.url)
+        if not is_allowed(rules, hop.url):
+            raise _RobotsDisallowedError(hop.url, rules)
+
     try:
-        async with open_page(
-            start_url, browser=browser, settings=settings, resolver=resolver, http_client=http
-        ) as session:
-            final_url = session.start.url
-            links = await extract_links(session.page)
-        robots = await robots_check(final_url, client=http, settings=settings, resolver=resolver)
+        try:
+            async with open_page(
+                start_url,
+                browser=browser,
+                settings=settings,
+                resolver=resolver,
+                http_client=http,
+                check_hop=check_hop,
+            ) as session:
+                final_url = session.start.url
+                links = await extract_links(session.page)
+        except _RobotsDisallowedError as blocked:
+            return _disallowed(start_url, blocked, page_budget)
+        robots = await robots_for(final_url)
         sitemap_sources = robots.sitemaps or [urljoin(final_url, "/sitemap.xml")]
         sitemap_urls = await fetch_sitemap(
             sitemap_sources, client=http, settings=settings, resolver=resolver
         )
+        discovered = [(u, "link") for u in links] + [(u, "sitemap") for u in sitemap_urls]
+        # Each page follows its own host's robots.txt (RFC 9309: per scheme, host and port).
+        # Other hosts on the site are read concurrently, up to CRAWL_MAX_ROBOTS_ORIGINS in all.
+        room = max(0, settings.crawl_max_robots_origins - len(robots_by_origin))
+        extra = [o for o in _site_origins(discovered, final_url) if o not in robots_by_origin]
+        await asyncio.gather(*(robots_for(f"{o}/") for o in extra[:room]))
     finally:
         if owns_client:
             await http.aclose()
@@ -182,10 +214,59 @@ async def crawl(
         start_url=start_url,
         final_url=final_url,
         robots=robots,
-        discovered=[(u, "link") for u in links] + [(u, "sitemap") for u in sitemap_urls],
+        robots_by_origin=robots_by_origin,
+        discovered=discovered,
         page_budget=page_budget,
         settings=settings,
         resolver=resolver,
+    )
+
+
+def _origin(url: str) -> str:
+    """scheme://host[:port], lower-cased, default port dropped: the scope of one robots.txt."""
+    parts = urlsplit(url)
+    scheme = parts.scheme.lower()
+    host = (parts.hostname or "").lower()
+    netloc = f"[{host}]" if ":" in host else host
+    port = parts.port
+    if port is not None and port != {"http": 80, "https": 443}.get(scheme):
+        netloc += f":{port}"
+    return f"{scheme}://{netloc}"
+
+
+def _site_origins(discovered: list[tuple[str, str]], final_url: str) -> list[str]:
+    """Distinct origins, in discovery order, of discovered HTML pages on the start page's site."""
+    site = registrable_domain(urlsplit(final_url).hostname or "")
+    origins: dict[str, None] = {}
+    for raw, _ in discovered:
+        url = normalize_url(raw)
+        if url is None or _is_non_html(url):
+            continue
+        if registrable_domain(urlsplit(url).hostname or "") == site:
+            origins.setdefault(_origin(url), None)
+    return list(origins)
+
+
+class _RobotsDisallowedError(Exception):
+    def __init__(self, url: str, robots: RobotsRules) -> None:
+        super().__init__(url)
+        self.url = url
+        self.robots = robots
+
+
+def _disallowed(start_url: str, blocked: _RobotsDisallowedError, page_budget: int) -> CrawlResult:
+    """The start page (or a redirect target) is disallowed: nothing was loaded, nothing is
+    selected. The flow then reports a scan with no audited pages."""
+    url = normalize_url(blocked.url) or blocked.url
+    return CrawlResult(
+        start_url=start_url,
+        final_url=blocked.url,
+        registrable_domain=registrable_domain(urlsplit(blocked.url).hostname or ""),
+        robots=blocked.robots,
+        page_budget=page_budget,
+        selected=[],
+        candidates=[],
+        skipped=[SkippedUrl(url=url, reason="robots")],
     )
 
 
@@ -194,11 +275,14 @@ async def _select(
     start_url: str,
     final_url: str,
     robots: RobotsRules,
+    robots_by_origin: dict[str, RobotsRules],
     discovered: list[tuple[str, str]],
     page_budget: int,
     settings: Settings,
     resolver: Resolver,
 ) -> CrawlResult:
+    """`robots` applies to the start page; every other URL is checked against its own origin's
+    entry in `robots_by_origin` and skipped as robots_unchecked when it has none."""
     site = registrable_domain(urlsplit(final_url).hostname or "")
     start_norm = normalize_url(final_url) or final_url
     seen: set[str] = {start_norm}
@@ -217,7 +301,9 @@ async def _select(
             skipped.append(SkippedUrl(url=url, reason="off_domain"))
         elif _is_non_html(url):
             skipped.append(SkippedUrl(url=url, reason="non_html"))
-        elif not is_allowed(robots, url):
+        elif (rules := robots_by_origin.get(_origin(url))) is None:
+            skipped.append(SkippedUrl(url=url, reason="robots_unchecked"))
+        elif not is_allowed(rules, url):
             skipped.append(SkippedUrl(url=url, reason="robots"))
         elif len(kept) >= settings.crawl_max_candidates:
             skipped.append(SkippedUrl(url=url, reason="over_limit"))

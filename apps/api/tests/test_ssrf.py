@@ -16,6 +16,7 @@ from janus.core.ssrf import (
     system_resolver,
     validate_url,
 )
+from janus.models.ssrf import ValidatedUrl
 
 PUBLIC_IP = "93.184.215.14"
 
@@ -210,6 +211,33 @@ async def test_safe_get_rejects_redirect_to_blocked_target(
             await safe_get(
                 "https://example.com/", client=client, settings=settings, resolver=fake_resolver
             )
+
+
+async def test_safe_get_check_hop_runs_before_each_request(settings: Settings) -> None:
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requested.append(str(request.url))
+        return httpx.Response(302, headers={"location": "https://www.example.com/blocked"})
+
+    checked: list[str] = []
+
+    async def check_hop(hop: ValidatedUrl) -> None:
+        checked.append(hop.url)
+        if "blocked" in hop.url:
+            raise RuntimeError("stop")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(RuntimeError):
+            await safe_get(
+                "https://example.com/",
+                client=client,
+                settings=settings,
+                resolver=fake_resolver,
+                check_hop=check_hop,
+            )
+    assert checked == ["https://example.com/", "https://www.example.com/blocked"]
+    assert requested == ["https://example.com/"], "the stopped hop is never requested"
 
 
 async def test_safe_get_redirect_loop_is_capped(settings: Settings) -> None:
