@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from janus.agents.fixability import RETRY_ON_DECLINE
 from janus.evaluation import (
     Incidental,
@@ -16,7 +18,7 @@ from janus.evaluation import (
 from janus.models.remediation import FinalAudit
 from tests.expected import fixtures_dir
 from tests.expected import load_expected as load_typed
-from tests.test_report import ev, label_id, scan_state
+from tests.test_report import button_id, ev, label_id, scan_state
 
 
 def expectation() -> PageExpectation:
@@ -166,3 +168,61 @@ def test_retry_on_decline_kinds_each_have_a_verified_fix_on_a_fixture() -> None:
         if issue.fix is not None and issue.fix.expect == "verified"
     }
     assert RETRY_ON_DECLINE <= verified, sorted(RETRY_ON_DECLINE - verified)
+
+
+def _dup(rule: str, selector: str) -> Seed:
+    """A second report of a seeded problem, expected `not_attempted` on its own."""
+    return Seed(id="s-dup", detector="axe", rule=rule, selector=selector,
+                fix={"expect": "not_attempted", "same_as": "s-label", "reason": "r"})  # fmt: skip
+
+
+def _graded(state: Any, dup: Seed) -> tuple[Any, dict[str, Any]]:
+    spec = expectation()
+    spec.issues = [spec.issues[0], dup]
+    metrics = scan_metrics("p.html", state, spec, "")
+    return {s.seed: s for s in metrics.seeds}["s-dup"], summarize([metrics])
+
+
+def test_duplicate_seed_merged_into_the_same_issue_takes_its_outcome() -> None:
+    dup, summary = _graded(scan_state(), _dup("label", "#email"))  # lands in the label issue
+    assert (dup.outcome, dup.ok, dup.ok_strict, dup.same_as) == ("verified", True, False, "s-label")
+    assert summary["expectation_match"] == 1.0
+    assert summary["expectation_match_without_same_as"] == 0.5  # the grading change, apart
+
+
+def test_duplicate_seed_with_the_same_outcome_in_another_issue_is_not_ok() -> None:
+    state = scan_state()
+    button = state.remediation[button_id(state)]
+    button.status = "verified"  # same outcome as s-label, but not merged with it
+    dup, _ = _graded(state, _dup("button-name", "#send"))
+    assert (dup.outcome, dup.ok, dup.ok_strict) == ("verified", False, False)
+
+
+def test_duplicate_seed_left_on_its_own_is_graded_as_written() -> None:
+    state = scan_state()
+    button = state.remediation[button_id(state)]
+    button.status = "not_attempted"
+    dup, _ = _graded(state, _dup("button-name", "#send"))
+    assert (dup.outcome, dup.ok, dup.ok_strict) == ("not_attempted", True, True)
+
+
+def test_same_as_names_a_seed_on_the_same_page() -> None:
+    for page, spec in load_typed().pages.items():
+        ids = {i.id for i in spec.issues}
+        for issue in spec.issues:
+            if issue.fix and issue.fix.same_as:
+                assert issue.fix.same_as in ids and issue.fix.same_as != issue.id, (page, issue.id)
+
+
+def test_decline_retries_are_counted_per_kind() -> None:
+    state = scan_state()
+    label = state.remediation[label_id(state)]
+    label.decline_retry = True  # verified after the retry
+    button = state.remediation[button_id(state)]
+    button.decline_retry, button.status = True, "needs_human"
+    metrics = scan_metrics("p.html", state, expectation(), "")
+    assert [(d.kinds, d.status) for d in metrics.decline_retries] == [
+        (["label"], "verified"), (button.kinds, "needs_human"),
+    ]  # fmt: skip
+    summary = summarize([metrics])["decline_retries"]
+    assert summary["label"] == {"retried": 1, "verified": 1}

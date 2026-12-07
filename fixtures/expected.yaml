@@ -177,7 +177,7 @@ pages:
         name: Trash pickup
         wcag_sc: []
         notes: best practice, not a WCAG failure on its own
-        fix: { expect: not_attempted, reason: "same heading as the axe heading-order finding" }
+        fix: { expect: not_attempted, same_as: f05-heading-skip-axe, reason: "same heading as the axe heading-order finding; if the Triage Lead merges the two, it takes that finding's outcome" }
       - id: f05-no-main-axe
         detector: axe
         rule: landmark-one-main
@@ -198,7 +198,7 @@ pages:
         rule: no_main_landmark
         wcag_sc: []
         notes: best practice, not a WCAG failure on its own
-        fix: { expect: not_attempted, reason: "same problem as the axe landmark findings" }
+        fix: { expect: not_attempted, same_as: f05-no-main-axe, reason: "same problem as the axe landmark-one-main finding; if the Triage Lead merges the two, it takes that finding's outcome" }
       - id: f05-generic-link-text
         detector: aria
         rule: generic_link_text

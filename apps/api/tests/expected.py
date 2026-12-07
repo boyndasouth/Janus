@@ -25,6 +25,8 @@ class FixExpectation(BaseModel):
     expect: Literal["verified", "needs_human", "not_attempted"]
     """What remediation should end with for this seeded issue."""
     reason: str
+    same_as: str | None = None
+    """Another seed id: this seed reports the same problem (see janus/evaluation.SeedResult)."""
 
 
 class ExpectedIssue(BaseModel):

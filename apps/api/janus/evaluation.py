@@ -22,7 +22,7 @@ from typing import Any, Literal, cast
 import yaml
 from pydantic import BaseModel
 
-from janus.agents.fixability import AXE_ALT_RULES, check_for
+from janus.agents.fixability import AXE_ALT_RULES, RETRY_ON_DECLINE, check_for
 from janus.agents.report import report_texts
 from janus.core.honesty import find_banned
 from janus.models.evidence import EvidenceItem
@@ -94,6 +94,19 @@ class SeedResult(BaseModel):
     expected: str | None
     ok: bool | None
     """None when the seed has no fix expectation."""
+    same_as: str | None = None
+    """The seed this one duplicates (`fix.same_as`): the same problem reported by another
+    detector. It is graded ok when the Triage Lead merged the two into one issue and both
+    ended the same way, as well as when it ends as `expected` on its own."""
+    ok_strict: bool | None = None
+    """`outcome == expected` only (no `same_as`), so the grading change can be reported
+    apart from model behaviour."""
+
+
+class DeclineRetry(BaseModel):
+    kinds: list[str]
+    status: str
+    """How the issue ended after the retry (verified only through the Verifier)."""
 
 
 class ScanMetrics(BaseModel):
@@ -115,6 +128,8 @@ class ScanMetrics(BaseModel):
     labeled: bool = True
     """False for pages without fixtures/expected.yaml entries (the mini-site): no detection
     metrics, only fixes, honesty and cost."""
+    decline_retries: list[DeclineRetry] = []
+    """Issues the Fix Author declined on their first try that went once to the next model."""
     requests: int
     tokens: int
     seconds: float
@@ -183,21 +198,35 @@ def scan_metrics(
     expected = expected or PageExpectation(issues=[])
     evidence = [e for p in state.pages for e in p.evidence]
     seeds: list[SeedResult] = []
+    graded: dict[str, tuple[Outcome, RemediationItem | None, bool]] = {}
     for seed in expected.issues:
         hits = [e for e in evidence if matches(seed, e)]
         outcome: Outcome = "not_detected"
+        item: RemediationItem | None = None
         if hits:
             cluster = _cluster_of(state, hits[0])
             item = _item_for(state, cluster) if cluster else None
             outcome = cast(Outcome, item.status) if item else "open"
+        graded[seed.id] = (outcome, item, bool(hits))
+    for seed in expected.issues:
+        outcome, item, detected = graded[seed.id]
         want = seed.fix.get("expect") if seed.fix else None
+        same_as = seed.fix.get("same_as") if seed.fix else None
+        strict = None if want is None else outcome == want
+        ok = strict
+        if want is not None and not strict and same_as in graded:
+            other_outcome, other_item, _ = graded[same_as]
+            # merged into the very same issue as the seed it duplicates, with its outcome
+            ok = item is not None and item is other_item and outcome == other_outcome
         seeds.append(
             SeedResult(
                 seed=seed.id,
-                detected=bool(hits),
+                detected=detected,
                 outcome=outcome,
                 expected=want,
-                ok=None if want is None else outcome == want,
+                ok=ok,
+                same_as=same_as,
+                ok_strict=strict,
             )
         )
     items = list(state.remediation.values())
@@ -224,6 +253,9 @@ def scan_metrics(
         findings=len(evidence) if labeled else 0,
         findings_correct=sum(_correct(e, expected) for e in evidence) if labeled else 0,
         labeled=labeled,
+        decline_retries=[
+            DeclineRetry(kinds=i.kinds, status=i.status) for i in items if i.decline_retry
+        ],
         requests=usage.total.requests if usage else 0,
         tokens=usage.total.total_tokens if usage else 0,
         seconds=usage.elapsed_s if usage else 0.0,
@@ -252,6 +284,9 @@ def summarize(results: list[ScanMetrics]) -> dict[str, Any]:
         "false_verify_rate": rate(sum(r.false_verified for r in results), ever),
         "honesty_violations": sum(len(r.honesty_violations) for r in results),
         "expectation_match": rate(sum(bool(s.ok) for s in graded), len(graded)),
+        "expectation_match_without_same_as": rate(
+            sum(bool(s.ok_strict if s.same_as else s.ok) for s in graded), len(graded)
+        ),
         "detection_recall": rate(sum(s.detected for s in seeds), len(seeds)),
         "detection_precision": rate(
             sum(r.findings_correct for r in labeled), sum(r.findings for r in labeled)
@@ -262,4 +297,19 @@ def summarize(results: list[ScanMetrics]) -> dict[str, Any]:
         "attempted": attempted,
         "verified": sum(r.verified for r in results),
         "median_page_seconds": round(median(r.seconds for r in results), 1) if results else None,
+        "decline_retries": _decline_retries(results),
     }
+
+
+def _decline_retries(results: list[ScanMetrics]) -> dict[str, dict[str, int]]:
+    """Per kind in fixability.RETRY_ON_DECLINE: issues retried on the next model, and how many
+    of those ended verified (so a kind that never helps can be dropped from the list)."""
+    out: dict[str, dict[str, int]] = {}
+    for r in results:
+        for d in r.decline_retries:
+            for kind in d.kinds:
+                if kind in RETRY_ON_DECLINE:
+                    entry = out.setdefault(kind, {"retried": 0, "verified": 0})
+                    entry["retried"] += 1
+                    entry["verified"] += d.status == "verified"
+    return out
