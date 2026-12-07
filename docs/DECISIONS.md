@@ -645,6 +645,14 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **robots.txt.** Own RFC 9309 matcher (`tools/robots.py`) instead of `urllib.robotparser`,
   which lacks `*`/`$` wildcards. Exact product-token group match (`janusbot`), longest match
   wins, Allow wins ties, 4xx = allow all, 5xx/unreachable = disallow all.
+- **robots.txt before the first request** _(2026-12-07)_. The crawler used to load the start
+  page, then read robots.txt, so a disallowed start page was fetched once (not audited).
+  Now `safe_get(check_hop=...)` runs a robots check on every validated hop before requesting
+  it (robots.txt cached per origin, so a redirect to another host reads that host's file); a
+  disallowed start or redirect target ends the crawl with no pages selected and no request to
+  it. Alternative considered: resolve redirects first, then check — rejected, it still
+  requests the disallowed target. Still open: discovered pages on another subdomain of the
+  same registrable domain are checked against the start host's robots.txt, not their own.
 - **Registrable domain.** tldextract with `include_psl_private_domains=True` so
   `alice.github.io` and `bob.github.io` are different sites; bundled PSL snapshot only.
 - **SSRF IP policy.** `ipaddress.is_global` semantics: all of 6to4 (`2002::/16`) and Teredo
