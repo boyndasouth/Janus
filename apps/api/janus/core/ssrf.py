@@ -23,6 +23,7 @@ from janus.core.config import Settings
 from janus.models.ssrf import RejectCode, SafeResponse, ValidatedUrl
 
 Resolver = Callable[[str, int], Awaitable[list[str]]]
+HopCheck = Callable[[ValidatedUrl], Awaitable[None]]
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 _REDIRECT_CODES = {301, 302, 303, 307, 308}
@@ -132,13 +133,19 @@ async def safe_get(
     resolver: Resolver = system_resolver,
     max_bytes: int | None = None,
     read_body: bool = True,
+    check_hop: HopCheck | None = None,
 ) -> SafeResponse:
-    """GET a URL, following redirects manually and validating every hop before requesting it."""
+    """GET a URL, following redirects manually and validating every hop before requesting it.
+
+    `check_hop` runs on each validated hop before it is requested; raising stops the chain
+    without a request to that hop (the crawler uses it to read robots.txt first)."""
     limit = settings.crawl_max_bytes if max_bytes is None else max_bytes
     hops: list[ValidatedUrl] = []
     current = url
     for _ in range(settings.max_redirects + 1):
         validated = await validate_url(current, settings=settings, resolver=resolver)
+        if check_hop is not None:
+            await check_hop(validated)
         hops.append(validated)
         async with client.stream(
             "GET",

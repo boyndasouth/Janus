@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import httpx
 import pytest
 from playwright.async_api import Browser
 
@@ -133,6 +134,63 @@ async def test_crawl_mini_site(
     assert reasons["https://other.example.org/x"] == "off_domain"
     assert reasons["/about.html"] == "duplicate"  # #team and ?utm_source variants collapse
     assert not any("mailto:" in s.url for s in result.skipped)
+
+
+def _recording_client(paths: list[str]) -> httpx.AsyncClient:
+    async def record(request: httpx.Request) -> None:
+        paths.append(request.url.raw_path.decode())
+
+    return httpx.AsyncClient(event_hooks={"request": [record]})
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize(
+    ("start", "requested"),
+    [
+        ("/private/secret.html", ["/robots.txt"]),
+        # the redirect hop is allowed and requested; its disallowed target never is
+        (
+            "/__redirect?to=/private/secret.html",
+            ["/robots.txt", "/__redirect?to=/private/secret.html"],
+        ),
+    ],
+)
+async def test_crawl_reads_robots_before_loading_a_disallowed_start(
+    browser: Browser, site_base_url: str, tool_settings: Settings, start: str, requested: list[str]
+) -> None:
+    paths: list[str] = []
+    async with _recording_client(paths) as client:
+        result = await crawl(
+            f"{site_base_url}{start}",
+            page_budget=5,
+            browser=browser,
+            settings=tool_settings,
+            client=client,
+        )
+    assert paths == requested, "robots.txt first, once; the disallowed page is never requested"
+    assert result.selected == []
+    assert result.candidates == []
+    assert [(s.url.removeprefix(site_base_url), s.reason) for s in result.skipped] == [
+        ("/private/secret.html", "robots")
+    ]
+    assert result.robots.status == "ok"
+
+
+@pytest.mark.browser
+async def test_crawl_reads_robots_once_before_the_start_page(
+    browser: Browser, site_base_url: str, tool_settings: Settings
+) -> None:
+    paths: list[str] = []
+    async with _recording_client(paths) as client:
+        await crawl(
+            f"{site_base_url}/",
+            page_budget=2,
+            browser=browser,
+            settings=tool_settings,
+            client=client,
+        )
+    assert paths[:2] == ["/robots.txt", "/"]
+    assert paths.count("/robots.txt") == 1
 
 
 @pytest.mark.browser

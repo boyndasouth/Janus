@@ -69,10 +69,10 @@ export default function BotPage() {
           <code>{"User-agent: JanusBot\nDisallow: /"}</code>
         </pre>
         <p className="mt-4">
-          Two details, so there are no surprises. The address someone submits is loaded once,
-          before robots.txt is read, to find links to other pages; if robots.txt disallows it, it
-          is not audited. And if robots.txt cannot be reached because of a server error or a
-          network failure, JanusBot audits no pages on that site.
+          robots.txt is read before any page is requested, including the address someone submits
+          and every address it redirects to, so a disallowed page is never loaded. If robots.txt
+          cannot be reached because of a server error or a network failure, JanusBot loads no
+          pages on that site.
         </p>
       </section>
 
