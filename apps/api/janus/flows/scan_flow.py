@@ -11,7 +11,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -50,6 +51,7 @@ from janus.agents.scoring import site_score
 from janus.core import tracing
 from janus.core.config import Settings
 from janus.core.failures import (
+    CHECK_TIMEOUT,
     HONESTY_FAILED,
     INVALID_OUTPUT,
     TIME_BUDGET,
@@ -90,7 +92,8 @@ from janus.models.scan import PageResult, ScanState
 from janus.models.vision import ImageCapture
 from janus.tools.aria import aria_snapshot
 from janus.tools.axe import run_axe
-from janus.tools.browser import open_page
+from janus.tools.browser import PageSession, open_page
+from janus.tools.consent import consent_banner_hidden
 from janus.tools.crawl import crawl
 from janus.tools.dom import element_snapshots
 from janus.tools.keyboard import keyboard_walk
@@ -221,10 +224,21 @@ class ScanFlow(Flow[ScanState]):
         result: T | None = None
         failure: ScanFailure | None = None
         with tracing.span(f"tool.{tool}", {"janus.tool": tool, "janus.agent": agent}) as span:
+            # One slow check (axe on a huge page) fails on its own instead of using up the
+            # scan's time budget; the page's other checks still run.
+            limit = asyncio.timeout(self.deps.settings.tool_timeout_s)
             try:
-                result = await body()
+                async with limit:
+                    result = await body()
             except _TOOL_ERRORS as exc:
-                failure = self._tool_failure(exc, tool, page.url)
+                if limit.expired():
+                    log.warning(
+                        "scan %s: %s exceeded %ss on %s",
+                        self.state.scan_id, tool, self.deps.settings.tool_timeout_s, page.url,
+                    )  # fmt: skip
+                    failure = CHECK_TIMEOUT
+                else:
+                    failure = self._tool_failure(exc, tool, page.url)
                 tracing.fail(span, failure.code)
             else:
                 tracing.set_attributes(span, {"janus.tool.status": "ok"})
@@ -357,7 +371,7 @@ class ScanFlow(Flow[ScanState]):
         async def keyboard() -> None:
             async with limit:
                 try:
-                    async with opened() as session:
+                    async with opened() as session, self._banner_hidden(page, session):
                         loaded.append("ok")
                         out.keyboard = await self._tool(
                             page,
@@ -371,7 +385,7 @@ class ScanFlow(Flow[ScanState]):
         async def images() -> None:
             async with limit:
                 try:
-                    async with opened() as session:
+                    async with opened() as session, self._banner_hidden(page, session):
                         loaded.append("ok")
                         out.images = await self._tool(
                             page,
@@ -391,6 +405,19 @@ class ScanFlow(Flow[ScanState]):
                 f"The page could not be loaded. {errors[0] if errors else ''}".strip(),
             )
         return out
+
+    @asynccontextmanager
+    async def _banner_hidden(self, page: PageResult, session: PageSession) -> AsyncGenerator[None]:
+        """Hide a known consent banner for the keyboard walk or the screenshots (axe and the
+        accessibility tree still audit it); recorded on the page for the report."""
+        async with consent_banner_hidden(session.page) as name:
+            if name is not None and page.consent_banner is None:
+                page.consent_banner = name
+                page.notes.append(
+                    f"page {page.page_index}: a {name} cookie-consent banner was hidden for the "
+                    "keyboard walk and image review; axe and the accessibility tree audited it"
+                )
+            yield
 
     async def _not_audited(self, page: PageResult, code: str, message: str) -> None:
         page.status = "not_audited"

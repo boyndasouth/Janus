@@ -8,6 +8,7 @@ const DOES = [
   "Loads pages in a headless Chromium browser, with images, styles and scripts, like a visitor would.",
   "Runs accessibility checks on each page, presses Tab and Escape to test keyboard access, and takes screenshots as evidence.",
   "Tries each proposed fix inside its own copy of the page and loads the page again to re-test it. Nothing is changed on your site.",
+  "Hides a cookie banner from a known consent platform in its own copy of the page while it tests keyboard access and takes screenshots. It does not accept or reject cookies; the banner itself is still checked.",
 ];
 
 const DOES_NOT = [

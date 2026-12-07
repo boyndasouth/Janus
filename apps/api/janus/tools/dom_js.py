@@ -4,8 +4,36 @@ from __future__ import annotations
 
 # `sel(el)`: a short, unique-enough CSS selector. A unique #id wins; otherwise an nth-of-type
 # path up to the nearest unique id (or html). Shadow-DOM selectors are not unique across roots.
+# Sibling positions and id lookups are cached for the duration of one `page.evaluate` call
+# (the snippet is prepended inside each body), so selecting every element of a huge table is
+# linear, not quadratic; the selectors are the same as without the cache. Code that keeps
+# `sel` alive across DOM changes (an event listener) must call `resetSel()` first.
 SELECTOR_JS = r"""
-const uniqueId = (el) => el.id && document.querySelectorAll('#' + CSS.escape(el.id)).length === 1;
+const __idUnique = new Map();
+let __siblings = new WeakMap();
+const resetSel = () => { __idUnique.clear(); __siblings = new WeakMap(); };
+const uniqueId = (el) => {
+  if (!el.id) return false;
+  if (!__idUnique.has(el.id)) {
+    __idUnique.set(el.id, document.querySelectorAll('#' + CSS.escape(el.id)).length === 1);
+  }
+  return __idUnique.get(el.id);
+};
+const siblingInfo = (parent) => {
+  let info = __siblings.get(parent);
+  if (!info) {
+    const counts = new Map();
+    const index = new Map();
+    for (const c of parent.children) {
+      const n = (counts.get(c.tagName) || 0) + 1;
+      counts.set(c.tagName, n);
+      index.set(c, n);
+    }
+    info = { counts, index };
+    __siblings.set(parent, info);
+  }
+  return info;
+};
 const sel = (el) => {
   if (uniqueId(el)) return '#' + CSS.escape(el.id);
   const parts = [];
@@ -15,8 +43,10 @@ const sel = (el) => {
     const tag = node.tagName.toLowerCase();
     const parent = node.parentElement;
     if (!parent) { parts.unshift(tag); break; }
-    const same = [...parent.children].filter((c) => c.tagName === node.tagName);
-    parts.unshift(same.length > 1 ? `${tag}:nth-of-type(${same.indexOf(node) + 1})` : tag);
+    const { counts, index } = siblingInfo(parent);
+    parts.unshift(
+      counts.get(node.tagName) > 1 ? `${tag}:nth-of-type(${index.get(node)})` : tag
+    );
     node = parent;
   }
   return ['html', ...parts].join(' > ');

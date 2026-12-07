@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Consent banner fixture</title>
+  <style>
+    #onetrust-consent-sdk .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 50%); }
+    #onetrust-banner-sdk {
+      position: fixed; left: 0; right: 0; bottom: 0; padding: 1rem; background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <!-- Edge-case fixture (not in expected.yaml): a OneTrust-style modal consent dialog that
+       keeps keyboard focus (as such dialogs do until a choice is made) and has an unnamed
+       icon button, in front of ordinary page content. -->
+  <header><a href="#main">Skip to content</a></header>
+  <main id="main">
+    <h1>Town library</h1>
+    <p>Opening hours and events.</p>
+    <a id="hours" href="#hours-detail">Opening hours</a>
+    <a id="events" href="#events-detail">Events</a>
+  </main>
+  <div id="onetrust-consent-sdk">
+    <div class="backdrop"></div>
+    <div id="onetrust-banner-sdk" role="dialog" aria-modal="true" aria-label="Cookie consent">
+      <p>We use cookies.</p>
+      <button id="accept">Accept all</button>
+      <button id="reject">Reject all</button>
+      <button id="close"><svg width="16" height="16" aria-hidden="true"><path d="M0 0L16 16"/></svg></button>
+    </div>
+  </div>
+  <script>
+    // Keep focus inside the dialog: Tab cycles its buttons, Escape does nothing.
+    const buttons = [...document.querySelectorAll('#onetrust-banner-sdk button')];
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || !document.getElementById('onetrust-consent-sdk').offsetParent) return;
+      e.preventDefault();
+      const i = buttons.indexOf(document.activeElement);
+      buttons[(i + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length].focus();
+    });
+  </script>
+</body>
+</html>

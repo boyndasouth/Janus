@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from urllib.parse import quote
 
@@ -11,6 +12,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from janus.core.config import Settings
 from janus.core.ssrf import UrlRejectedError
+from janus.tools.axe import run_axe
 from janus.tools.browser import open_page
 
 pytestmark = pytest.mark.browser
@@ -157,3 +159,51 @@ async def test_second_navigation_timeout_is_raised(
     with pytest.raises(PlaywrightTimeoutError):
         async with open_page(url, browser=browser, settings=_fast(tool_settings)):
             pass
+
+
+# ---- late rendering (single-page apps) ---------------------------------------------------
+
+
+def _no_render_waits(settings: Settings) -> Settings:
+    return settings.model_copy(update={"nav_idle_ms": 0, "nav_dom_quiet_max_ms": 0})
+
+
+async def test_app_that_renders_after_its_fetch_is_audited_rendered(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    url = f"{fixture_base_url}/__spa?key={uuid.uuid4().hex}&ms=1200"
+    async with open_page(url, browser=browser, settings=tool_settings) as session:
+        assert session.render_settled is True
+        assert await session.page.locator("#late").count() == 1
+        axe = await run_axe(session.page, settings=tool_settings)
+    labels = [v for v in axe.violations if v.rule_id == "label"]
+    assert labels and labels[0].nodes[0].target == ["#late"]
+
+
+async def test_without_the_render_waits_the_app_is_still_loading(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    """The control: the same page, waits off, is audited before the app renders."""
+    url = f"{fixture_base_url}/__spa?key={uuid.uuid4().hex}&ms=1200"
+    settings = _no_render_waits(tool_settings)
+    async with open_page(url, browser=browser, settings=settings) as session:
+        assert await session.page.locator("#late").count() == 0
+
+
+@pytest.mark.parametrize(("mode", "settled"), [("text", False), ("attr", True), ("beacon", True)])
+async def test_a_page_that_never_stops_changing_is_bounded(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings, mode: str, settled: bool
+) -> None:
+    settings = tool_settings.model_copy(
+        update={"nav_idle_ms": 1_000, "nav_dom_quiet_ms": 300, "nav_dom_quiet_max_ms": 1_000}
+    )
+    started = time.monotonic()
+    async with open_page(
+        f"{fixture_base_url}/__busy?mode={mode}", browser=browser, settings=settings
+    ) as session:
+        elapsed = time.monotonic() - started
+        assert session.render_settled is settled
+        assert await session.page.locator("h1").count() == 1
+    # text changes run the DOM wait to its cap; a restyle (carousel) or image beacons
+    # (analytics) do not count, so those pages settle without waiting out the caps
+    assert elapsed < 6.0

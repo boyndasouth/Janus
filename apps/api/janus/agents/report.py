@@ -236,6 +236,8 @@ def deterministic_report(state: ScanState, *, note: str | None = None) -> Report
     signals = {e.kind for p in state.pages for e in p.evidence}
     if any(a.proposal.wording_review for i in state.remediation.values() for a in i.attempts):
         signals.add("wording_review")
+    if any(p.consent_banner for p in state.pages):
+        signals.add("consent_banner")
     score_note = None
     if f.score_after is None and f.score_before is not None:
         audit = state.final_audit

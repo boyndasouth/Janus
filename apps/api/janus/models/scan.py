@@ -36,6 +36,9 @@ class PageResult(BaseModel):
     """The Vision Inspector's verdicts (the only source of alt text a fix may use)."""
     notes: list[str] = []
     """Specialists' plain-language findings, passed to the Triage Lead."""
+    consent_banner: str | None = None
+    """Consent platform whose banner was hidden for the keyboard walk and screenshots
+    (tools/consent.py); axe and the accessibility tree still audited it."""
 
 
 class ScanState(BaseModel):

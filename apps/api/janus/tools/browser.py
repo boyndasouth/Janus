@@ -9,12 +9,16 @@ Safety (SPEC §10):
 
 Loading: navigation ends at `nav_wait_until` (DOMContentLoaded by default), then waits up to
 `nav_settle_ms` for the load event, so a slow image or ad cannot time out the audit. A navigation
-timeout is retried `nav_retries` times before it is raised.
+timeout is retried `nav_retries` times before it is raised. Then, for single-page apps that
+render late, up to `nav_idle_ms` for the network to go quiet and up to `nav_dom_quiet_max_ms`
+for the DOM to stop changing (bounded; never raised).
 - a response listener audits server_addr() as defense in depth
 """
 
 from __future__ import annotations
 
+import asyncio
+import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -25,6 +29,7 @@ from playwright.async_api import (
     Browser,
     BrowserContext,
     Page,
+    Request,
     Response,
     Route,
     WebSocketRoute,
@@ -73,6 +78,8 @@ class PageSession:
     """Navigations needed (more than 1 after a timeout was retried)."""
     load_settled: bool = True
     """False when the load event had not fired by the end of the settle time."""
+    render_settled: bool = True
+    """False when the network or the DOM was still busy when the render waits ran out."""
 
 
 class _SsrfGuard:
@@ -190,31 +197,77 @@ async def open_page(
     await context.route_web_socket("**/*", _close_websocket)
     context.set_default_navigation_timeout(settings.nav_timeout_ms)
     context.set_default_timeout(settings.nav_timeout_ms)
+    if settings.nav_dom_quiet_max_ms > 0:
+        await context.add_init_script(_WATCH_DOM_JS)  # from document start, every document
     try:
-        page, response, attempts = await _navigate(context, guard, pre.final.url, settings)
+        page, response, attempts, traffic = await _navigate(context, guard, pre.final.url, settings)
+        load_settled = await _settle(page, settings)
         yield PageSession(
             page=page,
             start=pre.final,
             status_code=response.status if response else None,
             blocked_requests=guard.blocked,
             nav_attempts=attempts,
-            load_settled=await _settle(page, settings),
+            load_settled=load_settled,
+            render_settled=await _render_settle(page, traffic, settings),
         )
     finally:
         await context.close()
 
 
+class _RenderTraffic:
+    """In-flight requests that can still change what the page shows: fetch/XHR (an app's data)
+    and scripts (code-split chunks). Images, media, fonts, beacons and pings are ignored: on real
+    sites analytics and ads keep the network busy long after the page is drawn."""
+
+    _TYPES = frozenset({"fetch", "xhr", "script"})
+
+    def __init__(self, page: Page) -> None:
+        self.pending: set[Request] = set()
+        self.last_change = time.monotonic()
+        page.on("request", self._start)
+        page.on("requestfinished", self._end)
+        page.on("requestfailed", self._end)
+
+    def _start(self, request: Request) -> None:
+        if request.resource_type in self._TYPES:
+            self.pending.add(request)
+            self.last_change = time.monotonic()
+
+    def _end(self, request: Request) -> None:
+        if request in self.pending:
+            self.pending.discard(request)
+            self.last_change = time.monotonic()
+
+    async def wait_quiet(self, quiet_s: float, max_s: float) -> bool:
+        """True once nothing is in flight and nothing started or ended for `quiet_s` (a chained
+        fetch starts right after the first ends); False after `max_s`. The quiet time counts
+        from the start of the wait at the earliest: a request made during parsing can be
+        reported a moment after navigation returns, and must not be missed."""
+        began = time.monotonic()
+        deadline = began + max_s
+        while True:
+            now = time.monotonic()
+            if not self.pending and now - max(self.last_change, began) >= quiet_s:
+                return True
+            if now >= deadline:
+                return False
+            await asyncio.sleep(0.05)
+
+
 async def _navigate(
     context: BrowserContext, guard: _SsrfGuard, url: str, settings: Settings
-) -> tuple[Page, Response | None, int]:
+) -> tuple[Page, Response | None, int, _RenderTraffic]:
     """Navigate, retrying a timeout on a fresh page: the timed-out attempt's request is still
     pending in the route guard, and its late abort would cancel a retry on the same page."""
     attempts = max(0, settings.nav_retries) + 1
     for attempt in range(1, attempts + 1):
         page = await context.new_page()
         page.on("response", guard.audit_response)
+        traffic = _RenderTraffic(page)
         try:
-            return page, await page.goto(url, wait_until=settings.nav_wait_until), attempt
+            response = await page.goto(url, wait_until=settings.nav_wait_until)
+            return page, response, attempt, traffic
         except PlaywrightTimeoutError:
             await page.close()
             if attempt == attempts:
@@ -230,3 +283,50 @@ async def _settle(page: Page, settings: Settings) -> bool:
     except PlaywrightTimeoutError:
         return False
     return True
+
+
+# Init script: records the time of the last node or text change, from document start (parsing
+# counts), so a page that finished drawing long ago needs no fresh quiet window. Attribute
+# changes are ignored: carousels and timers change styles forever.
+_WATCH_DOM_JS = """
+(() => {
+  window.__janusLastMutation = performance.now();
+  new MutationObserver(() => { window.__janusLastMutation = performance.now(); })
+    .observe(document, { subtree: true, childList: true, characterData: true });
+})();
+"""
+
+# Resolves true once the DOM has not changed for `quietMs`, false after `maxMs`.
+_DOM_QUIET_JS = """
+({ quietMs, maxMs }) => new Promise((resolve) => {
+  const start = performance.now();
+  const tick = () => {
+    const now = performance.now();
+    if (now - (window.__janusLastMutation ?? 0) >= quietMs) resolve(true);
+    else if (now - start >= maxMs) resolve(false);
+    else setTimeout(tick, 50);
+  };
+  tick();
+})
+"""
+
+
+async def _render_settle(page: Page, traffic: _RenderTraffic, settings: Settings) -> bool:
+    """Wait (bounded) for single-page apps that render after load: for their data and script
+    requests to finish, then for the DOM to stop changing. Never raises: a page that keeps busy
+    is audited as it is when the waits run out. True when both went quiet."""
+    try:
+        quiet = True
+        if settings.nav_idle_ms > 0:
+            quiet = await traffic.wait_quiet(
+                settings.nav_idle_quiet_ms / 1000, settings.nav_idle_ms / 1000
+            )
+        if settings.nav_dom_quiet_max_ms > 0:
+            dom_quiet = await page.evaluate(
+                _DOM_QUIET_JS,
+                {"quietMs": settings.nav_dom_quiet_ms, "maxMs": settings.nav_dom_quiet_max_ms},
+            )
+            quiet = quiet and bool(dom_quiet)
+        return quiet
+    except PlaywrightError:
+        return False  # the page navigated or closed meanwhile; audit what is there
