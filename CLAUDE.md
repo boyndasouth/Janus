@@ -48,7 +48,8 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Langfuse over OTLP (`core/tracing.py`): private TracerProvider, attribute allowlist, no page content, prompts or URLs; optional (off without keys).
   - Evals: detection precision, `incidental` seeds, median page time, `--mini-site`, fixture 08 (labels that repeat visible text, new `label:duplicate-text` check); per-draft Fix Author validation. Full replay run in `evals/results/latest.json` (recall 1.0, precision 0.923, fix verified 0.688 / 0.846 verifiable, false-verify 0, honesty 0), shown on /how-it-works.
   - Example scans on prod (W3C BAD, Deque Mars, UW Accessible University; robots.txt checked): 59 real LLM requests, no quota errors; worker peaked at 1.31 GiB (idle 0.4 GiB).
-- Next: owner's phone walkthrough → merge `milestone-6` into `main` → set repo variable `JANUS_HOST`.
+- Idle-reclaim protection (2026-12-07): hourly low-priority CPU burst on the VM (`scripts/vm_keepalive_load.sh`, installed by `scripts/vm_install_keepalive.sh [--remove]` and `vm_bootstrap.sh`; DEPLOY.md §9). A mitigation, not a guarantee; this reversed the earlier "no fake load" stance (DECISIONS.md).
+- Next: confirm the timer on the VM and its CPU spikes in the OCI console; record the Supabase DB/Storage quotas.
 - Known issues / open questions:
   - Flash-Lite as Fix Author sometimes declines fixable work (W3C BAD: removing 14 `onfocus="blur()"` handlers, which fixture 06 shows it can do). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
   - The gate skips id-style `#selectors` and URLs inside text; class selectors (`.ada-compliant`) in prose are still scanned.
@@ -145,6 +146,7 @@ bash scripts/seed_examples.sh
 bash scripts/migrate_prod.sh                  # migrations to the prod Supabase project (.env.prod, ref guards)
 bash scripts/prod_smoke.sh <api-host> <web-origin> [--rate-limit]   # free checks; --rate-limit uses ~20 LLM requests
 python scripts/check_secrets.py [--history|--self-test]            # tracked files (CI) / every commit
+sudo bash scripts/vm_install_keepalive.sh [--remove]                     # on the VM: hourly idle-reclaim CPU burst (DEPLOY.md §9)
 docker compose -f compose.prod.yml --env-file .env.prod run --rm worker python -m janus.cli scan <url> --pages 3 --example   # prod example scan, on the VM
  
 # Evals (in the container; results in evals/results/latest.json)

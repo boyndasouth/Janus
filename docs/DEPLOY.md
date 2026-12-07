@@ -41,7 +41,7 @@ Both keep Always Free resources free. They differ in what can go wrong.
 
 An alert doesn't stop anything, and Oracle's cost data can lag by hours.
 
-Janus never generates fake CPU load to dodge idle reclaim.
+This guide first promised that Janus would never generate CPU load to dodge idle reclaim. That changed on 2026-12-07 at the owner's request: the VM runs a small hourly burst at the lowest priority (see "Idle reclaim protection" below). Oracle's page doesn't forbid it, but it works around Oracle's capacity policy, so it's a mitigation and not a guarantee.
 
 ### 1.3 SSH key (on your PC)
 ```bash
@@ -253,3 +253,54 @@ Then do the phone walkthrough from SPEC §13 Day 6.
 | OS updates | automatic (security updates; reboot at 04:00 UTC when a kernel update needs one) |
 | Example scans | `docker compose -f compose.prod.yml --env-file .env.prod run --rm worker python -m janus.cli scan <url> --pages 3 --example` |
 | Backend down | the landing page keeps showing the last examples (Vercel ISR); scans and share links return `unavailable` until it is back |
+| Idle reclaim timer | `systemctl list-timers janus-keepalive-load.timer`; logs: `journalctl -u janus-keepalive-load -n 5 --no-pager` (see below) |
+
+## 9. Idle reclaim protection
+**What Oracle says** ([Always Free Resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm), "Reclamation of Idle Compute Instances", read 2026-12-07): "Idle Always Free compute instances may be reclaimed by Oracle." An instance counts as idle if, during a **7-day period**, all of these are true:
+- CPU utilization for the 95th percentile is less than 20%
+- network utilization is less than 20%
+- memory utilization is less than 20% (A1 shapes only)
+
+The page doesn't say whether Oracle stops or terminates, whether Pay As You Go is exempt, or what sample size the percentile uses. It has no advice on avoiding reclaim and no rule against generating load.
+
+**What the timer does.** All three conditions must hold for an instance to be idle, so breaking one is enough. CPU is the one we can move (network can't be raised sensibly, and memory sits right around 20% already, so don't rely on it).
+- `janus-keepalive-load.timer` starts `janus-keepalive-load.service` at the top of every hour.
+- The service runs one `sha256sum /dev/zero` per CPU for **15 minutes**, then exits. That's 25% of the time, well above the 5% of samples a 95th percentile needs. At per-minute samples p95 is about 100%; if Oracle averages per hour, the mean is about 28%.
+- It runs at `nice 19`, the idle scheduling class and CPU weight 1, so the api and worker are never slowed. It reads only `/dev/zero`: no disk, no network (`PrivateNetwork`), no containers. Memory is capped at 64 MB and the run is bounded by `timeout` and the unit's own timeout.
+- One line per run goes to the journal, for example `janus-keepalive-load: burned 1 core(s) for up to 900s, exit 0`. It holds no secrets.
+
+**Install** (on the VM; idempotent, no redeploy needed, `vm_bootstrap.sh` does it too):
+```bash
+cd /opt/janus && git fetch -q origin && git checkout -q --detach origin/main
+sudo bash scripts/vm_install_keepalive.sh
+```
+
+**Check**
+```bash
+systemctl list-timers janus-keepalive-load.timer
+journalctl -u janus-keepalive-load -n 5 --no-pager
+sudo KEEPALIVE_SECONDS=20 /usr/local/bin/janus-keepalive-load     # 20-second test run
+```
+
+**Remove** (puts everything back):
+```bash
+sudo bash scripts/vm_install_keepalive.sh --remove
+```
+
+**Verify in the OCI console**
+1. Compute → Instances → `janus` → **Metrics** → **CPU utilization**; set the window to 7 days. Expect a spike to about 100% for 15 minutes at the start of every hour.
+2. Optional percentile check: Observability & Management → Monitoring → **Metrics Explorer**, namespace `oci_computeagent`, Advanced Mode, query `CpuUtilization[1m].percentile(0.95)`. Treat it as a sanity check; Oracle's own measurement isn't documented.
+
+**Limits.** The burst only runs while the VM and timer are up (the timer is enabled, so it restarts after the 04:00 UTC update reboot). It can't prove how Oracle measures. If an instance is reclaimed anyway, check the charts above and rebuild with the checklist below.
+
+## 10. Rebuild the VM from scratch
+Use this after a reclaim or a lost instance. The hostname, Vercel and Supabase settings don't change if the DuckDNS name keeps pointing at the new IP.
+1. Create the instance as in §1.5 (same shape, Ubuntu 24.04, `janus_oci.pub`), with the ingress rules from §1.6.
+2. Point DuckDNS at the new public IP (§1.7).
+3. SSH in, clone the repo to `/opt/janus` and `chown` it (§2.1), then run `sudo DUCKDNS_DOMAIN=<name> bash scripts/vm_bootstrap.sh` (§2.2). It also installs the idle-reclaim timer. Log out and back in.
+4. Copy `.env.prod` from your PC: `scp -i ~/.ssh/janus_oci .env.prod ubuntu@<ip>:/opt/janus/.env.prod`, then `chmod 600` it on the VM.
+5. `cd /opt/janus && bash scripts/deploy.sh` (builds the arm64 image; about 15 minutes).
+6. `bash scripts/prod_smoke.sh <host>.duckdns.org https://<project>.vercel.app` from your PC.
+7. Check `systemctl list-timers janus-keepalive-load.timer` on the VM.
+
+Redis starts empty, which is safe: on start the worker marks stale running scans failed and re-enqueues queued ones. Scans, reports and example scans are in Supabase and are untouched. Migrations aren't needed.

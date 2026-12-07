@@ -1106,3 +1106,10 @@ worker, Chromium (~1 GB per scan) and Redis.
   - `/scan/<id>` handles API failures in the browser (`ScanLive`'s error state).
 - **Headers** (`next.config.ts`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy: frame-ancestors 'none'`, `Permissions-Policy` (camera, microphone, geolocation off). A full CSP would need nonces for Next's inline scripts.
 - **Checks:** `next build` passes (`/how-it-works` prerendered). Web tests: 105 Vitest, 16 e2e with axe on every page and tab in both themes.
+
+### Idle reclaim protection on the Oracle VM (2026-12-07)
+- **Oracle's rule** (docs.oracle.com, Always Free Resources, "Reclamation of Idle Compute Instances"): Oracle may reclaim an instance that, over 7 days, has CPU 95th percentile under 20%, network under 20% and (A1 only) memory under 20%. The page gives no sample size for the percentile, doesn't say whether PAYG is exempt, and has no advice on avoiding reclaim or any rule against generating load.
+- **Design:** all three conditions must hold, so moving one is enough. CPU is the only one worth moving: network can't sensibly be raised, and memory is already near 20% (about 4.6 of 5.8 GiB available), so it isn't relied on.
+- **Decision:** an hourly systemd timer (`janus-keepalive-load`) runs one `sha256sum /dev/zero` per CPU for 15 minutes at `nice 19`, idle CPU/IO class, CPU weight 1, no network, 64 MB cap. 15 minutes (25% duty) rather than 10: with per-minute samples p95 is about 100%; with per-hour averages 10 minutes would land at about 19–20% (on the threshold) and 15 minutes at about 28%.
+- **Reversal:** DEPLOY.md used to say Janus never generates CPU load to dodge reclaim. The owner chose to reverse that. It works around Oracle's capacity policy, so Oracle could change the rule or the measurement; it's a mitigation, not a guarantee.
+- **Reversible:** `sudo bash scripts/vm_install_keepalive.sh --remove`. Installed by `vm_bootstrap.sh` and by the installer alone on an existing VM. Verification: OCI console CPU chart, DEPLOY.md §9.
