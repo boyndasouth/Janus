@@ -255,6 +255,18 @@ Then do the phone walkthrough from SPEC §13 Day 6.
 | Backend down | the landing page keeps showing the last examples (Vercel ISR); scans and share links return `unavailable` until it is back |
 | Idle reclaim timer | `systemctl list-timers janus-keepalive-load.timer`; logs: `journalctl -u janus-keepalive-load -n 5 --no-pager` (see below) |
 
+### Supabase usage (prod project)
+Snapshot read by the owner from the dashboard on **2026-12-07**, after the three example scans and the phone walkthrough:
+
+| Measure | Usage |
+|---|---|
+| Database size | 0.029 GB |
+| Storage size | 0 GB |
+| Egress | 0.001 GB |
+| Monthly active users | 1 |
+
+How to re-check: supabase.com/dashboard → the organization (top-left switcher) → **Usage**, filtered to the `janus-prod` project, current billing period. The plan's limits are shown on the same page; this snapshot records usage only.
+
 ## 9. Idle reclaim protection
 **What Oracle says** ([Always Free Resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm), "Reclamation of Idle Compute Instances", read 2026-12-07): "Idle Always Free compute instances may be reclaimed by Oracle." An instance counts as idle if, during a **7-day period**, all of these are true:
 - CPU utilization for the 95th percentile is less than 20%
