@@ -151,6 +151,11 @@ class Settings(BaseSettings):
     # Budgets (per scan)
     max_tokens_per_scan: int = 200_000
     max_scan_seconds: float = 300.0
+    tool_timeout_s: float = 60.0
+    """Time limit for one check on one page (axe, aria snapshot, keyboard walk, images)."""
+    keyboard_walk_max_s: float = 40.0
+    """The keyboard walk stops tabbing after this long and keeps its stops (ended_by
+    time_limit), so a huge page gives a partial walk instead of hitting TOOL_TIMEOUT_S."""
     max_llm_requests_per_scan: int = 40
     """LLM requests (including validation retries) per scan; protects daily free quotas."""
 

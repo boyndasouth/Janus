@@ -50,6 +50,7 @@ from janus.agents.scoring import site_score
 from janus.core import tracing
 from janus.core.config import Settings
 from janus.core.failures import (
+    CHECK_TIMEOUT,
     HONESTY_FAILED,
     INVALID_OUTPUT,
     TIME_BUDGET,
@@ -221,10 +222,21 @@ class ScanFlow(Flow[ScanState]):
         result: T | None = None
         failure: ScanFailure | None = None
         with tracing.span(f"tool.{tool}", {"janus.tool": tool, "janus.agent": agent}) as span:
+            # One slow check (axe on a huge page) fails on its own instead of using up the
+            # scan's time budget; the page's other checks still run.
+            limit = asyncio.timeout(self.deps.settings.tool_timeout_s)
             try:
-                result = await body()
+                async with limit:
+                    result = await body()
             except _TOOL_ERRORS as exc:
-                failure = self._tool_failure(exc, tool, page.url)
+                if limit.expired():
+                    log.warning(
+                        "scan %s: %s exceeded %ss on %s",
+                        self.state.scan_id, tool, self.deps.settings.tool_timeout_s, page.url,
+                    )  # fmt: skip
+                    failure = CHECK_TIMEOUT
+                else:
+                    failure = self._tool_failure(exc, tool, page.url)
                 tracing.fail(span, failure.code)
             else:
                 tracing.set_attributes(span, {"janus.tool.status": "ok"})

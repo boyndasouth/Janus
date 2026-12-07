@@ -8,6 +8,7 @@ are not unique across shadow roots.
 from __future__ import annotations
 
 import io
+import time
 from typing import Any, cast
 
 from PIL import Image, ImageChops
@@ -111,7 +112,11 @@ _TRACK_JS = (
   window.__ccFocus = { n: 0, info: null };
   document.addEventListener('focus', (e) => {
     const t = e.target;
-    if (t && t.nodeType === 1) { window.__ccFocus.n += 1; window.__ccFocus.info = describe(t); }
+    if (t && t.nodeType === 1) {
+      resetSel();  // the DOM may have changed since the last focus event
+      window.__ccFocus.n += 1;
+      window.__ccFocus.info = describe(t);
+    }
   }, true);
 }"""
 )
@@ -184,6 +189,7 @@ async def keyboard_walk(
     page: Page, *, settings: Settings, max_tabs: int | None = None
 ) -> KeyboardWalkResult:
     limit = max_tabs if max_tabs is not None else settings.max_tabs
+    started = time.monotonic()
     static = cast(dict[str, list[dict[str, Any]]], await page.evaluate(_STATIC_JS))
     await page.evaluate(_BLUR_JS)
     await page.evaluate("() => window.scrollTo(0, 0)")
@@ -198,6 +204,11 @@ async def keyboard_walk(
     past_end = 0  # consecutive Tabs that left focus on <body> with no element focused
 
     for i in range(limit):
+        if time.monotonic() - started >= settings.keyboard_walk_max_s:
+            # Huge pages: each stop's focus screenshots get slow. Keep what was walked
+            # rather than lose the whole walk to the check's time limit.
+            ended_by = "time_limit"
+            break
         seq_before = cast(int, await page.evaluate(_FOCUS_SEQ_JS))
         await page.keyboard.press("Tab")
         info = cast(dict[str, Any] | None, await page.evaluate(_ACTIVE_JS))

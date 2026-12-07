@@ -70,6 +70,9 @@ PAGE_TIMEOUT = ScanFailure("page_timeout", "The page took too long to respond.")
 BROWSER_ERROR = ScanFailure("browser_error", "The browser could not load or inspect the page.")
 NETWORK_ERROR = ScanFailure("network_error", "The page could not be fetched.")
 TOOL_INTERNAL = ScanFailure("internal", "The check failed unexpectedly.")
+CHECK_TIMEOUT = ScanFailure(
+    "check_timeout", "This check took too long on this page (very large pages can do this)."
+)
 TIME_BUDGET = ScanFailure("time_budget", "The scan time budget ran out before this page.")
 
 

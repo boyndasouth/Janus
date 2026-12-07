@@ -67,4 +67,5 @@ class KeyboardWalkResult(BaseModel):
     max_tabs: int
     stops: list[FocusStop]
     issues: list[KeyboardIssue]
-    ended_by: Literal["wrapped", "trap", "cycle_escapable", "max_tabs"]
+    ended_by: Literal["wrapped", "trap", "cycle_escapable", "max_tabs", "time_limit"]
+    """time_limit: stopped after KEYBOARD_WALK_MAX_S (huge pages); the stops so far are kept."""
