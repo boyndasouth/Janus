@@ -80,4 +80,7 @@ chmod 700 /usr/local/bin/duckdns-update
 echo "*/5 * * * * root /usr/local/bin/duckdns-update" > /etc/cron.d/duckdns
 /usr/local/bin/duckdns-update && echo "DuckDNS updated"
 
+echo "== idle-reclaim protection (hourly low-priority CPU burst; docs/DEPLOY.md)"
+bash "$(dirname "$0")/vm_install_keepalive.sh"
+
 echo "== done. Log out and back in (docker group), then: cd /opt/janus && bash scripts/deploy.sh"
