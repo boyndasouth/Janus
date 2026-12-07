@@ -42,7 +42,13 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Auth: Supabase GitHub OAuth (`@supabase/ssr`): PKCE callback with same-origin `next`, POST sign-out, `proxy.ts` session refresh, `getClaims()` on the server; redirects use the request Host.
   - Pages: landing (form, examples, Audit → Fix → Prove, honest limits), `/scan/[id]` (SSE hook with dedupe/resume, pure reducer, React Flow graph with an aria-hidden non-focusable canvas + hidden text list, step-grouped timeline, score card, batched polite live region, queue banner), result tabs (issues, side-by-side diffs with verdicts/checks/evidence, report, needs a human), `/r/[slug]`, `/dashboard`, `/how-it-works` (eval table from `evals/results/latest.json`).
   - Tests: Vitest 100 (reducer, wording for every event type, announcer, SSE hook, form errors, diff/tabs, env guard, banned phrases in all UI copy); Python e2e 16 (`apps/api/tests_e2e`, axe on every page and tab in both themes, graph read once, keyboard, share link, rate-limit alert, reduced motion).
-- Next: **Milestone 6** (SPEC §13 Day 6): CI (lint, typecheck, unit tests, smoke evals, web tests), Langfuse traces, deploy (Vercel + backend host), real example scans; record the remaining free-tier limits.
+- Milestone 6 (evals, observability, deploy) on branch `milestone-6`, **deployed, awaiting the owner's phone walkthrough before merging into `main`** (details in docs/DECISIONS.md, steps in docs/DEPLOY.md):
+  - Hosting: Oracle Always Free A1 VM (1 OCPU / 6 GB, arm64; PAYG account with a $1 budget alert and a compartment quota) running `compose.prod.yml` (Caddy HTTPS, api, worker, Redis in a container) at `https://janus-protom.duckdns.org`; frontend on Vercel (`https://janus-liard.vercel.app`, root `apps/web`); separate Supabase prod project. `scripts/vm_bootstrap.sh`, `scripts/deploy.sh [ref]`, `scripts/migrate_prod.sh`, `scripts/prod_smoke.sh <host> <web-origin>` (free checks: healthz, SSRF 422s, CORS, errors; all pass). `APP_ENV=production` guard refuses unsafe settings; `TRUSTED_PROXY_HOPS=1` behind Caddy.
+  - CI (`.github/workflows/ci.yml`): secrets scan, backend (ruff, pyright, pytest with Postgres/Redis, cassette scan, smoke evals + `check_eval_gate.py`), web (lint, typecheck, tests). `keepalive.yml` pings `/healthz` daily (needs the `JANUS_HOST` repo variable).
+  - Langfuse over OTLP (`core/tracing.py`): private TracerProvider, attribute allowlist, no page content, prompts or URLs; optional (off without keys).
+  - Evals: detection precision, `incidental` seeds, median page time, `--mini-site`, fixture 08 (labels that repeat visible text, new `label:duplicate-text` check); per-draft Fix Author validation. Full replay run in `evals/results/latest.json` (recall 1.0, precision 0.923, fix verified 0.688 / 0.846 verifiable, false-verify 0, honesty 0), shown on /how-it-works.
+  - Example scans on prod (W3C BAD, Deque Mars, UW Accessible University; robots.txt checked): 59 real LLM requests, no quota errors; worker peaked at 1.31 GiB (idle 0.4 GiB).
+- Next: owner's phone walkthrough → merge `milestone-6` into `main` → set repo variable `JANUS_HOST`.
 - Known issues / open questions:
   - Flash-Lite as Fix Author sometimes declines fixable work (W3C BAD: removing 14 `onfocus="blur()"` handlers, which fixture 06 shows it can do). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
   - The gate skips id-style `#selectors` and URLs inside text; class selectors (`.ada-compliant`) in prose are still scanned.
@@ -53,7 +59,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Hot reload in Docker uses webpack polling (~2–4 s); Turbopack does not reload through the Windows bind mount. ESLint is pinned to 9 (deprecated upstream) and TypeScript to 5.9 until `eslint-config-next`/`openapi-typescript` support newer.
   - `scripts/e2e_web.sh` and `scripts/seed_examples.sh` write to the Supabase project in `.env` (like `dod_m4.sh`).
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
-  - Free-tier limits recorded so far: Upstash, Supabase session pooler. Still to record: Supabase DB/Storage quotas, Langfuse, the backend host (Day 6).
+  - Free-tier limits and the idle-reclaim risk of the Oracle VM are in docs/DECISIONS.md (Milestone 6) and docs/DEPLOY.md. Still to record: Supabase DB/Storage quotas.
   - test-db outlives a test run: API/worker tests use unique URLs and the worker e2e test fails other tests' leftover queued/running rows first. `docker compose --profile db down` resets it.
   - Dev disk is nearly full (C: ~3 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)
@@ -134,10 +140,16 @@ bash scripts/e2e_web.sh [pytest args]
 
 # Dev example scans for the landing page (fixtures 01/03/04, replayed LLM)
 bash scripts/seed_examples.sh
+
+# Production (docs/DEPLOY.md): on the VM `bash scripts/deploy.sh [git-ref]`; from this PC:
+bash scripts/migrate_prod.sh                  # migrations to the prod Supabase project (.env.prod, ref guards)
+bash scripts/prod_smoke.sh <api-host> <web-origin> [--rate-limit]   # free checks; --rate-limit uses ~20 LLM requests
+python scripts/check_secrets.py [--history|--self-test]            # tracked files (CI) / every commit
+docker compose -f compose.prod.yml --env-file .env.prod run --rm worker python -m janus.cli scan <url> --pages 3 --example   # prod example scan, on the VM
  
 # Evals (in the container; results in evals/results/latest.json)
 uv run python /evals/run_evals.py --smoke     # fixtures 01/03/04 from cassettes, no LLM cost
-uv run python /evals/run_evals.py --full      # every fixture, real LLM calls (run sparingly)
+uv run python /evals/run_evals.py --full      # every fixture, real LLM calls (run sparingly); --mini-site for the mini-site
 #   free full replay of recorded fixtures: -e LLM_CASSETTE_MODE=replay ... --full --pages <recorded pages>
 ```
 If a command above doesn't exist yet, create it as part of the current milestone. Keep this list accurate.

@@ -147,6 +147,27 @@ export default function HowItWorks() {
         </p>
       </section>
 
+      <section aria-labelledby="trace-heading" className="mt-14">
+        <h2 id="trace-heading" className="font-display text-3xl font-semibold">Every scan is traced</h2>
+        <p className="mt-2 max-w-3xl text-ink-soft">
+          Each scan sends one trace to Langfuse: a span per flow step, tool, agent and model call,
+          with timings, token counts and cost. Page content, prompts, URLs and selectors are never
+          sent.
+        </p>
+        <figure className="mt-4">
+          {/* eslint-disable-next-line @next/next/no-img-element -- static screenshot, images are unoptimized */}
+          <img
+            src="/langfuse-trace.png"
+            width={659}
+            height={481}
+            loading="lazy"
+            className="h-auto w-full max-w-3xl rounded border border-rule"
+            alt="A Langfuse trace of one scan: a tree with the scan at the top, then the steps plan, detect, cluster, triage, prepare fixes, author fixes, verify fixes, final audit, write report and honesty check. Under them are the tool spans (axe, aria snapshot, keyboard walk, capture images), the agent spans and their model calls, each with its duration and, for model calls, tokens and cost."
+          />
+          <figcaption className="mt-2 text-sm text-ink-soft">A production scan in Langfuse.</figcaption>
+        </figure>
+      </section>
+
       <section aria-labelledby="stack-heading" className="mt-14">
         <h2 id="stack-heading" className="font-display text-3xl font-semibold">Stack</h2>
         <dl className="mt-4 grid gap-x-8 gap-y-3 md:grid-cols-[auto_1fr]">
