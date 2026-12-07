@@ -1,0 +1,12 @@
+{
+  "key": "a9782eff0970937dc7120da829ce3eaadec72b838fd46320ff29ec0ef0719578",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c2\",\n      \"patch_type\": \"css\",\n      \"rationale\": \"Add a visible focus outline on navigation links when focused via keyboard.\",\n      \"css\": \"#nav-home:focus-visible, #nav-about:focus-visible { outline: 3px solid rgb(26, 79, 160); outline-offset: 2px; }\"\n    },\n    {\n      \"cluster_id\": \"c3\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Update the link text to be descriptive so screen reader users understand the destination.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#ok-link\",\n          \"after_html\": \"<a id=\\\"ok-link\\\" href=\\\"#archive\\\">archive articles</a>\"\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 2671,
+  "completion_tokens": 230,
+  "recorded_at": "2026-12-07T06:36:48.997873Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c2] Navigation links lack visible focus indicator\nWCAG 2.4.7 | impact serious | kinds: invisible_focus\nAllowed patch_"
+}

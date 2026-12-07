@@ -1,0 +1,12 @@
+{
+  "key": "3d70a8098094e4c03ba113a39aea3a8d4deac8fe0c96f80e62c9bfa3344df1c4",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Add an accessible name to the submit button.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#send\",\n          \"set\": {\n            \"aria-label\": \"Send message\"\n          }\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Turn the visible text hints into proper labels associated with the email input and topic select.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"html > body > main > form > div:nth-of-type(2) > span\",\n          \"after_html\": \"<label class=\\\"hint\\\" for=\\\"email\\\">Email</label>\"\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"html > body > main > form > div:nth-of-type(4) > span\",\n          \"after_html\": \"<label class=\\\"hint\\\" for=\\\"topic\\\">Topic</label>\"\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c4\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Update the aria-label to include the visible question mark text for the help button.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#help\",\n          \"set\": {\n            \"aria-label\": \"Help ?\"\n          }\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c3\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Wrap the phone input in a label element since no visible text label is beside it.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#phone\",\n          \"after_html\": \"<label>Phone number <input id=\\\"phone\\\" type=\\\"tel\\\" placeholder=\\\"Phone number\\\"></label>\"\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 3380,
+  "completion_tokens": 533,
+  "recorded_at": "2026-12-07T06:36:36.007196Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Buttons lack accessible name\nWCAG 4.1.2 | impact critical | kinds: button-name\nAllowed patch_type: html, attr\nRoo"
+}

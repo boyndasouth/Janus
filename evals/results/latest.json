@@ -1,6 +1,6 @@
 {
   "mode": "full",
-  "ran_at": "2026-12-03T19:46:30+00:00",
+  "ran_at": "2026-12-07T06:52:36+00:00",
   "models": {
     "primary": "gemini/gemini-3.5-flash-lite",
     "fallbacks": [
@@ -17,15 +17,17 @@
     "meets_fix_verified_target": true,
     "false_verify_rate": 0.0,
     "honesty_violations": 0,
-    "expectation_match": 0.897,
+    "expectation_match": 0.966,
+    "expectation_match_without_same_as": 0.897,
     "detection_recall": 1.0,
     "detection_precision": 0.923,
     "must_not_flag_hits": 0,
     "requests": 70,
-    "tokens": 113060,
+    "tokens": 114954,
     "attempted": 16,
     "verified": 11,
-    "median_page_seconds": 5.2
+    "median_page_seconds": 6.1,
+    "decline_retries": {}
   },
   "pages": [
     {
@@ -43,51 +45,64 @@
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f01-topic-no-name",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f01-icon-button-no-name",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f01-unnamed-button-aria",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f01-unnamed-controls-aria",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f01-phone-placeholder-only",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         }
       ],
       "false_positives": 0,
       "findings": 8,
       "findings_correct": 7,
       "labeled": true,
+      "decline_retries": [],
       "requests": 7,
-      "tokens": 15223,
-      "seconds": 10.79,
+      "tokens": 15348,
+      "seconds": 11.55,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 2,
         "groq/openai/gpt-oss-120b": 5
@@ -108,23 +123,28 @@
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f02-footer-link-contrast",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         }
       ],
       "false_positives": 0,
       "findings": 1,
       "findings_correct": 1,
       "labeled": true,
+      "decline_retries": [],
       "requests": 8,
-      "tokens": 9220,
-      "seconds": 4.34,
+      "tokens": 9325,
+      "seconds": 4.12,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -144,30 +164,37 @@
           "detected": true,
           "outcome": "needs_human",
           "expected": "needs_human",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f03-nav-invisible-focus-home",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f03-nav-invisible-focus-about",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         }
       ],
       "false_positives": 0,
       "findings": 4,
       "findings_correct": 3,
       "labeled": true,
+      "decline_retries": [],
       "requests": 7,
-      "tokens": 11868,
-      "seconds": 6.02,
+      "tokens": 12011,
+      "seconds": 6.11,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 4
@@ -188,40 +215,49 @@
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f04-img-no-alt",
           "detected": true,
           "outcome": "needs_human",
           "expected": "needs_human",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f04-img-filename-alt",
           "detected": true,
           "outcome": "needs_human",
           "expected": "needs_human",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f04-img-generic-alt",
           "detected": true,
           "outcome": "needs_human",
           "expected": "needs_human",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         }
       ],
       "false_positives": 0,
       "findings": 5,
       "findings_correct": 5,
       "labeled": true,
+      "decline_retries": [],
       "requests": 8,
-      "tokens": 18286,
-      "seconds": 5.35,
+      "tokens": 18266,
+      "seconds": 5.57,
       "requests_by_model": {
-        "gemini/gemini-3.5-flash-lite": 2,
-        "groq/openai/gpt-oss-120b": 5,
+        "gemini/gemini-3.5-flash-lite": 3,
+        "groq/openai/gpt-oss-120b": 4,
         "groq/qwen/qwen3.8-27b": 1
       }
     },
@@ -240,58 +276,73 @@
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f05-heading-skip-axe",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f05-heading-skip",
           "detected": true,
           "outcome": "verified",
           "expected": "not_attempted",
-          "ok": false
+          "ok": true,
+          "same_as": "f05-heading-skip-axe",
+          "ok_strict": false
         },
         {
           "seed": "f05-no-main-axe",
           "detected": true,
           "outcome": "needs_human",
           "expected": "needs_human",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f05-no-main-region",
           "detected": true,
           "outcome": "needs_human",
           "expected": "verified",
-          "ok": false
+          "ok": false,
+          "same_as": null,
+          "ok_strict": false
         },
         {
           "seed": "f05-no-main",
           "detected": true,
           "outcome": "needs_human",
           "expected": "not_attempted",
-          "ok": false
+          "ok": true,
+          "same_as": "f05-no-main-axe",
+          "ok_strict": false
         },
         {
           "seed": "f05-generic-link-text",
           "detected": true,
           "outcome": "needs_human",
           "expected": "needs_human",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         }
       ],
       "false_positives": 0,
       "findings": 10,
       "findings_correct": 9,
       "labeled": true,
+      "decline_retries": [],
       "requests": 8,
-      "tokens": 15481,
-      "seconds": 5.15,
+      "tokens": 15822,
+      "seconds": 4.77,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -311,23 +362,28 @@
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f06-focus-removed-tickets",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         }
       ],
       "false_positives": 0,
       "findings": 2,
       "findings_correct": 2,
       "labeled": true,
+      "decline_retries": [],
       "requests": 7,
-      "tokens": 8373,
-      "seconds": 6.67,
+      "tokens": 8507,
+      "seconds": 8.25,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
       }
@@ -347,23 +403,28 @@
           "detected": true,
           "outcome": "needs_human",
           "expected": "needs_human",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f07-icon-link-name",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         }
       ],
       "false_positives": 0,
       "findings": 4,
       "findings_correct": 4,
       "labeled": true,
+      "decline_retries": [],
       "requests": 8,
-      "tokens": 11184,
-      "seconds": 4.24,
+      "tokens": 11792,
+      "seconds": 5.97,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -383,30 +444,37 @@
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f08-postcode-no-id",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         },
         {
           "seed": "f08-age-no-text",
           "detected": true,
           "outcome": "verified",
           "expected": "verified",
-          "ok": true
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true
         }
       ],
       "false_positives": 0,
       "findings": 5,
       "findings_correct": 5,
       "labeled": true,
+      "decline_retries": [],
       "requests": 7,
-      "tokens": 9879,
-      "seconds": 4.61,
+      "tokens": 10152,
+      "seconds": 8.62,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
         "groq/openai/gpt-oss-120b": 2
@@ -426,9 +494,10 @@
       "findings": 0,
       "findings_correct": 0,
       "labeled": false,
+      "decline_retries": [],
       "requests": 10,
-      "tokens": 13546,
-      "seconds": 4.06,
+      "tokens": 13731,
+      "seconds": 7.55,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 7

@@ -1,12 +1,12 @@
 {
-  "key": "d0ab79ffeb8d96ec64e763d43977e4079f7ddad3f10e3e5a343888ec3c30d447",
+  "key": "d387504731e4f67014b8e63d810255e4738f4134dada7f531ac816263436fb29",
   "agent": "fix_author",
   "family": "text",
   "served_model": "gemini/gemini-3.5-flash-lite",
   "provider": "gemini",
-  "content": "{\"cannot_fix\": [{\"cluster_id\": \"c2\", \"reason\": \"Changing the heading level to h2 caused another heading-order failure elsewhere in the document structure, and we cannot modify the other heading elements.\"}], \"fixes\": []}",
-  "prompt_tokens": 2099,
-  "completion_tokens": 52,
-  "recorded_at": "2026-12-03T18:04:16.087051Z",
+  "content": "{\"cannot_fix\": [{\"cluster_id\": \"c2\", \"reason\": \"Changing the heading level to h2 breaks the heading hierarchy elsewhere on the page according to the axe test.\"}], \"fixes\": []}",
+  "prompt_tokens": 2233,
+  "completion_tokens": 45,
+  "recorded_at": "2026-12-07T06:37:21.043137Z",
   "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c2] Heading Level Skips\nWCAG none (best practice) | impact moderate | kinds: heading-order\nAllowed patch_type: html\nR"
 }

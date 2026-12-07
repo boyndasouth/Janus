@@ -1,12 +1,12 @@
 {
-  "key": "0f115a7858182cc90d8abc3f265d6a85a97f9b6137f4e87a794507242d9b49ec",
+  "key": "9453b0f8d5a1fbe1cee4837c162717150d46071bf21d30d3a9153ba6d4fafdcf",
   "agent": "honesty_critic",
   "family": "text",
   "served_model": "gemini/gemini-3.5-flash-lite",
   "provider": "gemini",
-  "content": "{\"violations\":[]}",
-  "prompt_tokens": 829,
-  "completion_tokens": 4,
-  "recorded_at": "2026-12-03T18:04:36.322441Z",
+  "content": "{\"violations\": []}",
+  "prompt_tokens": 950,
+  "completion_tokens": 5,
+  "recorded_at": "2026-12-07T06:37:24.906114Z",
   "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/07-fix-traps.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 1; need a person: 1; not attempted: 0\nAutomated-check score as found: 83. With the verified fixes applied: 99.\n\nReport claims to review (id: text (refs)):\n"
 }

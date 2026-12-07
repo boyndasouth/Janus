@@ -1,0 +1,12 @@
+{
+  "key": "b079a2296f9df9e8beedc2c4012713a43253c23bb4e5071e891c01b5ce54167a",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"fixes\": [\n  {\n    \"cluster_id\": \"c1\",\n    \"patch_type\": \"attr\",\n    \"rationale\": \"Add descriptive aria-labels to the ambiguous navigation links to clarify their destinations.\",\n    \"attr_edits\": [\n      {\n        \"page_index\": 0,\n        \"selector\": \"html > body > main > nav > a:nth-of-type(8)\",\n        \"set\": {\n          \"aria-label\": \"Private documents\"\n        }\n      },\n      {\n        \"page_index\": 0,\n        \"selector\": \"html > body > main > nav > a:nth-of-type(10)\",\n        \"set\": {\n          \"aria-label\": \"Partner site external link\"\n        }\n      }\n    ]\n  }\n],\n\"cannot_fix\": []}",
+  "prompt_tokens": 2500,
+  "completion_tokens": 198,
+  "recorded_at": "2026-12-07T06:37:36.632771Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Vague link text in navigation\nWCAG 2.4.4 | impact moderate | kinds: ambiguous_link_text\nAllowed patch_type: html,"
+}

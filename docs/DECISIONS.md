@@ -1020,6 +1020,7 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **Remaining fixture 05 mismatches:**
   - The `<main>` landmark issues need a human; they are expected to verify.
   - `f05-heading-skip` (the aria duplicate of the heading skip) is graded `not_attempted` but came out `verified`, because the Auditor clustered it with the axe finding this time. The expectation is left as written.
+  - Correction (2026-12-07): it was the **Triage Lead's merge**, not the Auditor. The Auditor left both heading findings unclustered; the Triage Lead merged the aria cluster into the axe `heading-order` cluster ("both describe the skipped heading level"). See "Pre-Milestone-7 polish" below for how the grading changed.
 
 ### Langfuse traces (OpenTelemetry)
 - **Dependency (approved):** `opentelemetry-sdk` and `opentelemetry-exporter-otlp-proto-http` 1.45.3. They were already in the lock through crewai and are now direct dependencies; the lock diff is metadata only. No `langfuse` SDK.
@@ -1113,3 +1114,68 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **Decision:** an hourly systemd timer (`janus-keepalive-load`) runs one `sha256sum /dev/zero` per CPU for 15 minutes at `nice 19`, idle CPU/IO class, CPU weight 1, no network, 64 MB cap. 15 minutes (25% duty) rather than 10: with per-minute samples p95 is about 100%; with per-hour averages 10 minutes would land at about 19–20% (on the threshold) and 15 minutes at about 28%.
 - **Reversal:** DEPLOY.md used to say Janus never generates CPU load to dodge reclaim. The owner chose to reverse that. It works around Oracle's capacity policy, so Oracle could change the rule or the measurement; it's a mitigation, not a guarantee.
 - **Reversible:** `sudo bash scripts/vm_install_keepalive.sh --remove`. Installed by `vm_bootstrap.sh` and by the installer alone on an existing VM. Verification: OCI console CPU chart, DEPLOY.md §9.
+
+## Pre-Milestone-7 polish (2026-12-07)
+
+### Fix Author on Deque Mars: what actually happened
+- **Prod example (0 verified):** the Fix Author made 6 calls (3 rounds × 2). Every round's first reply failed with `llm.invalid_output` fields `(root)`. Langfuse shows output tokens 3,460 / 2,772 / 741 against the 4,096 cap, so nothing was truncated. Per cluster:
+  - Two broad clusters had fixes rejected by the Verifier. One added a new `landmark-unique` failure (a correct rejection); the other fixed only part of a keyboard cluster.
+  - A contrast fix failed per-draft validation twice.
+  - The `html-has-lang` cluster was left out of the reply: the only plainly fixable issue that was declined.
+- **One local re-run (record mode, `LLM_NUM_RETRIES=0`, cassettes kept out of the repo, 22 requests):** the raw replies show the `(root)` cause.
+  - Pydantic reports **malformed JSON** as `json_invalid` with an empty location. Flash-Lite closed the object early and appended a stray `],"cannot_fix":[]}`, although JSON mode (`response_format: json_object`) was requested.
+  - Both affected drafts were `css` fixes. Their JSON strings contain CSS braces.
+  - In that run the scan verified 3 fixes (61 → 74). The only true declines came after two rejected attempts.
+
+### Parsing tolerance for a stray tail (not a weakening of validation)
+- **Rule:** when a reply is a **complete, valid JSON object followed by stray characters** (`json.loads` "Extra data"), the client parses that object and ignores only the tail.
+- **What doesn't change:** the object goes through the same schema validation, per-draft rule validation and Verifier as any reply.
+- **Not tolerated:** any other JSON error (missing or unbalanced brackets, bad values, an array or scalar first). Nothing is repaired or guessed.
+- **Visibility:** each case emits `llm.json_tail_ignored {attempt, chars}` (the tail's length, never its text) and a `llm.json_tail_ignored` span with `janus.llm.json_tail_chars` in Langfuse.
+- **Seen in real data:** the full eval re-recording hit it once, on fixture 02 (a contrast fix). The reply was `{"fixes":[…]}, "cannot_fix": []}`; the fix was then verified by the Verifier as usual.
+- **Prompt (owner-approved wording):** one JSON object and nothing after it; exactly one entry per issue even across pages; braces inside css strings don't close anything in the JSON.
+
+### One retry on the next model for declined fixable issues
+- **When:** an issue with **no attempt yet** is declined by the Fix Author (`cannot_fix`, or left out of the reply), and its kinds include one in `fixability.RETRY_ON_DECLINE`.
+- **What happens:** the issue gets **one** more Fix Author call on the next live model in the text chain (`RoutedLLM.complete(skip_primary=True)`, currently Groq `gpt-oss-120b`).
+  - The prompt carries the first decline's reason.
+  - It's a normal request: counted against `MAX_LLM_REQUESTS_PER_SCAN`, refused when no other provider is live (daily quota guard), `max_attempts=1`, and no validation retry.
+  - A draft goes through the same validation and the Verifier. A second decline stays `needs_human`.
+  - Rejected issues are never sent this way.
+  - Event: `fix.retry {reason: "declined"}`.
+- **The list:**
+  - `html-has-lang`, `label`, `select-name`, `button-name`, `link-name`, `heading-order`, `region`, `focus_removed`.
+  - A test requires each to have an `expect: verified` seed in `fixtures/expected.yaml`.
+  - `html-lang-valid` was dropped from the planned list because no fixture verifies it.
+- **Eval:** `summary.decline_retries` counts retries and verified outcomes per kind. In the 2026-12-07 full eval **no decline retry happened at all**, so `region` (like every other kind) has no evidence of helping yet. The prod Deque case would have retried `html-has-lang`.
+
+### `<label for>` over aria-label
+- **Rule:** the validator rejects an aria-label on a form control when the aria-label **contains text shown beside that control** (`label_sources`). That text should become the control's `<label for>`.
+- **WCAG basis:** a visible label that differs from the accessible name is a 2.5.3 Label in Name problem.
+- **Narrow on purpose:**
+  - `label_sources` only holds visible, non-interactive sibling elements (rendered text, never placeholder or title), and skips a `<label>` that already labels a control.
+  - An aria-label beside unrelated help text ("Format: …"), or on a control with no visible text beside it (fixture 08 `#age`), stays allowed.
+  - aria-labelledby to the visible text stays allowed.
+- **Result:** Flash-Lite on fixture 08 now turns both hints into `<label for>` (adding the ids) and uses aria-label only on `#age`.
+
+### Duplicate seeds graded by the finding they duplicate (`same_as`)
+- **The clustering isn't the problem.** `f05-heading-skip` (aria `skipped_heading_level`) and `f05-no-main` (aria `no_main_landmark`) report the same problems as the axe seeds `f05-heading-skip-axe` and `f05-no-main-axe`. The Triage Lead correctly merges each pair into one issue.
+- **The expectation was the problem.** `not_attempted` only holds when the two stay apart (`COVERED_BY_AXE`), so it depended on clustering.
+- **Change:** `fix.same_as: <seed>`. A seed is ok when it ends as expected on its own, **or** when it landed in the very same remediation item as that seed and ended the same way. If the heading fix fails, both seeds fail.
+- **This changes the score without any model improving.** `expectation_match` rises from 0.897 to 0.966 on the same replies; `expectation_match_without_same_as` keeps the old grading next to it. Recall, precision, fix rates, false verifies and honesty violations don't depend on it.
+- `f05-no-main-region` (expected `verified`, `needs_human`) is a real miss and stays.
+
+### Full eval, before and after (replay of the same day's recordings)
+| Metric | Before | After |
+|---|---|---|
+| Detection recall | 1.0 | 1.0 |
+| Detection precision | 0.923 | 0.923 |
+| Fixes verified (all attempts) | 0.688 | 0.688 |
+| Fixes verified (verifiable) | 0.846 | 0.846 |
+| False verifies | 0 | 0 |
+| Honesty violations | 0 | 0 |
+| Expectation match, old grading | 0.897 | 0.897 |
+| Expectation match, with `same_as` | n/a | 0.966 |
+
+- **Re-recording:** cost 13 real requests (11 Fix Author, 1 Compliance Reporter, 1 Honesty Critic). The 13 superseded cassettes were removed. A pure replay reproduces the numbers.
+- **Model behaviour** changed on fixture 08 (`<label for>`) and fixture 02 (tail tolerated); neither moved a headline number.

@@ -1,0 +1,12 @@
+{
+  "key": "676fa2b7d55bde24f1e7ecb32c752c2124e34baf496a8d479ae9e677dd891894",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Add an ID to the number input and turn the visible text elements into proper labels associated with their respective form controls.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"html > body > main > form > div:nth-of-type(1) > span\",\n          \"after_html\": \"<label class=\\\"hint\\\" for=\\\"city\\\">City</label>\"\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"html > body > main > form > div:nth-of-type(2) > span\",\n          \"after_html\": \"<label class=\\\"hint\\\" for=\\\"postcode\\\">Postcode</label>\"\n        }\n      ],\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#city\",\n          \"set\": {\n            \"id\": \"city\"\n          }\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"input[type=\\\"text\\\"]\",\n          \"set\": {\n            \"id\": \"postcode\"\n          }\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"#age\",\n          \"set\": {\n            \"aria-label\": \"Age\"\n          }\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 2605,
+  "completion_tokens": 362,
+  "recorded_at": "2026-12-07T06:37:28.802760Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Missing Form Element Labels and Accessible Names\nWCAG 4.1.2 | impact critical | kinds: label, select-name\nAllowed"
+}

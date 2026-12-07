@@ -49,18 +49,23 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Evals: detection precision, `incidental` seeds, median page time, `--mini-site`, fixture 08 (labels that repeat visible text, new `label:duplicate-text` check); per-draft Fix Author validation. Full replay run in `evals/results/latest.json` (recall 1.0, precision 0.923, fix verified 0.688 / 0.846 verifiable, false-verify 0, honesty 0), shown on /how-it-works.
   - Example scans on prod (W3C BAD, Deque Mars, UW Accessible University; robots.txt checked): 59 real LLM requests, no quota errors; worker peaked at 1.31 GiB (idle 0.4 GiB).
 - Idle-reclaim protection (2026-12-07): hourly low-priority CPU burst on the VM (`scripts/vm_keepalive_load.sh`, installed by `scripts/vm_install_keepalive.sh [--remove]` and `vm_bootstrap.sh`; DEPLOY.md §9). A mitigation, not a guarantee; this reversed the earlier "no fake load" stance (DECISIONS.md).
-- Next: confirm the timer on the VM and its CPU spikes in the OCI console; record the Supabase DB/Storage quotas.
+- Pre-Milestone-7 polish (2026-12-07, branch `milestone-6-polish`, details in docs/DECISIONS.md):
+  - Fix Author: a complete JSON object followed by stray characters is parsed and the tail ignored (`llm.json_tail_ignored`); every other JSON error still fails. Issues declined on their first try whose kinds are in `fixability.RETRY_ON_DECLINE` get one budgeted call on the next live model (`skip_primary`, `fix.retry {reason: declined}`).
+  - Validator: aria-label that copies the visible text beside a form control is rejected (use `<label for>`; WCAG 2.5.3).
+  - Evals: `fix.same_as` grades a duplicate seed by the seed it duplicates when the Triage Lead merged them; `expectation_match_without_same_as` keeps the old grading; `decline_retries` per kind.
+  - Full replay: recall 1.0, precision 0.923, fixes verified 0.688 / 0.846, false verifies 0, honesty 0, expectation match 0.966 (0.897 without `same_as`). Re-recording cost 13 requests; the one Deque diagnosis run cost 22.
+  - Supabase usage snapshot in DEPLOY.md §8.
+- Next: Milestone 7; confirm the keepalive timer's CPU spikes in the OCI console.
 - Known issues / open questions:
-  - Flash-Lite as Fix Author sometimes declines fixable work (W3C BAD: removing 14 `onfocus="blur()"` handlers, which fixture 06 shows it can do). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
+  - Flash-Lite as Fix Author: real-site results swing between runs (Deque Mars: 0 verified in the prod example, 3 in a local re-run). Broad clusters still fail all-or-nothing verification (a fix that clears 14 of 15 elements but adds one new violation is rejected, as it should be), and contrast/CSS drafts fail validation more often. Declines of fixable kinds now get one call on the next model, but no eval run has exercised it yet (`decline_retries` is empty), so whether it helps, `region` included, is unproven. As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
   - The gate skips id-style `#selectors` and URLs inside text; class selectors (`.ada-compliant`) in prose are still scanned.
   - The request budget counts logical calls (including validation retries) but not LiteLLM's internal HTTP retries; real runs use `LLM_NUM_RETRIES=0`.
-  - Fixture 05 has fix expectations but no recorded cassettes. The mini-site's crawl-planner cassette no longer matches its request, so dev examples are fixtures 01/03/04 only.
-  - Fix quality (seen in the UI): wrapping a field in a `<label>` that repeats text already shown nearby (fixture 01 "Topic") verifies, because no check looks for duplicated visible text.
+  - Dev examples (`seed_examples.sh`) are fixtures 01/03/04 only. Fixture 05 still misses one expectation for real: `f05-no-main-region` (the `<main>` fix needs a human).
   - The signed-in dashboard is not covered by automated tests (a Supabase session cannot be minted safely in tests); it was checked by hand for Milestone 5.
   - Hot reload in Docker uses webpack polling (~2–4 s); Turbopack does not reload through the Windows bind mount. ESLint is pinned to 9 (deprecated upstream) and TypeScript to 5.9 until `eslint-config-next`/`openapi-typescript` support newer.
   - `scripts/e2e_web.sh` and `scripts/seed_examples.sh` write to the Supabase project in `.env` (like `dod_m4.sh`).
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
-  - Free-tier limits and the idle-reclaim risk of the Oracle VM are in docs/DECISIONS.md (Milestone 6) and docs/DEPLOY.md. Still to record: Supabase DB/Storage quotas.
+  - Free-tier limits and the idle-reclaim risk of the Oracle VM are in docs/DECISIONS.md (Milestone 6) and docs/DEPLOY.md. Supabase usage: dated snapshot in DEPLOY.md §8 (limits not recorded).
   - test-db outlives a test run: API/worker tests use unique URLs and the worker e2e test fails other tests' leftover queued/running rows first. `docker compose --profile db down` resets it.
   - Dev disk is nearly full (C: ~3 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)

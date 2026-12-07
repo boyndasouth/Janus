@@ -1,0 +1,12 @@
+{
+  "key": "892a9d921fe23397d18d1836b8535df1f09359a5eba0d21b7db5dc5ae434b3dc",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c4\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Add role='main' to the html element to establish a main landmark for the document.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"html\",\n          \"set\": {\n            \"role\": \"main\"\n          }\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c5\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Wrap the content div in a main element or change it to a main element to contain all page content within a landmark.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"div.content\",\n          \"after_html\": \"<main class=\\\"content\\\">\\n    <h1>City services</h1>\\n    <!-- SEEDED f05-heading-skip: h1 jumps straight to h4 -->\\n    <h4 id=\\\"skipped\\\">Trash pickup</h4>\\n    <p>Pickup schedules changed this month. To see the new schedule, <a id=\\\"cta-1\\\" href=\\\"#trash\\\">click here</a>.</p>\\n    <p>Permit applications are open. <a id=\\\"cta-2\\\" href=\\\"#permits\\\">Click here</a> to apply.</p>\\n    <p>Report a pothole: <a id=\\\"cta-3\\\" href=\\\"#potholes\\\">click here</a>.</p>\\n\\n    <!-- control: correctly nested h2 then h3 -->\\n    <h2>Parks</h2>\\n    <h3>Opening hours</h3>\\n    <p>Parks open at dawn. See the <a id=\\\"good-link\\\" href=\\\"#parks\\\">park opening hours</a>.</p>\\n  </main>\"\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 2660,
+  "completion_tokens": 442,
+  "recorded_at": "2026-12-07T06:37:05.978539Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c4] Document should have one main landmark\nWCAG none (best practice) | impact moderate | kinds: landmark-one-main\nAll"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "ffdd86bcdfb0a96f813a8d8c0179a26d3f56af352631f78b2af4498c6d614f6c",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"cannot_fix\": [], \"fixes\": [{\"attr_edits\": [{\"page_index\": 0, \"remove\": [], \"selector\": \"html\", \"set\": {\"lang\": \"en\"}}], \"cluster_id\": \"c1\", \"patch_type\": \"attr\", \"rationale\": \"Add the missing lang attribute to the root html element.\", \"html_edits\": []}, {\"attr_edits\": [], \"cluster_id\": \"c4\", \"patch_type\": \"html\", \"rationale\": \"Wrap the page content inside a main landmark.\", \"html_edits\": [{\"after_html\": \"<main><html></html></main>\", \"page_index\": 0, \"selector\": \"html\"}]}, {\"attr_edits\": [], \"cluster_id\": \"c3\", \"patch_type\": \"html\", \"rationale\": \"Change h4 to h2 to maintain a consistent heading level sequence.\", \"html_edits\": [{\"after_html\": \"<h2 id=\\\"skipped\\\">Trash pickup</h2>\", \"page_index\": 0, \"selector\": \"#skipped\"}]}, {\"attr_edits\": [], \"cluster_id\": \"c5\", \"patch_type\": \"html\", \"rationale\": \"Wrap the content div in a main landmark element to ensure all content is contained within landmarks.\", \"html_edits\": [{\"after_html\": \"<main class=\\\"content\\\">\\n    <h1>City services</h1>\\n    <!-- SEEDED f05-heading-skip: h1 jumps straight to h4 -->\\n    <h4 id=\\\"skipped\\\">Trash pickup</h4>\\n    <p>Pickup schedules changed this month. To see the new schedule, <a id=\\\"cta-1\\\" href=\\\"#trash\\\">click here</a>.</p>\\n    <p>Permit applications are open. <a id=\\\"cta-2\\\" href=\\\"#permits\\\">Click here</a> to apply.</p>\\n    <p>Report a pothole: <a id=\\\"cta-3\\\" href=\\\"#potholes\\\">click here</a>.</p>\\n\\n    <!-- control: correctly nested h2 then h3 -->\\n    <h2>Parks</h2>\\n    <h3>Opening hours</h3>\\n    <p>Parks open at dawn. See the <a id=\\\"good-link\\\" href=\\\"#parks\\\">park opening hours</a>.</p>\\n  </main>\", \"page_index\": 0, \"selector\": \"div.content\"}]}]}",
+  "prompt_tokens": 3074,
+  "completion_tokens": 526,
+  "recorded_at": "2026-12-07T06:37:04.468325Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Missing page language attribute\nWCAG 3.1.1 | impact serious | kinds: html-has-lang\nAllowed patch_type: attr\nRoot "
+}

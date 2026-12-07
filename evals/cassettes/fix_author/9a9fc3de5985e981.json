@@ -1,0 +1,12 @@
+{
+  "key": "9a9fc3de5985e981e64abdec3007747dbd7b55d8b7fc0d36d5902369877599e2",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Add descriptive alt text to images using the suggested values from the Vision Inspector.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#no-alt\",\n          \"set\": {\n            \"alt\": \"Kayak\"\n          }\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"#filename-alt\",\n          \"set\": {\n            \"alt\": \"Lake\"\n          }\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"#generic-alt\",\n          \"set\": {\n            \"alt\": \"Team\"\n          }\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Replace the fake button div with a native button element to ensure keyboard accessibility and correct semantics.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#fake-button\",\n          \"after_html\": \"<button id=\\\"fake-button\\\" class=\\\"btn\\\" type=\\\"button\\\" onclick=\\\"document.getElementById('status').textContent = 'Booked'\\\">Book now</button>\"\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 3151,
+  "completion_tokens": 343,
+  "recorded_at": "2026-12-07T06:36:57.084098Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Images lack appropriate alternative text\nWCAG 1.1.1 | impact critical | kinds: image-alt, alt_missing, alt_not_de"
+}

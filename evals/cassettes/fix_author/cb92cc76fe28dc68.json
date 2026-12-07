@@ -1,0 +1,12 @@
+{
+  "key": "cb92cc76fe28dc687cf470ccd52e8fb23be22143cd41b9a228bedb268f7bd299",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Add an accessible label to the shopping cart link using aria-label.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#cart-link\",\n          \"set\": {\n            \"aria-label\": \"Shopping Cart\"\n          }\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Change the heading from h3 to h2 to maintain a proper hierarchical heading structure after the h1.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#hours\",\n          \"after_html\": \"<h2 id=\\\"hours\\\">Opening hours</h2>\"\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 2525,
+  "completion_tokens": 235,
+  "recorded_at": "2026-12-07T06:37:19.613993Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Links Missing Accessible Names\nWCAG 2.4.4, 4.1.2 | impact serious | kinds: link-name\nAllowed patch_type: html, at"
+}
