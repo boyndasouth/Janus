@@ -7,7 +7,7 @@ Production layout:
 - **Database and auth:** a separate Supabase project, `janus-prod`.
 - **Traces:** Langfuse Cloud.
 
-The reasons are in `docs/DECISIONS.md` (Milestone 6).
+The reasons are in `docs/DECISIONS.md` (section 7, "Hosting", and section 8 for the keepalive load).
 
 Steps marked **(owner)** happen in a web console and can't be scripted. Do them in order.
 
