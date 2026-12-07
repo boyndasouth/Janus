@@ -2,7 +2,7 @@
 
 Production layout:
 
-- **Backend:** one Oracle Cloud Always Free Ampere A1 VM (arm64, 2 OCPU / 12 GB) runs `compose.prod.yml`: Caddy (HTTPS), api, worker and Redis.
+- **Backend:** one Oracle Cloud Always Free Ampere A1 VM (arm64, 1 OCPU / 6 GB; up to 2 / 12 fits the Always Free allowance) runs `compose.prod.yml`: Caddy (HTTPS), api, worker and Redis.
 - **Frontend:** Vercel.
 - **Database and auth:** a separate Supabase project, `janus-prod`.
 - **Traces:** Langfuse Cloud.
