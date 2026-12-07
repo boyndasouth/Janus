@@ -136,7 +136,7 @@ The whole project runs on free tiers ($0 budget). Limits are as recorded on the 
 
 | Part | Service | Free tier used |
 |---|---|---|
-| Frontend | Next.js 16, TypeScript, Tailwind on **Vercel** | free plan |
+| Frontend | Next.js 16, TypeScript, Tailwind on **Vercel** | — (plan not recorded in this repo) |
 | API + worker | Python 3.12, FastAPI, arq, Playwright, CrewAI Flow, LiteLLM on an **Oracle Cloud** Ampere A1 VM | Always Free, 1 OCPU / 6 GB, behind Caddy |
 | Queue | **Redis** in a container on the VM (Upstash supported but not used in production) | — |
 | Database, auth, storage | **Supabase** (Postgres + RLS, GitHub OAuth, Storage) | Free; separate dev and prod projects |
