@@ -7,7 +7,11 @@ import pytest
 from playwright.async_api import Browser
 
 from janus.core.config import Settings
+from janus.models.crawl import RobotsRules
 from janus.tools.crawl import (
+    _origin,  # pyright: ignore[reportPrivateUsage]
+    _select,  # pyright: ignore[reportPrivateUsage]
+    _site_origins,  # pyright: ignore[reportPrivateUsage]
     crawl,
     group_patterns,
     normalize_url,
@@ -134,6 +138,90 @@ async def test_crawl_mini_site(
     assert reasons["https://other.example.org/x"] == "off_domain"
     assert reasons["/about.html"] == "duplicate"  # #team and ?utm_source variants collapse
     assert not any("mailto:" in s.url for s in result.skipped)
+
+
+def _rules(*disallow: str, status: str = "ok") -> RobotsRules:
+    return RobotsRules.model_validate(
+        {
+            "robots_url": "unused",
+            "status": status,
+            "rules": [{"allow": False, "pattern": p} for p in disallow],
+            "sitemaps": [],
+        }
+    )
+
+
+async def _public(host: str, port: int) -> list[str]:
+    return ["93.184.215.14"]
+
+
+@pytest.mark.parametrize(
+    ("url", "origin"),
+    [
+        ("https://Shop.Example.com/a?b=1", "https://shop.example.com"),
+        ("https://example.com:443/", "https://example.com"),
+        ("http://example.com:80/x", "http://example.com"),
+        ("http://example.com:8080/x", "http://example.com:8080"),
+    ],
+)
+def test_origin(url: str, origin: str) -> None:
+    assert _origin(url) == origin
+
+
+def test_site_origins_in_discovery_order_same_site_html_only() -> None:
+    discovered = [
+        ("https://www.example.com/a", "link"),
+        ("https://shop.example.com/cart", "link"),
+        ("https://other.org/x", "link"),  # another site
+        ("https://files.example.com/doc.pdf", "link"),  # not a page
+        ("http://www.example.com/b", "sitemap"),  # another scheme is another origin
+        ("https://shop.example.com/c", "sitemap"),
+        ("mailto:a@example.com", "link"),
+    ]
+    assert _site_origins(discovered, "https://www.example.com/") == [
+        "https://www.example.com",
+        "https://shop.example.com",
+        "http://www.example.com",
+    ]
+
+
+async def test_select_checks_each_url_against_its_own_hosts_robots(
+    tool_settings: Settings,
+) -> None:
+    start = _rules("/private/")
+    result = await _select(
+        start_url="https://www.example.com/",
+        final_url="https://www.example.com/",
+        robots=start,
+        robots_by_origin={
+            "https://www.example.com": start,
+            "https://shop.example.com": _rules("/"),  # blocks everything
+            "https://blog.example.com": _rules("/drafts/"),
+        },
+        discovered=[
+            ("https://www.example.com/private/x", "link"),
+            ("https://www.example.com/about", "link"),
+            ("https://shop.example.com/private-is-fine-here", "link"),
+            ("https://blog.example.com/drafts/1", "link"),
+            ("https://blog.example.com/private/ok", "link"),  # www's rule does not apply
+            ("https://news.example.com/today", "link"),  # past the cap: never read
+        ],
+        page_budget=5,
+        settings=tool_settings,
+        resolver=_public,
+    )
+    reasons = {s.url: s.reason for s in result.skipped}
+    assert reasons == {
+        "https://www.example.com/private/x": "robots",
+        "https://shop.example.com/private-is-fine-here": "robots",
+        "https://blog.example.com/drafts/1": "robots",
+        "https://news.example.com/today": "robots_unchecked",
+    }
+    assert [c.url for c in result.candidates] == [
+        "https://www.example.com/",
+        "https://www.example.com/about",
+        "https://blog.example.com/private/ok",
+    ]
 
 
 def _recording_client(paths: list[str]) -> httpx.AsyncClient:

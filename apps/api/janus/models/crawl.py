@@ -6,7 +6,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-SkipReason = Literal["robots", "off_domain", "ssrf", "non_html", "duplicate", "over_limit"]
+SkipReason = Literal[
+    "robots",
+    "robots_unchecked",  # on a host past CRAWL_MAX_ROBOTS_ORIGINS: its robots.txt was not read
+    "off_domain",
+    "ssrf",
+    "non_html",
+    "duplicate",
+    "over_limit",
+]
 
 
 class RobotsRule(BaseModel):
