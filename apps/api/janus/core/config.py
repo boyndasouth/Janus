@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     """Navigation is done when this fires; slow subresources then get only the settle time."""
     nav_settle_ms: int = 1_500
     """After navigation, wait up to this long for the load event (returns early if it fires)."""
+    nav_idle_ms: int = 2_500
+    """Then up to this long for fetch/XHR/script requests to finish (single-page apps loading
+    their data; images, beacons and media are ignored); 0 turns the wait off."""
+    nav_idle_quiet_ms: int = 100
+    """...with none started or ended for this long (a chained fetch starts right away)."""
+    nav_dom_quiet_ms: int = 300
+    nav_dom_quiet_max_ms: int = 2_000
+    """Then until no node or text changed for NAV_DOM_QUIET_MS (counted from document start),
+    at most NAV_DOM_QUIET_MAX_MS (late rendering); 0 turns the wait off."""
     nav_retries: int = 1
     """Extra navigation attempts after a timeout."""
     http_timeout_s: float = 10.0

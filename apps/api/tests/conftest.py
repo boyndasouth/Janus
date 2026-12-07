@@ -37,6 +37,8 @@ class _QuietHandler(SimpleHTTPRequestHandler):
     - `/__stall?key=<k>&stall=2,3&ms=<n>`: a small HTML page; the listed request numbers for
       key k (counted from 1) wait n ms first, for navigation-timeout tests
     - `/__slow-image?key=<k>&ms=<n>`: a page whose only image takes n ms (load event late)
+    - `/__spa?key=<k>&ms=<n>`: an app shell that fetches for n ms, then renders a form
+    - `/__busy?mode=text|attr|beacon`: a page busy forever (nodes, a style, image beacons)
     """
 
     def do_GET(self) -> None:
@@ -57,6 +59,31 @@ class _QuietHandler(SimpleHTTPRequestHandler):
             self._html(
                 "<title>Slow image</title><main><h1>Slow image</h1>"
                 f'<img src="/__stall?key={key}&stall=1&ms={ms}" alt="Slow"></main>'
+            )
+            return
+        if parts.path == "/__spa":
+            # a single-page app shell: fetches its data (slow), then renders a form
+            key, ms = query.get("key", [""])[0], query.get("ms", ["0"])[0]
+            self._html(
+                "<title>App</title><main id='app'>Loading…</main><script>"
+                f"fetch('/__stall?key={key}&stall=1&ms={ms}').then(() => {{"
+                "document.getElementById('app').innerHTML ="
+                ' \'<h1>App</h1><form><input id="late" type="text"></form>\'; });'
+                "</script>"
+            )
+            return
+        if parts.path == "/__busy":
+            # every 100 ms forever: `text` adds a node, `attr` restyles (a carousel),
+            # `beacon` requests a tracking image (analytics)
+            step = {
+                "text": "m.append(document.createTextNode('.'))",
+                "attr": "m.style.opacity = String(Math.random())",
+                "beacon": "new Image().src = '/__stall?key=beacon-' + Math.random()",
+            }[query.get("mode", ["text"])[0]]
+            self._html(
+                "<title>Busy</title><main id='m'><h1>Busy</h1></main><script>"
+                f"const m = document.getElementById('m'); setInterval(() => {step}, 100);"
+                "</script>"
             )
             return
         if parts.path == "/__redirect":
