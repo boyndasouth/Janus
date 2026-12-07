@@ -114,6 +114,11 @@ LABEL_HINT = (
     "of that text element), point aria-labelledby at it, or wrap the control in a <label> only "
     "when no visible text is beside it; never insert a sibling element"
 )
+ARIA_LABEL_HAS_TEXT = (
+    "aria-label repeats text already shown beside the control ({text!r} in {source}); "
+    + LABEL_HINT
+    + "; keep aria-label for controls with no visible text"
+)
 DUPLICATE_LABEL = (
     "the label repeats visible text that stays on the page ({text!r} in {source}), so it would "
     'show twice; turn {source} into <label for="id"> instead of wrapping the control'
@@ -443,7 +448,7 @@ def _check_draft(draft: FixDraft, ctx: ClusterFixContext, limits: FixContext) ->
             errors += _check_attr_edit(edit, ctx, limits.max_diff_chars)
     if draft.patch_type == "css" and draft.css:
         errors += _check_css(draft.css, ctx, limits.max_css_chars)
-    return errors + _duplicate_labels(draft, ctx, seen)
+    return errors + _duplicate_labels(draft, ctx, seen) + _aria_label_has_text(draft, ctx)
 
 
 def label_key(text: str) -> str:
@@ -469,6 +474,25 @@ def _duplicate_labels(
         for src in snap.label_sources:
             if (edit.page_index, src.selector) not in edited and added[label_key(src.text)]:
                 errors.append(DUPLICATE_LABEL.format(text=src.text, source=src.selector))
+    return errors
+
+
+def _aria_label_has_text(draft: FixDraft, ctx: ClusterFixContext) -> list[str]:
+    """aria-label on a form control that copies text already visible beside it: that text
+    should become the control's <label for>. Only text that is shown on the page counts (never
+    placeholder or title), and only when the aria-label contains it, so an aria-label beside
+    unrelated help text, or on a control with no visible text, is still allowed."""
+    errors: list[str] = []
+    for edit in draft.attr_edits:
+        name = next((v for k, v in edit.set.items() if k.lower() == "aria-label"), None)
+        snap = ctx.snapshots.get((edit.page_index, edit.selector))
+        if name is None or snap is None or not snap.label_sources:
+            continue
+        for src in snap.label_sources:
+            key = label_key(src.text)
+            if key and key in label_key(name):
+                errors.append(ARIA_LABEL_HAS_TEXT.format(text=src.text, source=src.selector))
+                break
     return errors
 
 

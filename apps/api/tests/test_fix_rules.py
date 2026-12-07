@@ -153,6 +153,37 @@ def test_aria_labelledby_attr_fix_is_valid() -> None:
     assert validate_output(out, ctx) == []
 
 
+@pytest.mark.parametrize("name", ["Email", "email:", "Your email address"])
+def test_aria_label_that_repeats_visible_text_beside_the_control_is_rejected(name: str) -> None:
+    ctx = hint_context(email_with_hint())
+    errors = errors_for(fix("attr", **attr("#email", set={"aria-label": name})), ctx)
+    assert "aria-label repeats text already shown beside the control" in errors
+    assert HINT_SEL in errors and '<label for="id">' in errors
+
+
+def test_aria_label_on_a_control_without_visible_text_is_valid() -> None:
+    ctx = context(snap("#email", EMAIL, context="Contact details"))
+    out = fix("attr", **attr("#email", set={"aria-label": "Email"}))
+    assert validate_output(out, ctx) == []
+
+
+def test_aria_label_beside_unrelated_help_text_is_valid() -> None:
+    help_html = '<span class="hint">Format: name@example.org</span>'
+    snapshot = snap(
+        "#email", EMAIL,
+        label_sources=[LabelSource(selector=HINT_SEL, text="Format: name@example.org",
+                                   outer_html=help_html)],
+    )  # fmt: skip
+    out = fix("attr", **attr("#email", set={"aria-label": "Email"}))
+    assert validate_output(out, hint_context(snapshot)) == []
+
+
+def test_aria_labelledby_to_the_visible_text_is_valid() -> None:
+    ctx = hint_context(email_with_hint())
+    out = fix("attr", **attr("#email", set={"aria-labelledby": "email-hint"}))
+    assert validate_output(out, ctx) == []
+
+
 def test_sibling_label_insertion_is_rejected_with_hint() -> None:
     ctx = context(snap("#email", EMAIL))
     after = '<label for="email">Email</label><input id="email" type="email">'

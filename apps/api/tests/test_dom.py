@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from playwright.async_api import Browser
 
+from janus.agents.fix_author import editable_snapshots
+from janus.agents.fix_rules import ClusterFixContext, FixContext, validate_output
 from janus.core.config import Settings
+from janus.models.remediation import FixAuthorOutput
 from janus.tools.browser import open_page
 from janus.tools.dom import element_snapshots
 
@@ -80,3 +83,32 @@ async def test_label_sources_beside_form_controls(
     assert by_sel["#age"].label_sources == []  # the paragraph is not beside the input
     assert by_sel["#email8"].label_sources == []  # its <label for> already names it
     assert by_sel["#save"].label_sources == []  # not a form control
+
+
+async def test_fixture08_aria_label_only_where_no_visible_text_is_beside(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    """The Fix Author's aria-label on #city / postcode copies the visible hint beside them
+    (Flash-Lite did this): rejected, with the <label for> hint. #age has no text beside it,
+    so aria-label stays allowed there."""
+    url = f"{fixture_base_url}/08-label-duplicates.html"
+    postcode = 'input[name="postcode"]'
+    async with open_page(url, browser=browser, settings=tool_settings) as session:
+        snaps = await element_snapshots(
+            session.page, 0, ["#city", postcode, "#age"], settings=tool_settings
+        )
+    cluster = ClusterFixContext(
+        cluster_id="c1", patch_types=frozenset({"attr", "html"}),
+        snapshots=editable_snapshots(snaps),
+    )  # fmt: skip
+    ctx = FixContext(clusters={"c1": cluster}, max_diff_chars=600, max_css_chars=800)
+
+    def named(selector: str, name: str) -> FixAuthorOutput:
+        edit = {"page_index": 0, "selector": selector, "set": {"aria-label": name}}
+        draft = {"cluster_id": "c1", "patch_type": "attr", "rationale": "r", "attr_edits": [edit]}
+        return FixAuthorOutput.model_validate({"fixes": [draft]})
+
+    for selector, name in (("#city", "City"), (postcode, "Postcode")):
+        errors = " | ".join(validate_output(named(selector, name), ctx))
+        assert "aria-label repeats text already shown beside the control" in errors, selector
+    assert validate_output(named("#age", "Age"), ctx) == []

@@ -404,6 +404,7 @@ async def test_fix_author_prompt_and_validation_retry() -> None:
     assert "Never insert a <label> next to the control" in first["messages"][0]["content"] + prompt
     assert "Answer with one JSON object and nothing after it." in prompt
     assert "braces are ordinary characters" in prompt
+    assert "Never copy the visible text beside a form control into aria-label" in prompt
     assert (
         "Never wrap the control in a <label> that repeats text"
         in first["messages"][0]["content"] + prompt

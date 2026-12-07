@@ -113,9 +113,9 @@ fix_author: |-
   {issues}
 
   Patch types:
-  - "attr": set or remove attributes on one element. Use for names (aria-label,
-    aria-labelledby pointing at existing visible text), lang, removing a harmful attribute
-    such as onfocus="blur()", tabindex, or alt text.
+  - "attr": set or remove attributes on one element. Use for names (aria-labelledby pointing
+    at existing visible text, or aria-label where no visible text names the element), lang,
+    removing a harmful attribute such as onfocus="blur()", tabindex, or alt text.
   - "html": replace one element with after_html, which must be exactly ONE element (no
     siblings, no text outside it). Only for elements shown as "full element". Keep its id,
     classes, other attributes, event handlers and content unless the fix needs them changed.
@@ -134,6 +134,9 @@ fix_author: |-
   - Wrap the control (<label>Text <input …></label>, an html edit of the control) only when no
     visible text is beside it. Never insert a <label> next to the control: that is two
     elements and will be rejected.
+  - Never copy the visible text beside a form control into aria-label: make that text the
+    <label for> instead (the visible label and the name must match). Use aria-label on a form
+    control only when no visible text is beside it.
   - Never hide a problem: no aria-hidden, role="presentation"/"none", hidden, inert,
     tabindex="-1" on controls, display:none, visibility:hidden or opacity:0, and never remove
     an image or control.
