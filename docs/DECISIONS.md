@@ -169,8 +169,8 @@ loop inside one `remediate` step.
   re-run after a patch. When the LLM missed fixture 01's placeholder label, the check moved
   into code.
 - **What we'd change:** CSS background images and `<canvas>` are not inspected; `/index.html`
-  and `/` count as two URLs; SPEC's Day 7 edge-case hardening (huge pages, SPAs, cookie
-  banners) was not done, because Milestone 7 added no product features.
+  and `/` count as two URLs. SPEC's Day 7 edge-case hardening (huge pages, SPAs, cookie
+  banners) was done after Milestone 7; see "Edge-case hardening" below.
 
 ### Aria snapshot API _(M1, 2026-12-01)_
 - **Aria snapshot API.** `page.accessibility` no longer exists. Playwright 1.65 exposes
@@ -262,6 +262,52 @@ loop inside one `remediate` step.
     status becomes `partial`. The output never says "no issues found" for a page that wasn't
     checked. If only some collectors fail, the page is still audited and the failures are
     listed under `tool_errors`.
+
+### Edge-case hardening: huge pages, late-rendering apps, cookie banners _(2026-12-07)_
+Measured first, on a synthetic 0.8 MB page (4,000 table rows) on the dev machine: axe 23 s,
+aria snapshot 14 s, keyboard walk 58 s for 60 Tabs, images 10 s, against a 300 s scan budget.
+- **Huge pages.**
+  - `sel()` (`tools/dom_js.py`) was quadratic: for each ancestor it filtered all of the
+    parent's children, so every cell of a 4,000-row table walked 4,000 siblings. Sibling
+    positions and id lookups are now cached per `page.evaluate` call; output is identical
+    (a test compares about 450 selectors with the old builder), so recorded prompts and
+    cassettes are unaffected. The keyboard walk's element scan: 21.9 s to 5.7 s. The focus
+    listener outlives one call, so it calls `resetSel()` on each event.
+  - Each check on a page has a time limit (`TOOL_TIMEOUT_S`, 60 s): `page.evaluate` has no
+    timeout of its own, so axe on a huge DOM could hold a page until the scan budget ran out.
+    A slow check now fails alone as `check_timeout`; the page's other checks still run.
+  - The keyboard walk stops tabbing after `KEYBOARD_WALK_MAX_S` (40 s) and keeps its stops
+    (`ended_by: time_limit`): about 0.4 s per Tab goes to the two focus screenshots on a big
+    page, and a partial walk beats none.
+  - Not done: capping axe nodes per rule. Detection already keeps at most `MAX_SELECTORS`
+    per finding with the full count, the raw result is never stored, and capping inside
+    `run_axe` would let the Verifier miss a target or a new violation (a false verify).
+- **Late-rendering single-page apps.** After the load wait, `open_page` waits (bounded,
+  never raising) for fetch/XHR/script requests to finish (`NAV_IDLE_MS` 2.5 s, none started or
+  ended for `NAV_IDLE_QUIET_MS` 100 ms), then for nodes or text to stop changing
+  (`NAV_DOM_QUIET_MS` 300 ms, at most `NAV_DOM_QUIET_MAX_MS` 2 s), watched by an init script
+  from document start. `PageSession.render_settled` says whether both went quiet.
+  - Alternative tried first: Playwright's `networkidle`. It costs 0.5 s on every static
+    page, and analytics beacons keep real sites from ever reaching it, so most loads would
+    wait out the cap; the suite went from 291 s to 710 s. Tracking only requests that can
+    change the page: 0.28 s per static load, and the suite took 448 s.
+  - Style-only changes (carousels) are ignored by the DOM wait. A render started by a plain
+    timer with no request is still missed.
+  - Race found by a flaky test: a request made during parsing can be reported just after
+    navigation returns, so the quiet time counts from the start of the wait.
+- **Cookie banners** (owner's choice: audit, then hide). axe and the accessibility tree audit
+  a banner as it is. The keyboard walk and image screenshots run with a banner from a known
+  platform (`tools/consent.py`: OneTrust, Cookiebot, Didomi, Usercentrics and others, matched
+  by root element) hidden by injected CSS, then shown again, so later checks on the same page
+  see it; the Verifier's keyboard walk does the same. Nothing is clicked and no consent is
+  given. The page records the platform and the report adds a "check the cookie banner by
+  keyboard and screen reader" checklist item.
+  - Why: a modal consent dialog keeps focus until a choice is made, which the walk reported
+    as a focus trap, and it covers the screenshots.
+  - Alternatives: flag only (results near the banner stay misleading); click "Reject" (the
+    most realistic page, but JanusBot would click buttons, against the /bot page).
+  - Home-made banners are audited as-is: guessing could hide real content. The platform
+    selectors are best effort, checked against a fixture only.
 
 ### Placeholder-only labels detected in code _(pre-M3 fixes, 2026-12-02)_
 - **Placeholder-only labels are detected deterministically.**

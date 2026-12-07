@@ -105,7 +105,8 @@ These vary from run to run. On Deque Mars the production run verified 0 fixes; a
 - **Declined-fix retry is unproven:** fixable issues the Fix Author declines get one call on the next model, but no eval run has triggered it yet.
 - **Hosting:** the backend is one Oracle Always Free VM. Oracle can reclaim idle instances; an hourly low-priority CPU burst is a mitigation, not a guarantee ([DEPLOY.md §9](docs/DEPLOY.md#9-idle-reclaim-protection)).
 - **The signed-in dashboard has no automated test** (a Supabase session can't be minted safely in tests); it was checked by hand.
-- Not inspected: CSS background images and `<canvas>`. Not hardened yet: very large pages, single-page apps that render late, cookie banners.
+- Not inspected: CSS background images and `<canvas>`.
+- **Edge cases are bounded, not solved.** On very large pages a check can hit its time limit and the keyboard walk can stop early (both show in the scan's live timeline). Apps that render after a timer with no network request may be audited before they render. Cookie banners from known consent platforms are audited, then hidden for the keyboard walk and screenshots; home-made banners are audited like any other content.
 
 ## Run it locally
 
