@@ -1,25 +1,158 @@
 # Janus
 
-An accessibility remediation crew. It audits a live website, writes source-level fixes, **re-tests every fix in a real browser**, and reports honestly on what still needs a human.
+An accessibility remediation crew: a multi-agent system that audits a live website, writes code fixes, **proves each fix works by re-testing it in a real browser**, and reports honestly on what still needs a human.
 
-> Status: Milestone 1 of 7. The deterministic detection tools work. Agents, API and UI are still to come. See [SPEC.md](SPEC.md).
+**Try it:** https://janus-liard.vercel.app · **How it is measured:** [/how-it-works](https://janus-liard.vercel.app/how-it-works) · [![ci](https://github.com/boyndasouth/Janus/actions/workflows/ci.yml/badge.svg)](https://github.com/boyndasouth/Janus/actions/workflows/ci.yml)
 
-Janus never claims a site is compliant. Automated checks catch only part of accessibility problems, so every report also lists what still needs manual review.
+![A finished scan: the agent graph, the step timeline, an automated score of 31 before and 96 after, and the issues with their verdicts](docs/screenshots/live-scan.png)
 
-## Try the detection tools (Docker only)
+_A scan of one seeded fixture page (local run). Real sites score much lower and need a human for more of their issues; see [Results](#results)._
 
-```bash
-docker compose up -d --build fixtures
-docker compose run --rm api uv run python -m janus.cli raw http://fixtures:8080/03-focus-trap-modal.html
-docker compose run --rm api uv run pytest
+## What it does
+
+1. **Audits** up to 5 pages of a public site (15 when signed in) with axe-core, a keyboard walk, the browser's accessibility tree and an image check.
+2. **Writes fixes at the source:** small HTML, attribute and CSS patches you can review as a diff. No overlay, no runtime widget.
+3. **Verifies every fix** by applying it to a fresh copy of the page in headless Chromium and re-running the same checks. A fix that leaves the problem, moves it, or causes any new violation is rejected.
+4. **Reports honestly.** Every report lists what automated testing can't verify. A code gate blocks words like "compliant", "fully accessible" and "ADA certified" from any report.
+
+Janus never says a site meets a standard. Automated checks find only some barriers; the "Needs a human" tab lists the rest.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  user([Visitor's browser]) --> web["Next.js app<br/>(Vercel)"]
+  user -- "POST /api/scans, SSE" --> caddy
+
+  subgraph vm["Oracle Cloud A1 VM (Always Free, arm64) · compose.prod.yml"]
+    caddy["Caddy<br/>HTTPS"] --> api["FastAPI<br/>auth, SSRF check,<br/>rate limits, cache"]
+    api -- enqueue --> redis[("Redis<br/>arq queue,<br/>rate limits")]
+    redis --> worker["arq worker<br/>Playwright + Chromium"]
+  end
+
+  web -- "server-side reads" --> caddy
+
+  subgraph flow["ScanFlow (CrewAI Flow, typed state) in the worker"]
+    direction LR
+    plan[Crawl plan] --> detect["Detect per page<br/>axe + aria · keyboard · images"]
+    detect --> cluster[Auditor clusters] --> triage[Triage Lead]
+    triage --> author[Fix Author] --> verify{"Verifier<br/>re-test in browser"}
+    verify -- "retry (max 2)" --> author
+    verify --> audit[Combined re-audit] --> report[Reporter] --> critic[Honesty Critic + gate]
+  end
+
+  worker --> flow
+  worker --> sb[("Supabase<br/>Postgres, Storage, Auth")]
+  api --> sb
+  flow -. "LLM calls" .-> llm["LiteLLM router<br/>Gemini → Groq → OpenRouter"]
+  flow -. "OTLP spans (no content)" .-> lf["Langfuse"]
 ```
 
-## Layout
+- The API never runs a browser; it validates the URL, applies limits and enqueues. The worker runs one scan at a time and writes every step to Postgres, which the browser streams over SSE.
+- Example scans and share links (`/r/<slug>`) read from the same API; GitHub sign-in uses Supabase Auth.
+- Deployment steps: [docs/DEPLOY.md](docs/DEPLOY.md).
 
-| Path | What |
-|---|---|
-| `apps/api/janus/tools/` | Deterministic tools: `axe`, `keyboard`, `aria`, `crawl`, `robots`, `browser` |
-| `apps/api/janus/core/` | Config, SSRF defenses, event emission |
-| `fixtures/` | Seeded inaccessible pages + `expected.yaml` |
-| `supabase/migrations/` | Postgres schema + RLS |
-| `docs/DECISIONS.md` | Versions, deviations from the spec, trade-offs |
+## How it works
+
+**A Flow with deterministic detection and LLM judgment.** A CrewAI Flow runs fixed steps in code, so every detection tool runs on every page. Detection is deterministic: axe-core rules, a keyboard walk (focus order, traps, focus removed by script, focus-ring pixel diff), the aria snapshot and a placeholder-label check. LLMs do the judgment work: they group findings into issues, judge *candidate* findings (they may dismiss candidates, never violations), describe images, write fixes and draft the report. WCAG success criteria, impact and the score are computed by code, so no model invents a criterion. ([DECISIONS §1–2](docs/DECISIONS.md#1-orchestration-a-crewai-flow-not-one-crew))
+
+**Fixes are constrained before they are tested.** Code decides which issues a model may try to fix at all (focus traps, captions and `<head>` rules go straight to a human). Validators then reject fixes that touch elements the model wasn't shown, hide content, add ARIA where a native element exists, exceed a minimal diff, or invent alt text the Vision Inspector didn't suggest.
+
+**The Verifier.** Each fix is applied on a fresh, SSRF-guarded page load and the same checks run again, matching findings by DOM element identity rather than by selector. A fix is **rejected** if the targeted finding remains, if the same rule starts failing on other elements (the problem moved), or if any new violation appears. Anything a check can't decide (axe "needs review", alt text accuracy, judgment calls) is marked **needs a human**, never verified. After the loop, all verified fixes are applied together and re-audited; a fix that fails there is downgraded. The final score comes from that re-audit. ([DECISIONS §3](docs/DECISIONS.md#3-fixing-and-verifying))
+
+**Honesty critic and banned-phrase gate.** The report is assembled by code. The model writes only claims, each citing evidence, issue or fix ids; validators reject unknown ids, numbers that aren't in the scan data and banned phrases. A Honesty Critic reviews once and the Reporter may revise once. A final gate scans every string in the report; if AI text fails, a template report is published instead. Errors shown to visitors are a code and a plain message, never exception text. ([DECISIONS §4](docs/DECISIONS.md#4-honesty-the-critic-and-the-banned-phrase-gate))
+
+**Budgets and safety.** A request budget per scan (40), token and time budgets, per-provider daily-quota tracking with fallback to the next free provider, SSRF checks at the API, in the worker and on every browser request and redirect, per-IP and per-user rate limits that fail closed, and a 24-hour URL cache.
+
+## Results
+
+From [`evals/results/latest.json`](evals/results/latest.json): a full eval run on 2026-12-07, **replayed** from recorded model replies (Gemini 3.5 Flash-Lite; 70 replayed requests, no live calls), over 8 seeded fixture pages plus a 2-page mini-site.
+
+| Metric | Value | What it counts |
+|---|---|---|
+| Detection recall | 1.0 | seeded issues found / all seeded issues |
+| Detection precision | 0.923 | correct findings / all findings on labelled pages (2 false positives remain) |
+| Fixes verified, all attempts | 0.688 (11 of 16) | includes alt text and judgment issues, which by design always end with a human |
+| Fixes verified, verifiable attempts | 0.846 | excludes those; the 0.70 target applies here |
+| False verifies | 0.0 | verified fixes that failed the combined re-audit |
+| Honesty violations | 0 | banned phrases or unsupported claims in published reports |
+| Expectation match | 0.966 (0.897 under the old grading) | each seeded issue ended as `expected.yaml` says |
+
+What these numbers do and don't mean:
+
+- **The fixtures are not a held-out test.** They were written for this project and used while tuning the prompts and validators, so the scores show the system works on known cases, not how it does on unseen sites.
+- **The expectation-match rise from 0.897 to 0.966 is a grading change, not a model improvement.** Two seeds report the same problem as another seed; when the Triage Lead merges them into one issue, they are now graded by the seed they duplicate (`fix.same_as`). Both numbers are published. Every other metric is unaffected.
+- **Replay means repeatable, not representative.** The replayed run reproduces one set of real replies exactly. Real runs of the same model vary.
+- CI replays three fixtures (smoke) on every code push and pull request, and fails on any honesty violation, any false verify, an unmatched expectation, or a verifiable fix rate under 0.70.
+
+**Real sites (dated snapshots from single runs, 3 pages each, production, 2026-12-07):**
+
+| Site | Score before → after | Fixes verified | Needs a human |
+|---|---|---|---|
+| [W3C BAD "before" demo](https://janus-liard.vercel.app/r/c9YYnd3Pl65H) | 16 → 26 | 2 (page language, focus removed by script) | 6 |
+| [UW Accessible University "before"](https://janus-liard.vercel.app/r/H76Vpf9hUioK) | 64 → 72 | 2 | 6 |
+| [Deque University Mars demo](https://janus-liard.vercel.app/r/nsYTenXpX7v5) | 59 → no verified fixes | 0 | 4 |
+
+These vary from run to run. On Deque Mars the production run verified 0 fixes; a later local run of the same site verified 3 (61 → 74). The score is out of 100 from automated checks only; a higher score is not a statement that a site meets any standard.
+
+## Known limitations
+
+- **Fixtures were used for tuning**, so the eval numbers above are not an independent test.
+- **Broad clusters fail all-or-nothing.** A fix that clears 14 of 15 elements but adds one new violation is rejected (correctly), so large issues often end with a human.
+- **Contrast and CSS fixes** fail validation more often than markup fixes.
+- **`f05-no-main-region`** (adding a `<main>` landmark) is a real miss: it is expected to verify and ends with a human.
+- **Model variance:** Gemini Flash-Lite as Fix Author swings between runs (Deque Mars: 0 vs 3 verified fixes). The Honesty Critic catches wording and numbers through code checks, but it is lenient on meaning.
+- **Declined-fix retry is unproven:** fixable issues the Fix Author declines get one call on the next model, but no eval run has triggered it yet.
+- **Hosting:** the backend is one Oracle Always Free VM. Oracle can reclaim idle instances; an hourly low-priority CPU burst is a mitigation, not a guarantee ([DEPLOY.md §9](docs/DEPLOY.md#9-idle-reclaim-protection)).
+- **The signed-in dashboard has no automated test** (a Supabase session can't be minted safely in tests); it was checked by hand.
+- Not inspected: CSS background images and `<canvas>`. Not hardened yet: very large pages, single-page apps that render late, cookie banners.
+
+## Run it locally
+
+Everything runs in Docker Compose (developed on Windows).
+
+```bash
+git clone https://github.com/boyndasouth/Janus.git && cd Janus
+cp .env.example .env        # every value has a default; see the comments
+
+# Deterministic tools on a seeded page: no keys, no LLM
+docker compose up -d --build fixtures
+docker compose run --rm api uv run python -m janus.cli raw http://fixtures:8080/03-focus-trap-modal.html
+
+# Tests and smoke evals replay recorded LLM replies: no API keys needed
+docker compose run --rm api uv run pytest
+docker compose run --rm api uv run python /evals/run_evals.py --smoke --out /tmp/smoke.json
+```
+
+`--out` keeps the smoke run from overwriting the published `evals/results/latest.json`. Database and Redis tests are skipped unless `TEST_DATABASE_URL` / `TEST_REDIS_URL` are set (see [CLAUDE.md](CLAUDE.md#commands)).
+
+A full scan (`janus.cli scan <url>`) or the web app (`docker compose up --build`, then http://localhost:3000) needs at least one LLM key (`GEMINI_API_KEY`, `GROQ_API_KEY` or `OPENROUTER_API_KEY`); the web app and API also need a Supabase project (`DATABASE_URL`, `SUPABASE_*`). Without any key, `scan --no-llm` still runs detection and the template report.
+
+**Deploy it:** [docs/DEPLOY.md](docs/DEPLOY.md) (Oracle VM with Caddy, Vercel, Supabase, Langfuse).
+
+## Stack and free tiers
+
+The whole project runs on free tiers ($0 budget). Limits are as recorded on the dates in [DECISIONS.md, Appendix B](docs/DECISIONS.md#appendix-b-free-tier-limits-dated); they change.
+
+| Part | Service | Free tier used |
+|---|---|---|
+| Frontend | Next.js 16, TypeScript, Tailwind on **Vercel** | free plan |
+| API + worker | Python 3.12, FastAPI, arq, Playwright, CrewAI Flow, LiteLLM on an **Oracle Cloud** Ampere A1 VM | Always Free, 1 OCPU / 6 GB, behind Caddy |
+| Queue | **Redis** in a container on the VM (Upstash supported but not used in production) | — |
+| Database, auth, storage | **Supabase** (Postgres + RLS, GitHub OAuth, Storage) | Free; separate dev and prod projects |
+| LLMs | **Gemini** 3.5 Flash-Lite (primary), **Groq**, **OpenRouter** (fallbacks) | Free API tiers; per-provider daily quotas tracked |
+| Traces | **Langfuse** over OpenTelemetry | Hobby, 50k units/month |
+| CI | **GitHub Actions** | lint, types, tests, smoke evals, secret scan |
+
+## Observability
+
+Each scan is one Langfuse trace: flow steps, tools, agents and LLM generations with tokens and cost. Prompts, replies, page content, URLs and user ids are never sent (an attribute allowlist enforces it). Traces are private; here is one from a fixture scan:
+
+![A Langfuse trace tree: scan → steps → agents → LLM generations](docs/screenshots/langfuse-trace.png)
+
+## More
+
+- [docs/DECISIONS.md](docs/DECISIONS.md): every design decision, the alternatives, and what we'd change.
+- [SPEC.md](SPEC.md): the original product and technical spec.
+- [docs/DEMO.md](docs/DEMO.md): a 90-second walkthrough.
+- License: [MIT](LICENSE).
