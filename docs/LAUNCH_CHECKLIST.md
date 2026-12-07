@@ -38,6 +38,8 @@ security checks come last on purpose, right before the repo becomes public.
 - [ ] Run the `keepalive` workflow once by hand and check it passes.
 
 ## 4. Production checks
+- [ ] On the VM, set `USER_AGENT=JanusBot/0.1 (+https://janus-liard.vercel.app/bot)` in
+      `.env.prod` (it still points at `/how-it-works`), redeploy, and open `/bot` on Vercel.
 - [ ] Phone walkthrough of the live site (the Milestone 6 DoD item still open).
 - [ ] OCI console: the instance's CPU chart shows the hourly keepalive bursts
       ([DEPLOY.md §9](DEPLOY.md#9-idle-reclaim-protection)).
