@@ -651,8 +651,16 @@ fallback, because those are the keys available. The provider list stays env-driv
   it (robots.txt cached per origin, so a redirect to another host reads that host's file); a
   disallowed start or redirect target ends the crawl with no pages selected and no request to
   it. Alternative considered: resolve redirects first, then check — rejected, it still
-  requests the disallowed target. Still open: discovered pages on another subdomain of the
-  same registrable domain are checked against the start host's robots.txt, not their own.
+  requests the disallowed target.
+- **Each page follows its own host's robots.txt** _(2026-12-07)_. Discovered pages used to be
+  checked against the start host's file, so `shop.example.com` pages were judged by
+  `www.example.com`'s rules. Now every discovered same-site page is checked against the file
+  for its own origin (scheme, host and port, per RFC 9309). The extra files are read
+  concurrently after discovery, capped by `CRAWL_MAX_ROBOTS_ORIGINS` (default 5, start host
+  included) so a page linking dozens of subdomains can't turn into dozens of fetches; pages
+  on hosts past the cap are skipped as `robots_unchecked`, never crawled unchecked.
+  Alternatives: no cap (unbounded fetches); treat uncapped hosts as allowed (would break the
+  opt-out).
 - **Registrable domain.** tldextract with `include_psl_private_domains=True` so
   `alice.github.io` and `bob.github.io` are different sites; bundled PSL snapshot only.
 - **SSRF IP policy.** `ipaddress.is_global` semantics: all of 6to4 (`2002::/16`) and Teredo
