@@ -3,7 +3,7 @@ name: ci
 
 on:
   push:
-    branches: [main, "milestone-*"]
+    branches: [main, "milestone-*", "vm-*"]
     paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
     paths-ignore: ["docs/**", "**/*.md"]
