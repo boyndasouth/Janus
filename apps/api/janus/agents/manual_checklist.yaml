@@ -75,3 +75,12 @@
     with the content owner before shipping it.
   wcag_sc: ["2.4.4", "2.4.6", "3.3.2"]
   when: [wording_review]
+- id: consent_banner
+  title: The cookie banner by keyboard and screen reader
+  why: >-
+    A cookie-consent banner was found. Its markup was checked, but the keyboard walk and
+    screenshots ran with it hidden. Open the page fresh and use the banner with the keyboard
+    and a screen reader: focus should land in it, every choice must be reachable, and closing
+    it should return focus to the page.
+  wcag_sc: ["2.1.1", "2.1.2", "2.4.3", "4.1.2"]
+  when: [consent_banner]

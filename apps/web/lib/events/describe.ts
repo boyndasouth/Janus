@@ -75,7 +75,12 @@ export function describeEvent(event: ScanEvent, titles: Titles = {}): Line | nul
         case "run_axe":
           return { kind: "info", text: `${who}: axe found ${plural(p.violations, "problem type")} on ${where}.` };
         case "keyboard_walk":
-          return { kind: "info", text: `${who}: ${plural(p.stops, "focus stop")} on ${where}, ${plural(p.issues, "issue")}.` };
+          return {
+            kind: "info",
+            text:
+              `${who}: ${plural(p.stops, "focus stop")} on ${where}, ${plural(p.issues, "issue")}.` +
+              (p.ended_by === "time_limit" ? " The walk stopped early at its time limit (a very large page)." : ""),
+          };
         case "aria_snapshot":
           return { kind: "info", text: `${who}: read ${where}: ${plural(p.headings, "heading")}, ${plural(p.issues, "issue")}.` };
         case "capture_images":

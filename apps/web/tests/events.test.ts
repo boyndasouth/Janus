@@ -30,6 +30,14 @@ describe("describeEvent", () => {
     );
   });
 
+  it("says when the keyboard walk stopped at its time limit", () => {
+    const sample = SAMPLES["tool.finished"];
+    const early = { ...sample, payload: { ...sample.payload, ended_by: "time_limit" } } as ScanEvent;
+    expect(describeEvent(early)?.text).toBe(
+      "Keyboard Navigator: 12 focus stops on /contact, 1 issue. The walk stopped early at its time limit (a very large page).",
+    );
+  });
+
   it("tells a declined retry apart from a rejected one", () => {
     const declined = { ...SAMPLES["fix.retry"], payload: { cluster_ids: ["c2", "c3"], reason: "declined" } } as ScanEvent;
     expect(describeEvent(declined)?.text).toBe("Issues the Fix Author declined go once to the next AI model (2 issues).");

@@ -52,6 +52,7 @@ from janus.models.remediation import (
 from janus.tools.aria import aria_snapshot
 from janus.tools.axe import run_axe
 from janus.tools.browser import PageSession, open_page
+from janus.tools.consent import consent_banner_hidden
 from janus.tools.dom_js import LABEL_TEXT_JS, SELECTOR_JS
 from janus.tools.keyboard import keyboard_walk
 
@@ -245,7 +246,11 @@ def instances(found: PageFindings) -> list[Found]:
 async def collect(page: Page, *, settings: Settings, keyboard: bool) -> PageFindings:
     axe = await run_axe(page, settings=settings)
     aria = await aria_snapshot(page, settings=settings)
-    walk = await keyboard_walk(page, settings=settings) if keyboard else None
+    walk = None
+    if keyboard:
+        # same conditions as detection: a known consent banner is hidden for the walk only
+        async with consent_banner_hidden(page):
+            walk = await keyboard_walk(page, settings=settings)
     return PageFindings(axe=axe, aria=aria, keyboard=walk)
 
 
