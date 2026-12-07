@@ -10,7 +10,8 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
 `SPEC.md` is the source of truth for scope, architecture, agents, data model, API, and the build plan.
  
 ## Current status
-- Milestone: **5 — Frontend — DONE, merged into `main`** (DoD met 2026-12-03: automated — a fixture scan started from the browser, watched live, fixes/report/needs-a-human tabs, share link opened by a fresh visitor, every page and tab axe-clean in light and dark (`scripts/e2e_web.sh`, 16 tests); manual — GitHub login → dashboard → sign out and Docker hot reload checked by the owner). Screenshots in `docs/screenshots/`.
+- Milestone: **7 — Polish and portfolio package — on branch `milestone-7`, not pushed** (2026-12-07; docs and hygiene only, no product changes, no real LLM requests): MIT `LICENSE`; `.env.example` gains `APP_ENV`, `FIX_LABEL_SOURCE_CHARS`, `WORKER_HEALTH_CHECK_S`; DEPLOY.md VM shape corrected to 1 OCPU / 6 GB; `docs/DECISIONS.md` regrouped into 12 themes + 3 appendices (each theme: decision / alternatives / why / what we'd change; old entries moved intact, line coverage checked); new README (Mermaid architecture, results from `evals/results/latest.json` with caveats, dated real-site snapshots, known limitations); `docs/DEMO.md` (90 s storyboard, W3C BAD); `docs/LAUNCH_CHECKLIST.md` (owner's manual steps). Checks: `check_secrets.py --history` 0 findings, ruff/pyright/pytest (662) pass, smoke evals + gate pass, web lint/typecheck/Vitest (106) pass, live URLs 200. Awaiting the owner's review, push OK and the checklist.
+- Milestone 5 (Frontend) DONE, merged into `main` (DoD met 2026-12-03: automated — a fixture scan started from the browser, watched live, fixes/report/needs-a-human tabs, share link opened by a fresh visitor, every page and tab axe-clean in light and dark (`scripts/e2e_web.sh`, 16 tests); manual — GitHub login → dashboard → sign out and Docker hot reload checked by the owner). Screenshots in `docs/screenshots/`.
 - Milestone 4 (API + queue + safety) DONE, merged into `main` (DoD 2026-12-02, `scripts/dod_m4.sh`).
 - Done (Milestones 1–2 + pre-Milestone-3 fixes): tools, fixtures 01–06 + mini-site, `cli raw`, migration + RLS check; CrewAI 1.15.47 ScanFlow through triage, LiteLLM layer (fallback chains, budgets, ledger, per-provider daily quotas, cassettes, `cli llm-check`), YAML agents with context validators, Postgres event sink. Details in docs/DECISIONS.md.
 - Done (Milestone 3, details in docs/DECISIONS.md):
@@ -22,7 +23,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - CLI: per-fix diffs, verification, score before → after, report summary; `--no-fix`.
   - Evals: `janus/evaluation.py`, `evals/run_evals.py` (`--smoke` from cassettes), fix expectations in `fixtures/expected.yaml`, fixture 07 (fix traps). 57 cassettes (secret-scanned).
   - Metrics (smoke): fix_verified_rate 0.625 over all attempts, 0.833 over verifiable attempts (target 0.70 applies here; alt-text and judgment issues excluded because they always need a human), false_verify_rate 0.0, honesty_violations 0, expectation_match 1.0.
-- Renamed CurbCut → Janus (2026-12-02): package `janus`, image `janus-api:dev`, user agent `JanusBot`; cassette keys unchanged (details in docs/DECISIONS.md).
+- Renamed to Janus (2026-12-02): package `janus`, image `janus-api:dev`, user agent `JanusBot`; cassette keys unchanged (details in docs/DECISIONS.md).
 - Done (Milestone 4, details in docs/DECISIONS.md):
   - API (`janus/main.py`, `routes/`, `core/repo.py`, `models/api.py`): all SPEC §8 routes except the stretch PR route; `{error: {code, message}}` everywhere (422 included); owner-or-share-slug access (`?slug=` or `X-Share-Slug`), 404 otherwise; `/healthz` with db/redis status; OpenAPI exported to `apps/api/openapi.json` (drift test).
   - Auth (`core/auth.py`, PyJWT): Supabase ES256/RS256 via cached JWKS (the project serves ES256) + legacy HS256 fallback; pinned algorithms; anonymous Supabase sessions get anonymous limits.
@@ -42,7 +43,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Auth: Supabase GitHub OAuth (`@supabase/ssr`): PKCE callback with same-origin `next`, POST sign-out, `proxy.ts` session refresh, `getClaims()` on the server; redirects use the request Host.
   - Pages: landing (form, examples, Audit → Fix → Prove, honest limits), `/scan/[id]` (SSE hook with dedupe/resume, pure reducer, React Flow graph with an aria-hidden non-focusable canvas + hidden text list, step-grouped timeline, score card, batched polite live region, queue banner), result tabs (issues, side-by-side diffs with verdicts/checks/evidence, report, needs a human), `/r/[slug]`, `/dashboard`, `/how-it-works` (eval table from `evals/results/latest.json`).
   - Tests: Vitest 100 (reducer, wording for every event type, announcer, SSE hook, form errors, diff/tabs, env guard, banned phrases in all UI copy); Python e2e 16 (`apps/api/tests_e2e`, axe on every page and tab in both themes, graph read once, keyboard, share link, rate-limit alert, reduced motion).
-- Milestone 6 (evals, observability, deploy) on branch `milestone-6`, **deployed, awaiting the owner's phone walkthrough before merging into `main`** (details in docs/DECISIONS.md, steps in docs/DEPLOY.md):
+- Milestone 6 (evals, observability, deploy) **deployed and merged into `main`** (the owner's phone walkthrough is still on `docs/LAUNCH_CHECKLIST.md`) (details in docs/DECISIONS.md, steps in docs/DEPLOY.md):
   - Hosting: Oracle Always Free A1 VM (1 OCPU / 6 GB, arm64; PAYG account with a $1 budget alert and a compartment quota) running `compose.prod.yml` (Caddy HTTPS, api, worker, Redis in a container) at `https://janus-protom.duckdns.org`; frontend on Vercel (`https://janus-liard.vercel.app`, root `apps/web`); separate Supabase prod project. `scripts/vm_bootstrap.sh`, `scripts/deploy.sh [ref]`, `scripts/migrate_prod.sh`, `scripts/prod_smoke.sh <host> <web-origin>` (free checks: healthz, SSRF 422s, CORS, errors; all pass). `APP_ENV=production` guard refuses unsafe settings; `TRUSTED_PROXY_HOPS=1` behind Caddy.
   - CI (`.github/workflows/ci.yml`): secrets scan, backend (ruff, pyright, pytest with Postgres/Redis, cassette scan, smoke evals + `check_eval_gate.py`), web (lint, typecheck, tests). `keepalive.yml` pings `/healthz` daily (needs the `JANUS_HOST` repo variable).
   - Langfuse over OTLP (`core/tracing.py`): private TracerProvider, attribute allowlist, no page content, prompts or URLs; optional (off without keys).
@@ -55,7 +56,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Evals: `fix.same_as` grades a duplicate seed by the seed it duplicates when the Triage Lead merged them; `expectation_match_without_same_as` keeps the old grading; `decline_retries` per kind.
   - Full replay: recall 1.0, precision 0.923, fixes verified 0.688 / 0.846, false verifies 0, honesty 0, expectation match 0.966 (0.897 without `same_as`). Re-recording cost 13 requests; the one Deque diagnosis run cost 22.
   - Supabase usage snapshot in DEPLOY.md §8.
-- Next: Milestone 7; confirm the keepalive timer's CPU spikes in the OCI console.
+- Next: owner review of `milestone-7`, then `docs/LAUNCH_CHECKLIST.md` (push, CI, screenshots/video, `JANUS_HOST`, go public); confirm the keepalive timer's CPU spikes in the OCI console.
 - Known issues / open questions:
   - Flash-Lite as Fix Author: real-site results swing between runs (Deque Mars: 0 verified in the prod example, 3 in a local re-run). Broad clusters still fail all-or-nothing verification (a fix that clears 14 of 15 elements but adds one new violation is rejected, as it should be), and contrast/CSS drafts fail validation more often. Declines of fixable kinds now get one call on the next model, but no eval run has exercised it yet (`decline_retries` is empty), so whether it helps is unproven (`region` was dropped from the set: its only fixture never verifies). As Honesty Critic it is lenient: an early fixture 01 draft said "applied fixes for 4 issues" (3 were attempted) and passed. Code checks catch wording and numbers, not semantics.
   - The gate skips id-style `#selectors` and URLs inside text; class selectors (`.ada-compliant`) in prose are still scanned.
@@ -65,7 +66,7 @@ Janus is a full-stack multi-agent web accessibility auditor. It:
   - Hot reload in Docker uses webpack polling (~2–4 s); Turbopack does not reload through the Windows bind mount. ESLint is pinned to 9 (deprecated upstream) and TypeScript to 5.9 until `eslint-config-next`/`openapi-typescript` support newer.
   - `scripts/e2e_web.sh` and `scripts/seed_examples.sh` write to the Supabase project in `.env` (like `dod_m4.sh`).
   - Quota exhaustion is in-memory: each CLI run starts clean, so a run can still send one request to a provider that is already exhausted.
-  - Free-tier limits and the idle-reclaim risk of the Oracle VM are in docs/DECISIONS.md (Milestone 6) and docs/DEPLOY.md. Supabase usage: dated snapshot in DEPLOY.md §8 (limits not recorded).
+  - Free-tier limits and the idle-reclaim risk of the Oracle VM are in docs/DECISIONS.md (sections 7–8, Appendix B) and docs/DEPLOY.md. Supabase usage: dated snapshot in DEPLOY.md §8 (limits not recorded).
   - test-db outlives a test run: API/worker tests use unique URLs and the worker e2e test fails other tests' leftover queued/running rows first. `docker compose --profile db down` resets it.
   - Dev disk is nearly full (C: ~3 GB free); api image ~6.7 GB. Hash-check site-packages after a rebuild on a tight disk.
 ## Stack (summary — details in SPEC.md §5)
@@ -155,7 +156,7 @@ sudo bash scripts/vm_install_keepalive.sh [--remove]                     # on th
 docker compose -f compose.prod.yml --env-file .env.prod run --rm worker python -m janus.cli scan <url> --pages 3 --example   # prod example scan, on the VM
  
 # Evals (in the container; results in evals/results/latest.json)
-uv run python /evals/run_evals.py --smoke     # fixtures 01/03/04 from cassettes, no LLM cost
+uv run python /evals/run_evals.py --smoke --out /tmp/smoke.json   # fixtures 01/03/04 from cassettes, no LLM cost; without --out it overwrites latest.json
 uv run python /evals/run_evals.py --full      # every fixture, real LLM calls (run sparingly); --mini-site for the mini-site
 #   free full replay of recorded fixtures: -e LLM_CASSETTE_MODE=replay ... --full --pages <recorded pages>
 ```
