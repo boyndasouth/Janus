@@ -288,3 +288,15 @@ def test_finding_verified_rate_counts_targeted_findings_of_attempted_issues() ->
     m = scan_metrics("p.html", state, expectation(), "")
     assert (m.targeted_findings, m.verified_findings) == (1, 1)
     assert summarize([m])["finding_verified_rate"] == 1.0
+
+
+def test_five_page_estimate_uses_the_median_cost_per_audited_page() -> None:
+    one = scan_metrics("a", scan_state(), expectation(), "")
+    costs = [(1000, 2.0, 1), (3000, 4.0, 2), (9000, 30.0, 1)]  # per page: 1000, 1500, 9000
+    runs = [
+        one.model_copy(update={"tokens": t, "seconds": s, "pages_audited": n}) for t, s, n in costs
+    ]
+    summary = summarize(runs)
+    assert summary["est_tokens_per_5_page_scan"] == 7500
+    assert summary["est_seconds_per_5_page_scan"] == 10.0  # median per page 2.0
+    assert summarize([])["est_tokens_per_5_page_scan"] is None
