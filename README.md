@@ -67,6 +67,7 @@ flowchart LR
 ## Results
 
 From [`evals/results/latest.json`](evals/results/latest.json): a full eval run on 2026-12-07, **replayed** from recorded model replies (Gemini 3.5 Flash-Lite; 70 replayed requests, no live calls), over 8 seeded fixture pages plus a 2-page mini-site.
+Fixtures 09–17 were added later and are not in this run yet.
 
 | Metric | Value | What it counts |
 |---|---|---|

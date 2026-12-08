@@ -1066,6 +1066,40 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **Re-recording:** cost 13 real requests (11 Fix Author, 1 Compliance Reporter, 1 Honesty Critic). The 13 superseded cassettes were removed. A pure replay reproduces the numbers.
 - **Model behaviour** changed on fixture 08 (`<label for>`) and fixture 02 (tail tolerated); neither moved a headline number.
 
+### Fixtures 09–17 and two keyboard-walk false positives they found _(2026-12-07)_
+- **What.** Nine seeded pages toward the SPEC's ~20 (17 now): headings (no h1, empty spacer
+  heading, h2→h5), alt text in context (redundant, image link, image button, wrong alt), a
+  late-rendering form (fetch + a second render pass), a non-modal cookie banner, link purpose
+  ("Read more" ×3, colour-only link, empty icon link), invalid language tags, autoplaying audio
+  / marquee / uncaptioned video, table header markup, form-control labels. Skipped on purpose:
+  a huge-page fixture (the owner's call; it would slow every tool test, and the edge-case
+  hardening already measured one).
+- **New seed field `review`.** axe can only report `video-caption` (always),
+  `no-autoplay-audio` (the scan browser blocks autoplay, so the clip's duration may be unknown)
+  and `form-field-multiple-labels` as *needs review*. The tool test accepts a violation or a
+  needs-review result for those seeds; evals already counted needs-review findings as evidence.
+- **Fix expectations follow the code as it is.** Rules with no entry in
+  `fixability.AXE_FIXES` (`image-redundant-alt`, `marquee`, `no-autoplay-audio`,
+  `td-headers-attr`, `scope-attr-valid`, `empty-table-header`, `label-title-only`,
+  `form-field-multiple-labels`) are routed as "no automatic fix" without an AI call, so their
+  seeds expect `not_attempted`. Adding fixes for them is a separate change. No new page has
+  cassettes yet: the `verified` expectations are unproven until a full run records them, and
+  `--full` in replay mode fails on these pages until then.
+- **Keyboard walk fixes the fixtures exposed** (`tools/keyboard.py`):
+  - A Tab that leaves focus on the element it was already on (a date input's day/month/year
+    fields, `<video controls>`; their parts live in a closed shadow root) was read as a
+    one-element cycle and reported as a **focus trap**, ending the walk. Up to 10 such Tabs now
+    count as moving inside the control (`_MAX_INNER_TABS`); a control that keeps focus past
+    that still goes to the cycle and Escape check, so a real one-element trap is still found.
+  - Every radio after the first in a group was reported **unreachable** (Tab reaches one radio
+    per group; arrow keys move between the rest). A radio is no longer reported when another
+    radio of its group (same name, same form) was reached.
+  - Both were false positives on ordinary sites, not just fixtures. Recorded cassettes are
+    unaffected (the fixtures they cover have no date inputs, media or radio groups).
+- **Known gap, not seeded:** a radio group whose question is plain text, not a fieldset
+  legend (fixture 17, "Which day?"). No check finds it: each radio has a label, and axe has no
+  grouping rule. It would need a new DOM check.
+
 ## 10. Frontend
 
 - **Decision:** Next.js 16 (App Router) in the compose `web` service, types generated from
