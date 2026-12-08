@@ -21,7 +21,17 @@ describe("eval results", () => {
     expect(rows["Fix verified rate (all attempts)"]).toMatchObject({ value: "62.5%", met: null });
     expect(rows["Detection precision"]).toMatchObject({ value: "75%", met: false });
     expect(rows["False-verify rate"]!.met).toBe(true);
+    expect(rows["Expectation match (issue level)"]).toBeUndefined(); // older runs lack the key: no row
     expect(rows["Median time per page"]!.value).toBe("31.5 s");
+  });
+
+  it("shows the per-finding metrics next to the issue-level match", () => {
+    const run = latestEvals({ mode: "full", ran_at: "x", pages: [], cassette_mode: "replay",
+                              summary: { expectation_match: 0.964, expectation_match_issue_level: 0.857,
+                                         finding_verified_rate: 0.634, partly_fixed_issues: 3 } });  // prettier-ignore
+    const rows = Object.fromEntries(metricRows(run!).map((r) => [r.name, r.value]));
+    expect(rows).toMatchObject({ "Expectation match": "96.4%", "Expectation match (issue level)": "85.7%",
+                                 "Findings verified": "63.4%", "Partly fixed issues": "3" });  // prettier-ignore
   });
 
   it("hides timings of replayed runs (they measure the tools only)", () => {

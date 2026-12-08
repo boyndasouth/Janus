@@ -3,7 +3,7 @@ import type { Cluster, PatchEdit, Proposal } from "@/lib/types";
 
 import { AttrChangeView, DiffView } from "./DiffView";
 import { Evidence } from "./Evidence";
-import { checkLabel, VERDICT, wcagLabel } from "./labels";
+import { checkLabel, clusterStatus, VERDICT, wcagLabel } from "./labels";
 
 function EditView({ edit, n }: { edit: PatchEdit; n: number }) {
   const caption = `Edit ${n} · page ${edit.page_index + 1} · ${edit.selector}`;
@@ -100,6 +100,12 @@ export function FixList({ clusters, onExpired }: { clusters: Cluster[]; onExpire
             <article aria-labelledby={`fix-title-${c.id}`}>
               <h3 id={`fix-title-${c.id}`} className="font-display text-xl font-semibold">{c.title}</h3>
               <p className="text-sm text-ink-soft">{wcagLabel(latest!.wcag_sc.length ? latest!.wcag_sc : c.wcag_sc)}</p>
+              {latest!.verification?.status === "verified" && c.status !== "fixed_verified" && c.status_reason && (
+                <p className="mt-2 rounded-sm border border-human/40 bg-human-soft p-2 text-sm">
+                  <span className="font-medium">Issue: {clusterStatus(c.status).word}. </span>
+                  {c.status_reason}
+                </p>
+              )}
               <div className="mt-3">
                 <ProposalView proposal={latest!} onExpired={onExpired} />
               </div>

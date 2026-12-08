@@ -1,7 +1,28 @@
 import { Badge } from "@/components/ui/StatusBadge";
 import type { Cluster } from "@/lib/types";
 
-import { clusterStatus, IMPACT_ORDER, pagePath, wcagLabel } from "./labels";
+import { clusterStatus, FINDING_STATUS, IMPACT_ORDER, pagePath, wcagLabel } from "./labels";
+
+/** One line per finding of a partly fixed issue: which part the fix covered, which is open. */
+function Findings({ id, findings }: { id: string; findings: Cluster["findings"] }) {
+  return (
+    <div className="mt-3 border-t border-rule pt-2">
+      <p id={`findings-${id}`} className="text-sm font-medium">Findings in this issue</p>
+      <ul aria-labelledby={`findings-${id}`} className="mt-1 flex flex-col gap-1 text-sm">
+        {findings.map((f) => {
+          const s = FINDING_STATUS[f.status] ?? { tone: "neutral" as const, word: f.status };
+          return (
+            <li key={f.evidence_id} className="flex flex-wrap items-baseline gap-2">
+              <Badge tone={s.tone}>{s.word}</Badge>
+              <span className="font-mono text-xs">{f.kind}</span>
+              {f.reason && <span className="text-ink-soft">{f.reason}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 function byPriority(a: Cluster, b: Cluster): number {
   const pa = a.priority ?? 99;
@@ -48,6 +69,7 @@ export function IssueList({ clusters }: { clusters: Cluster[] }) {
               {c.status_reason && c.status !== "fixed_verified" && (
                 <p className="mt-3 border-t border-rule pt-2 text-sm">{c.status_reason}</p>
               )}
+              {c.status === "partly_fixed" && c.findings.length > 0 && <Findings id={c.id} findings={c.findings} />}
             </article>
           </li>
         );

@@ -69,7 +69,10 @@ export function metricRows(run: EvalRun): MetricRow[] {
   add("Fix verified rate (all attempts)", "fix_verified_rate", pct, "tracked", null, "includes alt text and judgments, which always need a person");
   add("False-verify rate", "false_verify_rate", pct, "≤ 5%", (x) => x <= 0.05, "verified alone, rejected by the combined re-audit");
   add("Honesty violations", "honesty_violations", String, "0", (x) => x === 0, "banned claims in reports");
-  add("Expectation match", "expectation_match", pct, "tracked", null, "fix outcomes as expected per fixture");
+  add("Expectation match", "expectation_match", pct, "tracked", null, "fix outcomes as expected, each seed graded by its own finding");
+  add("Expectation match (issue level)", "expectation_match_issue_level", pct, "tracked", null, "each seed graded by its whole issue's status");
+  add("Findings verified", "finding_verified_rate", pct, "tracked", null, "targeted findings whose fix was verified, of attempted issues");
+  add("Partly fixed issues", "partly_fixed_issues", String, "tracked", null, "fix verified for some findings; the rest need a person");
   if (!isReplayed(run)) {
     add("Median time per page", "median_page_seconds", (x) => `${x} s`, "tracked", null);
   }

@@ -86,7 +86,15 @@ describe("reduceScan", () => {
   it("counts the latest verdict per issue", () => {
     const rejected = { ...SAMPLES["verify.finished"], payload: { ...SAMPLES["verify.finished"].payload, cluster_id: "c2", status: "rejected" } } as ScanEvent;
     const state = replay(sequence(SAMPLES["verify.finished"], rejected, SAMPLES["fix.needs_human"]));
-    expect(fixCounts(state)).toEqual({ verified: 1, rejected: 0, needs_human: 1 });
+    expect(fixCounts(state)).toEqual({ verified: 1, partly_fixed: 0, rejected: 0, needs_human: 1 });
+  });
+
+  it("counts a partly fixed issue on its own, not as verified", () => {
+    const state = replay(sequence(SAMPLES["verify.finished"], SAMPLES["fix.partly_fixed"]));
+    expect(fixCounts(state)).toEqual({ verified: 0, partly_fixed: 1, rejected: 0, needs_human: 0 });
+    expect(describeEvent(SAMPLES["fix.partly_fixed"], { c1: "Missing labels" })?.text).toBe(
+      "“Missing labels” is partly fixed: the fix was verified for label; still open for a person: label-title-only.",
+    );
   });
 
   it("takes scores and the final status from scan.finished, failures from scan.failed", () => {

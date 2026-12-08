@@ -3,7 +3,7 @@ import type { ScanEvent } from "../types";
 import { AGENT_IDS, type AgentId, AGENTS, EDGES, STEP_AGENTS } from "./agents";
 
 export type AgentStatus = "idle" | "active" | "done" | "attention";
-export type VerifyStatus = "verified" | "rejected" | "needs_human";
+export type VerifyStatus = "verified" | "partly_fixed" | "rejected" | "needs_human";
 
 export type LiveState = {
   lastId: number;
@@ -101,6 +101,8 @@ export function reduceScan(state: LiveState, event: ScanEvent): LiveState {
       return { ...next, fixes: { ...next.fixes, [event.payload.cluster_id]: event.payload.status } };
     case "fix.needs_human":
       return { ...next, fixes: { ...next.fixes, [event.payload.cluster_id]: "needs_human" } };
+    case "fix.partly_fixed":
+      return { ...next, fixes: { ...next.fixes, [event.payload.cluster_id]: "partly_fixed" } };
     case "audit.final":
       return {
         ...next,
@@ -135,7 +137,7 @@ export function endScan(state: LiveState, status: string | null): LiveState {
 }
 
 export function fixCounts(state: LiveState): Record<VerifyStatus, number> {
-  const counts: Record<VerifyStatus, number> = { verified: 0, rejected: 0, needs_human: 0 };
+  const counts: Record<VerifyStatus, number> = { verified: 0, partly_fixed: 0, rejected: 0, needs_human: 0 };
   for (const status of Object.values(state.fixes)) counts[status] += 1;
   return counts;
 }

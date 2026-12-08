@@ -7,7 +7,7 @@ import type { Cluster, Report } from "@/lib/types";
 
 import { FixList } from "./FixList";
 import { IssueList } from "./IssueList";
-import { NeedsHuman } from "./NeedsHuman";
+import { humanItems, NeedsHuman } from "./NeedsHuman";
 import { ReportView } from "./ReportView";
 
 const trigger =
@@ -42,7 +42,7 @@ export function ResultTabs({
   }, []);
 
   const fixes = clusters.filter((c) => c.proposals.length > 0).length;
-  const human = report?.needs_human.length ?? clusters.filter((c) => c.status === "needs_human").length;
+  const human = report?.needs_human.length ?? humanItems(clusters).length;
 
   return (
     <Tabs.Root value={tab} onValueChange={setTab} className="mt-10">

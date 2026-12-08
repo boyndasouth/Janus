@@ -114,6 +114,12 @@ export function describeEvent(event: ScanEvent, titles: Titles = {}): Line | nul
       return { kind: "human", text: `Fixing stopped early: ${event.payload.reason}.` };
     case "fix.needs_human":
       return { kind: "human", text: `${issue(event.payload.cluster_id, titles)} needs a person: ${event.payload.reason ?? "see the issue"}.` };
+    case "fix.partly_fixed": {
+      const p = event.payload;
+      const open = p.open_kinds.length ? `; still open for a person: ${p.open_kinds.join(", ")}` : "";
+      const done = p.verified_kinds.length ? ` for ${p.verified_kinds.join(", ")}` : "";
+      return { kind: "human", text: `${issue(p.cluster_id, titles)} is partly fixed: the fix was verified${done}${open}.` };
+    }
     case "fix.proposed":
       return { kind: "info", text: `${who} proposed fix #${event.payload.attempt} for ${issue(event.payload.cluster_id, titles)} (${plural(event.payload.edits, "edit")}).` };
     case "verify.started":
