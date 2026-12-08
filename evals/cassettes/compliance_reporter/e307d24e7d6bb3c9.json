@@ -1,0 +1,12 @@
+{
+  "key": "e307d24e7d6bb3c988225c205f8beda552c4df958c9ef6880e4fb6d775ff9950",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"executive_summary\": [\n    {\n      \"text\": \"An automated accessibility scan of 1 page at <origin>/09-headings.html found 1 issue and resulted in an automated-check score of 97.\",\n      \"refs\": [\n        \"scan\",\n        \"c1\"\n      ]\n    },\n    {\n      \"text\": \"Automated fixes were partially applied for heading markup problems [c1], reducing affected elements from 6 to 0, though 0 fixes were fully verified in a browser.\",\n      \"refs\": [\n        \"c1\",\n        \"c1-a1\"\n      ]\n    },\n    {\n      \"text\": \"Certain elements require manual review because a person is needed to find and fix heading_not_descriptive issues where the accessibility tree lacks identifying details.\",\n      \"refs\": [\n        \"c1\"\n      ]\n    }\n  ],\n  \"issue_explanations\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"plain_language\": \"Heading markup problems affect screen reader users who rely on clear, properly ordered headings to navigate the page structure.\",\n      \"refs\": [\n        \"c1\",\n        \"axe:p0:empty-heading\",\n        \"axe:p0:heading-order\",\n        \"axe:p0:page-has-heading-one\"\n      ]\n    }\n  ],\n  \"next_steps\": [\n    {\n      \"text\": \"Have a person inspect and resolve the remaining heading_not_descriptive finding that automated patches could not target.\",\n      \"refs\": [\n        \"c1\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 1322,
+  "completion_tokens": 397,
+  "recorded_at": "2026-12-08T04:13:28.732860Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (1): <origin>/09-headings.html\nIssues found: 1; selected for fixing: 1; fix verified in a browser: 0; need a person: 0; not attempted: 0; partly fixed: 1\nAutomated-check score as found: 97. With the verified fixes applied: 100.\n"
+}

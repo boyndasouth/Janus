@@ -1,0 +1,12 @@
+{
+  "key": "4cefb3fa8cbd511b0fdf79cb63c08b367d8a4c54e536a7355f342607b5706f56",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"violations\": [\n    {\n      \"claim\": \"Fix [c1-a1] was applied and verified in a browser test for empty-heading, heading-order, and page-has-heading-one on the audited page, bringing the score to 100.\",\n      \"rule\": \"unsupported\",\n      \"explanation\": \"The facts state that fix verified in a browser is 0 and the issue is only partly fixed, yet this claim says the fix was verified in a browser test and brings the score to 100.\"\n    }\n  ]\n}",
+  "prompt_tokens": 835,
+  "completion_tokens": 128,
+  "recorded_at": "2026-12-08T04:13:25.229301Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/09-headings.html\nIssues found: 1; selected for fixing: 1; fix verified in a browser: 0; need a person: 0; not attempted: 0; partly fixed: 1\nAutomated-check score as found: 97. With the verified fixes applied: 100.\n\nReport claims to review (i"
+}

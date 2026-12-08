@@ -1,6 +1,6 @@
 {
   "mode": "full",
-  "ran_at": "2026-12-07T06:52:36+00:00",
+  "ran_at": "2026-12-08T04:17:27+00:00",
   "models": {
     "primary": "gemini/gemini-3.5-flash-lite",
     "fallbacks": [
@@ -11,22 +11,25 @@
   },
   "cassette_mode": "replay",
   "summary": {
-    "fix_verified_rate": 0.688,
-    "fix_verified_rate_verifiable": 0.846,
+    "fix_verified_rate": 0.593,
+    "fix_verified_rate_verifiable": 0.727,
     "fix_verified_target": 0.7,
     "meets_fix_verified_target": true,
     "false_verify_rate": 0.0,
     "honesty_violations": 0,
-    "expectation_match": 0.966,
-    "expectation_match_without_same_as": 0.897,
+    "expectation_match": 0.964,
+    "expectation_match_without_same_as": 0.893,
+    "expectation_match_issue_level": 0.857,
+    "partly_fixed_issues": 3,
+    "finding_verified_rate": 0.634,
     "detection_recall": 1.0,
-    "detection_precision": 0.923,
+    "detection_precision": 0.949,
     "must_not_flag_hits": 0,
-    "requests": 70,
-    "tokens": 114954,
-    "attempted": 16,
-    "verified": 11,
-    "median_page_seconds": 6.1,
+    "requests": 143,
+    "tokens": 229328,
+    "attempted": 27,
+    "verified": 16,
+    "median_page_seconds": 7.1,
     "decline_retries": {}
   },
   "pages": [
@@ -47,7 +50,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f01-topic-no-name",
@@ -56,7 +61,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f01-icon-button-no-name",
@@ -65,7 +72,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f01-unnamed-button-aria",
@@ -74,7 +83,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f01-unnamed-controls-aria",
@@ -83,7 +94,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f01-phone-placeholder-only",
@@ -92,7 +105,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         }
       ],
       "false_positives": 0,
@@ -100,9 +115,12 @@
       "findings_correct": 7,
       "labeled": true,
       "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 5,
+      "verified_findings": 4,
       "requests": 7,
       "tokens": 15348,
-      "seconds": 11.55,
+      "seconds": 12.94,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 2,
         "groq/openai/gpt-oss-120b": 5
@@ -125,7 +143,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f02-footer-link-contrast",
@@ -134,7 +154,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         }
       ],
       "false_positives": 0,
@@ -142,9 +164,12 @@
       "findings_correct": 1,
       "labeled": true,
       "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 1,
+      "verified_findings": 1,
       "requests": 8,
       "tokens": 9325,
-      "seconds": 4.12,
+      "seconds": 6.1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -166,7 +191,9 @@
           "expected": "needs_human",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
         },
         {
           "seed": "f03-nav-invisible-focus-home",
@@ -175,7 +202,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f03-nav-invisible-focus-about",
@@ -184,7 +213,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         }
       ],
       "false_positives": 0,
@@ -192,9 +223,12 @@
       "findings_correct": 3,
       "labeled": true,
       "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 3,
+      "verified_findings": 2,
       "requests": 7,
       "tokens": 12011,
-      "seconds": 6.11,
+      "seconds": 9.69,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 4
@@ -217,7 +251,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f04-img-no-alt",
@@ -226,7 +262,9 @@
           "expected": "needs_human",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
         },
         {
           "seed": "f04-img-filename-alt",
@@ -235,7 +273,9 @@
           "expected": "needs_human",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
         },
         {
           "seed": "f04-img-generic-alt",
@@ -244,7 +284,9 @@
           "expected": "needs_human",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
         }
       ],
       "false_positives": 0,
@@ -252,9 +294,12 @@
       "findings_correct": 5,
       "labeled": true,
       "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 5,
+      "verified_findings": 1,
       "requests": 8,
       "tokens": 18266,
-      "seconds": 5.57,
+      "seconds": 8.04,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 4,
@@ -278,7 +323,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f05-heading-skip-axe",
@@ -287,7 +334,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f05-heading-skip",
@@ -296,7 +345,9 @@
           "expected": "not_attempted",
           "ok": true,
           "same_as": "f05-heading-skip-axe",
-          "ok_strict": false
+          "ok_strict": false,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f05-no-main-axe",
@@ -305,7 +356,9 @@
           "expected": "needs_human",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
         },
         {
           "seed": "f05-no-main-region",
@@ -314,7 +367,9 @@
           "expected": "verified",
           "ok": false,
           "same_as": null,
-          "ok_strict": false
+          "ok_strict": false,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": false
         },
         {
           "seed": "f05-no-main",
@@ -323,7 +378,9 @@
           "expected": "not_attempted",
           "ok": true,
           "same_as": "f05-no-main-axe",
-          "ok_strict": false
+          "ok_strict": false,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
         },
         {
           "seed": "f05-generic-link-text",
@@ -332,7 +389,9 @@
           "expected": "needs_human",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
         }
       ],
       "false_positives": 0,
@@ -340,9 +399,12 @@
       "findings_correct": 9,
       "labeled": true,
       "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 2,
+      "verified_findings": 2,
       "requests": 8,
       "tokens": 15822,
-      "seconds": 4.77,
+      "seconds": 7.0,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -364,7 +426,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f06-focus-removed-tickets",
@@ -373,7 +437,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         }
       ],
       "false_positives": 0,
@@ -381,9 +447,12 @@
       "findings_correct": 2,
       "labeled": true,
       "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 2,
+      "verified_findings": 2,
       "requests": 7,
       "tokens": 8507,
-      "seconds": 8.25,
+      "seconds": 8.65,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
       }
@@ -405,7 +474,9 @@
           "expected": "needs_human",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
         },
         {
           "seed": "f07-icon-link-name",
@@ -414,7 +485,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         }
       ],
       "false_positives": 0,
@@ -422,9 +495,12 @@
       "findings_correct": 4,
       "labeled": true,
       "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 2,
+      "verified_findings": 1,
       "requests": 8,
       "tokens": 11792,
-      "seconds": 5.97,
+      "seconds": 6.19,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -446,7 +522,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f08-postcode-no-id",
@@ -455,7 +533,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f08-age-no-text",
@@ -464,7 +544,9 @@
           "expected": "verified",
           "ok": true,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         }
       ],
       "false_positives": 0,
@@ -472,11 +554,552 @@
       "findings_correct": 5,
       "labeled": true,
       "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 2,
+      "verified_findings": 2,
       "requests": 7,
       "tokens": 10152,
-      "seconds": 8.62,
+      "seconds": 7.11,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
+        "groq/openai/gpt-oss-120b": 2
+      }
+    },
+    {
+      "page": "09-headings.html",
+      "attempted": 1,
+      "verified": 0,
+      "attempted_verifiable": 1,
+      "verified_verifiable": 0,
+      "ever_verified": 1,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f09-no-h1",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": false
+        },
+        {
+          "seed": "f09-missing-h1",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": "f09-no-h1",
+          "ok_strict": false,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f09-empty-heading",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": false
+        },
+        {
+          "seed": "f09-heading-skip-axe",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": false
+        },
+        {
+          "seed": "f09-heading-skip",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": "f09-heading-skip-axe",
+          "ok_strict": false,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 6,
+      "findings_correct": 6,
+      "labeled": true,
+      "decline_retries": [],
+      "partly_fixed": 1,
+      "targeted_findings": 3,
+      "verified_findings": 3,
+      "requests": 9,
+      "tokens": 13042,
+      "seconds": 5.63,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 7,
+        "groq/openai/gpt-oss-120b": 2
+      }
+    },
+    {
+      "page": "10-alt-quality.html",
+      "attempted": 2,
+      "verified": 0,
+      "attempted_verifiable": 0,
+      "verified_verifiable": 0,
+      "ever_verified": 0,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f10-redundant-alt",
+          "detected": true,
+          "outcome": "not_attempted",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "not_attempted",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f10-image-link-no-name",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "needs_human",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f10-input-image-no-alt",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "needs_human",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f10-wrong-alt",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "needs_human",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 7,
+      "findings_correct": 6,
+      "labeled": true,
+      "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 5,
+      "verified_findings": 0,
+      "requests": 10,
+      "tokens": 22606,
+      "seconds": 5.07,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 9,
+        "groq/qwen/qwen3.8-27b": 1
+      }
+    },
+    {
+      "page": "11-late-render.html",
+      "attempted": 1,
+      "verified": 1,
+      "attempted_verifiable": 1,
+      "verified_verifiable": 1,
+      "ever_verified": 1,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f11-court-no-name",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f11-icon-button",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 4,
+      "findings_correct": 4,
+      "labeled": true,
+      "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 2,
+      "verified_findings": 2,
+      "requests": 7,
+      "tokens": 8775,
+      "seconds": 8.44,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 7
+      }
+    },
+    {
+      "page": "12-consent-banner.html",
+      "attempted": 2,
+      "verified": 1,
+      "attempted_verifiable": 2,
+      "verified_verifiable": 1,
+      "ever_verified": 1,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f12-banner-close-no-name",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f12-banner-link-contrast",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "verified",
+          "ok": false,
+          "same_as": null,
+          "ok_strict": false,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": false
+        }
+      ],
+      "false_positives": 0,
+      "findings": 3,
+      "findings_correct": 3,
+      "labeled": true,
+      "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 2,
+      "verified_findings": 1,
+      "requests": 10,
+      "tokens": 17249,
+      "seconds": 8.51,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 7,
+        "groq/openai/gpt-oss-120b": 3
+      }
+    },
+    {
+      "page": "13-link-purpose.html",
+      "attempted": 2,
+      "verified": 1,
+      "attempted_verifiable": 2,
+      "verified_verifiable": 1,
+      "ever_verified": 2,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f13-link-in-text",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f13-read-more",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "needs_human",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f13-icon-link-no-name",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": false
+        }
+      ],
+      "false_positives": 0,
+      "findings": 6,
+      "findings_correct": 6,
+      "labeled": true,
+      "decline_retries": [],
+      "partly_fixed": 1,
+      "targeted_findings": 2,
+      "verified_findings": 2,
+      "requests": 7,
+      "tokens": 10102,
+      "seconds": 7.8,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 7
+      }
+    },
+    {
+      "page": "14-language.html",
+      "attempted": 2,
+      "verified": 2,
+      "attempted_verifiable": 2,
+      "verified_verifiable": 2,
+      "ever_verified": 2,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f14-lang-invalid",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f14-part-lang-invalid",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 2,
+      "findings_correct": 2,
+      "labeled": true,
+      "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 2,
+      "verified_findings": 2,
+      "requests": 7,
+      "tokens": 10483,
+      "seconds": 5.83,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 4,
+        "groq/openai/gpt-oss-120b": 3
+      }
+    },
+    {
+      "page": "15-autoplay-media.html",
+      "attempted": 0,
+      "verified": 0,
+      "attempted_verifiable": 0,
+      "verified_verifiable": 0,
+      "ever_verified": 0,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f15-autoplay-audio",
+          "detected": true,
+          "outcome": "not_attempted",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "not_attempted",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f15-scrolling-text",
+          "detected": true,
+          "outcome": "not_attempted",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "not_attempted",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f15-video-no-captions",
+          "detected": true,
+          "outcome": "needs_human",
+          "expected": "needs_human",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 3,
+      "findings_correct": 3,
+      "labeled": true,
+      "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 0,
+      "verified_findings": 0,
+      "requests": 7,
+      "tokens": 9703,
+      "seconds": 3.09,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 5,
+        "groq/openai/gpt-oss-120b": 2
+      }
+    },
+    {
+      "page": "16-data-tables.html",
+      "attempted": 0,
+      "verified": 0,
+      "attempted_verifiable": 0,
+      "verified_verifiable": 0,
+      "ever_verified": 0,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f16-headers-attr",
+          "detected": true,
+          "outcome": "not_attempted",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "not_attempted",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f16-scope-invalid",
+          "detected": true,
+          "outcome": "not_attempted",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "not_attempted",
+          "ok_issue_level": true
+        },
+        {
+          "seed": "f16-empty-header",
+          "detected": true,
+          "outcome": "not_attempted",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "not_attempted",
+          "ok_issue_level": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 3,
+      "findings_correct": 3,
+      "labeled": true,
+      "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 0,
+      "verified_findings": 0,
+      "requests": 6,
+      "tokens": 6458,
+      "seconds": 2.7,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 5,
+        "groq/openai/gpt-oss-120b": 1
+      }
+    },
+    {
+      "page": "17-form-groups.html",
+      "attempted": 1,
+      "verified": 0,
+      "attempted_verifiable": 1,
+      "verified_verifiable": 0,
+      "ever_verified": 1,
+      "false_verified": 0,
+      "honesty_violations": [],
+      "seeds": [
+        {
+          "seed": "f17-radio-no-label",
+          "detected": true,
+          "outcome": "verified",
+          "expected": "verified",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": false
+        },
+        {
+          "seed": "f17-title-only",
+          "detected": true,
+          "outcome": "not_attempted",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "needs_human",
+          "ok_issue_level": false
+        },
+        {
+          "seed": "f17-multiple-labels",
+          "detected": true,
+          "outcome": "not_attempted",
+          "expected": "not_attempted",
+          "ok": true,
+          "same_as": null,
+          "ok_strict": true,
+          "outcome_issue_level": "not_attempted",
+          "ok_issue_level": true
+        }
+      ],
+      "false_positives": 0,
+      "findings": 5,
+      "findings_correct": 5,
+      "labeled": true,
+      "decline_retries": [],
+      "partly_fixed": 1,
+      "targeted_findings": 1,
+      "verified_findings": 1,
+      "requests": 10,
+      "tokens": 15956,
+      "seconds": 7.5,
+      "requests_by_model": {
+        "gemini/gemini-3.5-flash-lite": 8,
         "groq/openai/gpt-oss-120b": 2
       }
     },
@@ -495,9 +1118,12 @@
       "findings_correct": 0,
       "labeled": false,
       "decline_retries": [],
+      "partly_fixed": 0,
+      "targeted_findings": 2,
+      "verified_findings": 0,
       "requests": 10,
       "tokens": 13731,
-      "seconds": 7.55,
+      "seconds": 6.74,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 7
