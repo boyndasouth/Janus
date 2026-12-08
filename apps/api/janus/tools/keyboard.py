@@ -96,7 +96,14 @@ _STATIC_JS = (
     if (native) reason = reason || 'native';
     if (!reason) continue;
     if (!native && (el.querySelector(NATIVE) || el.parentElement?.closest(NATIVE))) continue;
-    candidates.push({ ...describe(el), reason, focusable: el.tabIndex >= 0 });
+    const item = { ...describe(el), reason, focusable: el.tabIndex >= 0 };
+    if (el.matches('input[type=radio]') && el.name) {
+      // Tab reaches one radio per group; arrow keys move between the rest.
+      const scope = el.form || document;
+      item.group = [...scope.querySelectorAll('input[type=radio]')]
+        .filter((r) => r.name === el.name && r.form === el.form).map(sel);
+    }
+    candidates.push(item);
   }
   return { candidates, positive };
 }"""
@@ -173,6 +180,10 @@ async def _focus_visibility(
     return diff >= settings.focus_diff_min_pixels, diff
 
 
+# Tabs that may stay on one element (moving between its own parts) before it counts as a cycle.
+_MAX_INNER_TABS = 10
+
+
 async def _escape_releases(page: Page, cycle: set[str]) -> bool:
     """After Escape, can Tab leave the cycle? (WCAG 2.1.2 allows a documented exit key.)"""
     await page.keyboard.press("Escape")
@@ -202,6 +213,7 @@ async def keyboard_walk(
     issues: list[KeyboardIssue] = []
     ended_by: str = "max_tabs"
     past_end = 0  # consecutive Tabs that left focus on <body> with no element focused
+    inner = 0  # consecutive Tabs that stayed on the last stop
 
     for i in range(limit):
         if time.monotonic() - started >= settings.keyboard_walk_max_s:
@@ -227,6 +239,12 @@ async def keyboard_walk(
                 break
             continue
         selector = str(info["selector"])
+        if stops and selector == stops[-1].selector and inner < _MAX_INNER_TABS:
+            # Tab moved between the parts of one native control (a date input's fields,
+            # media controls): focus stays on the element, so it is not a cycle yet.
+            inner += 1
+            continue
+        inner = 0
         if selector in index_of:
             if past_end and index_of[selector] == 0:
                 ended_by = "wrapped"  # came back around to the first stop
@@ -297,6 +315,7 @@ async def keyboard_walk(
     visited = set(index_of) | set(removed)
     for cand in static["candidates"]:
         sel = str(cand["selector"])
+        group = cast(list[str], cand.get("group", []))  # the other radios of its group
         if not cand["focusable"]:
             issues.append(
                 KeyboardIssue(
@@ -310,7 +329,7 @@ async def keyboard_walk(
                     ),
                 )
             )
-        elif ended_by == "wrapped" and sel not in visited:
+        elif ended_by == "wrapped" and sel not in visited and not visited & set(group):
             issues.append(
                 KeyboardIssue(
                     kind="unreachable_interactive",
