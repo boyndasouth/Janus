@@ -769,6 +769,14 @@
       },
       "ClusterOut": {
         "properties": {
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -845,6 +853,7 @@
             "enum": [
               "open",
               "fixed_verified",
+              "partly_fixed",
               "needs_human",
               "not_attempted"
             ],
@@ -1143,6 +1152,46 @@
         "title": "ErrorDetail",
         "type": "object"
       },
+      "FindingOut": {
+        "description": "What happened to one finding of an issue.",
+        "properties": {
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "page_index": {
+            "title": "Page Index",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "needs_human",
+              "not_attempted",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "kind",
+          "page_index",
+          "status",
+          "reason"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
       "FixNeedsHumanEvent": {
         "description": "A `fix.needs_human` event (the data of a `scan_event` SSE frame).",
         "properties": {
@@ -1201,6 +1250,82 @@
           "cluster_id"
         ],
         "title": "FixNeedsHumanPayload",
+        "type": "object"
+      },
+      "FixPartlyFixedEvent": {
+        "description": "A `fix.partly_fixed` event (the data of a `scan_event` SSE frame).",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/FixPartlyFixedPayload"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "fix.partly_fixed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "agent",
+          "payload"
+        ],
+        "title": "FixPartlyFixedEvent",
+        "type": "object"
+      },
+      "FixPartlyFixedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "string"
+          },
+          "open_kinds": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Open Kinds",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "verified_kinds": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Verified Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cluster_id"
+        ],
+        "title": "FixPartlyFixedPayload",
         "type": "object"
       },
       "FixPreparedEvent": {
@@ -2619,6 +2744,36 @@
         "title": "ReportFinalPayload",
         "type": "object"
       },
+      "ReportFinding": {
+        "description": "One finding of an issue and what happened to it.",
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "needs_human",
+              "not_attempted",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "status"
+        ],
+        "title": "ReportFinding",
+        "type": "object"
+      },
       "ReportFix": {
         "properties": {
           "attempts": {
@@ -2651,6 +2806,14 @@
           "patch_type": {
             "title": "Patch Type",
             "type": "string"
+          },
+          "still_open": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Still Open",
+            "type": "array"
           },
           "wording_review": {
             "default": [],
@@ -2695,6 +2858,14 @@
             "title": "Explanation",
             "type": "string"
           },
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReportFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
           "fix_id": {
             "anyOf": [
               {
@@ -2738,6 +2909,7 @@
           "status": {
             "enum": [
               "fixed_verified",
+              "partly_fixed",
               "needs_human",
               "not_attempted",
               "open"
@@ -4584,6 +4756,7 @@
                       "crawl.planned": "#/components/schemas/CrawlPlannedEvent",
                       "critic.finished": "#/components/schemas/CriticFinishedEvent",
                       "fix.needs_human": "#/components/schemas/FixNeedsHumanEvent",
+                      "fix.partly_fixed": "#/components/schemas/FixPartlyFixedEvent",
                       "fix.prepared": "#/components/schemas/FixPreparedEvent",
                       "fix.proposed": "#/components/schemas/FixProposedEvent",
                       "fix.retry": "#/components/schemas/FixRetryEvent",
@@ -4668,6 +4841,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/FixNeedsHumanEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FixPartlyFixedEvent"
                     },
                     {
                       "$ref": "#/components/schemas/FixProposedEvent"

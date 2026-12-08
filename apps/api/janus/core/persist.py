@@ -31,7 +31,7 @@ from janus.models.scan import PageResult, ScanState
 
 log = logging.getLogger(__name__)
 
-ClusterStatus = Literal["open", "fixed_verified", "needs_human", "not_attempted"]
+ClusterStatus = Literal["open", "fixed_verified", "partly_fixed", "needs_human", "not_attempted"]
 Conn = Any
 """An asyncpg connection or pool connection proxy (asyncpg ships no usable stubs)."""
 PersistEmit = Callable[[str, str, str, dict[str, Any] | None], Awaitable[object]]
@@ -60,6 +60,8 @@ def cluster_status(triaged: TriagedIssue | None, item: RemediationItem | None) -
     if item is not None:
         if item.status == "verified":
             return "fixed_verified"
+        if item.status == "partly_fixed":
+            return "partly_fixed"
         if item.status in ("needs_human", "rejected"):
             return "needs_human"
         return "not_attempted"
@@ -114,6 +116,7 @@ def cluster_detail(
                 "targets",
                 "routed_without_ai",
                 "combined_ok",
+                "findings",
             },
         )
     return detail

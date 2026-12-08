@@ -9,7 +9,14 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from janus.models.axe import Impact
-from janus.models.remediation import CheckResult, NewViolation, PatchEdit, PatchType, VerifyStatus
+from janus.models.remediation import (
+    CheckResult,
+    FindingStatus,
+    NewViolation,
+    PatchEdit,
+    PatchType,
+    VerifyStatus,
+)
 from janus.models.report import Report
 
 
@@ -121,6 +128,16 @@ class ProposalOut(BaseModel):
     verification: VerificationOut | None
 
 
+class FindingOut(BaseModel):
+    """What happened to one finding of an issue."""
+
+    evidence_id: str
+    kind: str
+    page_index: int
+    status: FindingStatus
+    reason: str
+
+
 class ClusterOut(BaseModel):
     id: str
     title: str
@@ -133,8 +150,10 @@ class ClusterOut(BaseModel):
     pages: list[str]
     selectors: list[str]
     priority: int | None
-    status: Literal["open", "fixed_verified", "needs_human", "not_attempted"]
+    status: Literal["open", "fixed_verified", "partly_fixed", "needs_human", "not_attempted"]
     status_reason: str | None
+    findings: list[FindingOut] = []
+    """Per finding, once the issue was selected for fixing (empty for older scans)."""
     proposals: list[ProposalOut]
 
 

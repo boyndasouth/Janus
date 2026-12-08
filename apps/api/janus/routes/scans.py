@@ -30,6 +30,7 @@ from janus.core.ssrf import validate_url
 from janus.core.storage import StorageError
 from janus.models.api import (
     ClusterOut,
+    FindingOut,
     IssuesResponse,
     ProposalOut,
     ReportResponse,
@@ -220,6 +221,7 @@ def _cluster(row: dict[str, Any], signed: dict[str, str | None]) -> ClusterOut:
         priority=row["priority"],
         status=row["status"],
         status_reason=remediation.get("reason"),
+        findings=[FindingOut.model_validate(f) for f in remediation.get("findings", [])],
         proposals=[_proposal(fix, signed) for fix in row["fixes"]],
     )
 

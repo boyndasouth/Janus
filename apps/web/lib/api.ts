@@ -483,6 +483,11 @@ export interface components {
         };
         /** ClusterOut */
         ClusterOut: {
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["FindingOut"][];
             /** Id */
             id: string;
             /** Impact */
@@ -505,7 +510,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "open" | "fixed_verified" | "needs_human" | "not_attempted";
+            status: "open" | "fixed_verified" | "partly_fixed" | "needs_human" | "not_attempted";
             /** Status Reason */
             status_reason: string | null;
             /** Title */
@@ -638,6 +643,25 @@ export interface components {
             message: string;
         };
         /**
+         * FindingOut
+         * @description What happened to one finding of an issue.
+         */
+        FindingOut: {
+            /** Evidence Id */
+            evidence_id: string;
+            /** Kind */
+            kind: string;
+            /** Page Index */
+            page_index: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "needs_human" | "not_attempted" | "rejected";
+        };
+        /**
          * FixNeedsHumanEvent
          * @description A `fix.needs_human` event (the data of a `scan_event` SSE frame).
          */
@@ -664,6 +688,44 @@ export interface components {
             cluster_id: string;
             /** Reason */
             reason?: string | null;
+        };
+        /**
+         * FixPartlyFixedEvent
+         * @description A `fix.partly_fixed` event (the data of a `scan_event` SSE frame).
+         */
+        FixPartlyFixedEvent: {
+            /** Agent */
+            agent: string;
+            /** Id */
+            id: number;
+            payload: components["schemas"]["FixPartlyFixedPayload"];
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "fix.partly_fixed";
+        };
+        /** FixPartlyFixedPayload */
+        FixPartlyFixedPayload: {
+            /** Cluster Id */
+            cluster_id: string;
+            /**
+             * Open Kinds
+             * @default []
+             */
+            open_kinds: string[];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Verified Kinds
+             * @default []
+             */
+            verified_kinds: string[];
         };
         /**
          * FixPreparedEvent
@@ -1295,6 +1357,24 @@ export interface components {
              */
             origin: "ai" | "deterministic";
         };
+        /**
+         * ReportFinding
+         * @description One finding of an issue and what happened to it.
+         */
+        ReportFinding: {
+            /** Kind */
+            kind: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "needs_human" | "not_attempted" | "rejected";
+        };
         /** ReportFix */
         ReportFix: {
             /** Attempts */
@@ -1313,6 +1393,11 @@ export interface components {
             /** Patch Type */
             patch_type: string;
             /**
+             * Still Open
+             * @default []
+             */
+            still_open: string[];
+            /**
              * Wording Review
              * @default []
              */
@@ -1327,6 +1412,11 @@ export interface components {
             confidence: string;
             /** Explanation */
             explanation: string;
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["ReportFinding"][];
             /** Fix Id */
             fix_id?: string | null;
             /** Impact */
@@ -1341,7 +1431,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "fixed_verified" | "needs_human" | "not_attempted" | "open";
+            status: "fixed_verified" | "partly_fixed" | "needs_human" | "not_attempted" | "open";
             /** Title */
             title: string;
             /** Wcag Sc */
@@ -2188,7 +2278,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScanStartedEvent"] | components["schemas"]["ScanFinishedEvent"] | components["schemas"]["ScanFailedEvent"] | components["schemas"]["AiUnavailableEvent"] | components["schemas"]["BudgetExceededEvent"] | components["schemas"]["StepStartedEvent"] | components["schemas"]["StepFinishedEvent"] | components["schemas"]["ToolStartedEvent"] | components["schemas"]["ToolFinishedEvent"] | components["schemas"]["ToolFailedEvent"] | components["schemas"]["CrawlPlannedEvent"] | components["schemas"]["PageNotAuditedEvent"] | components["schemas"]["PageDetectedEvent"] | components["schemas"]["ClusterCreatedEvent"] | components["schemas"]["TriageSelectedEvent"] | components["schemas"]["FixPreparedEvent"] | components["schemas"]["RemediationStoppedEvent"] | components["schemas"]["FixNeedsHumanEvent"] | components["schemas"]["FixProposedEvent"] | components["schemas"]["VerifyStartedEvent"] | components["schemas"]["VerifyFinishedEvent"] | components["schemas"]["FixRetryEvent"] | components["schemas"]["AuditFinalEvent"] | components["schemas"]["ReportDraftedEvent"] | components["schemas"]["CriticFinishedEvent"] | components["schemas"]["ReportRevisedEvent"] | components["schemas"]["ReportWithheldEvent"] | components["schemas"]["ReportFinalEvent"] | components["schemas"]["AgentStartedEvent"] | components["schemas"]["AgentFinishedEvent"] | components["schemas"]["AgentFailedEvent"] | components["schemas"]["LlmInvalidOutputEvent"] | components["schemas"]["LlmJsonTailIgnoredEvent"] | components["schemas"]["LlmUnavailableEvent"] | components["schemas"]["LlmFallbackEvent"] | components["schemas"]["ProviderExhaustedEvent"] | components["schemas"]["PersistFailedEvent"];
+                    "application/json": components["schemas"]["ScanStartedEvent"] | components["schemas"]["ScanFinishedEvent"] | components["schemas"]["ScanFailedEvent"] | components["schemas"]["AiUnavailableEvent"] | components["schemas"]["BudgetExceededEvent"] | components["schemas"]["StepStartedEvent"] | components["schemas"]["StepFinishedEvent"] | components["schemas"]["ToolStartedEvent"] | components["schemas"]["ToolFinishedEvent"] | components["schemas"]["ToolFailedEvent"] | components["schemas"]["CrawlPlannedEvent"] | components["schemas"]["PageNotAuditedEvent"] | components["schemas"]["PageDetectedEvent"] | components["schemas"]["ClusterCreatedEvent"] | components["schemas"]["TriageSelectedEvent"] | components["schemas"]["FixPreparedEvent"] | components["schemas"]["RemediationStoppedEvent"] | components["schemas"]["FixNeedsHumanEvent"] | components["schemas"]["FixPartlyFixedEvent"] | components["schemas"]["FixProposedEvent"] | components["schemas"]["VerifyStartedEvent"] | components["schemas"]["VerifyFinishedEvent"] | components["schemas"]["FixRetryEvent"] | components["schemas"]["AuditFinalEvent"] | components["schemas"]["ReportDraftedEvent"] | components["schemas"]["CriticFinishedEvent"] | components["schemas"]["ReportRevisedEvent"] | components["schemas"]["ReportWithheldEvent"] | components["schemas"]["ReportFinalEvent"] | components["schemas"]["AgentStartedEvent"] | components["schemas"]["AgentFinishedEvent"] | components["schemas"]["AgentFailedEvent"] | components["schemas"]["LlmInvalidOutputEvent"] | components["schemas"]["LlmJsonTailIgnoredEvent"] | components["schemas"]["LlmUnavailableEvent"] | components["schemas"]["LlmFallbackEvent"] | components["schemas"]["ProviderExhaustedEvent"] | components["schemas"]["PersistFailedEvent"];
                     "text/event-stream": unknown;
                 };
             };
