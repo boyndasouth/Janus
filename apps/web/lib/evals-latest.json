@@ -1,13 +1,17 @@
 {
   "mode": "full",
-  "ran_at": "2026-12-08T04:17:27+00:00",
+  "ran_at": "2026-12-08T05:56:44+00:00",
   "models": {
     "primary": "gemini/gemini-3.5-flash-lite",
     "fallbacks": [
       "groq/openai/gpt-oss-120b",
       "openrouter/nvidia/nemotron-3.5-super-vl:free"
     ],
-    "vision": "gemini/gemini-3.5-flash-lite"
+    "vision": "gemini/gemini-3.5-flash-lite",
+    "vision_fallbacks": [
+      "groq/qwen/qwen3.8-27b",
+      "openrouter/nvidia/nemotron-3.5-super-vl:free"
+    ]
   },
   "cassette_mode": "replay",
   "summary": {
@@ -29,7 +33,9 @@
     "tokens": 229328,
     "attempted": 27,
     "verified": 16,
-    "median_page_seconds": 7.1,
+    "median_page_seconds": 7.8,
+    "est_tokens_per_5_page_scan": 55688,
+    "est_seconds_per_5_page_scan": 37.6,
     "decline_retries": {}
   },
   "pages": [
@@ -120,7 +126,8 @@
       "verified_findings": 4,
       "requests": 7,
       "tokens": 15348,
-      "seconds": 12.94,
+      "seconds": 16.06,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 2,
         "groq/openai/gpt-oss-120b": 5
@@ -169,7 +176,8 @@
       "verified_findings": 1,
       "requests": 8,
       "tokens": 9325,
-      "seconds": 6.1,
+      "seconds": 5.97,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -228,7 +236,8 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 12011,
-      "seconds": 9.69,
+      "seconds": 8.64,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 4
@@ -299,7 +308,8 @@
       "verified_findings": 1,
       "requests": 8,
       "tokens": 18266,
-      "seconds": 8.04,
+      "seconds": 7.8,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 4,
@@ -404,7 +414,8 @@
       "verified_findings": 2,
       "requests": 8,
       "tokens": 15822,
-      "seconds": 7.0,
+      "seconds": 7.25,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -452,7 +463,8 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 8507,
-      "seconds": 8.65,
+      "seconds": 9.93,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
       }
@@ -500,7 +512,8 @@
       "verified_findings": 1,
       "requests": 8,
       "tokens": 11792,
-      "seconds": 6.19,
+      "seconds": 6.31,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -559,7 +572,8 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 10152,
-      "seconds": 7.11,
+      "seconds": 7.8,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
         "groq/openai/gpt-oss-120b": 2
@@ -641,7 +655,8 @@
       "verified_findings": 3,
       "requests": 9,
       "tokens": 13042,
-      "seconds": 5.63,
+      "seconds": 5.77,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7,
         "groq/openai/gpt-oss-120b": 2
@@ -712,7 +727,8 @@
       "verified_findings": 0,
       "requests": 10,
       "tokens": 22606,
-      "seconds": 5.07,
+      "seconds": 5.31,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 9,
         "groq/qwen/qwen3.8-27b": 1
@@ -761,7 +777,8 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 8775,
-      "seconds": 8.44,
+      "seconds": 8.51,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
       }
@@ -809,7 +826,8 @@
       "verified_findings": 1,
       "requests": 10,
       "tokens": 17249,
-      "seconds": 8.51,
+      "seconds": 8.23,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7,
         "groq/openai/gpt-oss-120b": 3
@@ -869,7 +887,8 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 10102,
-      "seconds": 7.8,
+      "seconds": 8.01,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
       }
@@ -918,6 +937,7 @@
       "requests": 7,
       "tokens": 10483,
       "seconds": 5.83,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 4,
         "groq/openai/gpt-oss-120b": 3
@@ -977,7 +997,8 @@
       "verified_findings": 0,
       "requests": 7,
       "tokens": 9703,
-      "seconds": 3.09,
+      "seconds": 3.19,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
         "groq/openai/gpt-oss-120b": 2
@@ -1037,7 +1058,8 @@
       "verified_findings": 0,
       "requests": 6,
       "tokens": 6458,
-      "seconds": 2.7,
+      "seconds": 3.12,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
         "groq/openai/gpt-oss-120b": 1
@@ -1097,7 +1119,8 @@
       "verified_findings": 1,
       "requests": 10,
       "tokens": 15956,
-      "seconds": 7.5,
+      "seconds": 8.33,
+      "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8,
         "groq/openai/gpt-oss-120b": 2
@@ -1123,7 +1146,8 @@
       "verified_findings": 0,
       "requests": 10,
       "tokens": 13731,
-      "seconds": 6.74,
+      "seconds": 9.1,
+      "pages_audited": 2,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 7

@@ -24,6 +24,17 @@ describe("eval results", () => {
     expect(rows["Median time per page"]!.value).toBe("31.5 s");
   });
 
+  it("shows the 5-page scan estimate, without its time for replayed runs", () => {
+    const summary = { est_tokens_per_5_page_scan: 61250, est_seconds_per_5_page_scan: 30.5 };
+    const live = metricRows(latestEvals({ mode: "full", ran_at: "x", pages: [], cassette_mode: "off", summary })!);
+    expect(Object.fromEntries(live.map((r) => [r.name, r.value]))).toMatchObject({
+      "Tokens per 5-page scan (estimate)": "61,250",
+      "Time per 5-page scan (estimate)": "30.5 s",
+    });
+    const replayed = metricRows(latestEvals({ mode: "full", ran_at: "x", pages: [], cassette_mode: "replay", summary })!);
+    expect(replayed.map((r) => r.name)).not.toContain("Time per 5-page scan (estimate)");
+  });
+
   it("hides timings of replayed runs (they measure the tools only)", () => {
     const run = latestEvals({ mode: "full", ran_at: "x", pages: [], cassette_mode: "replay",
                               summary: { median_page_seconds: 4.1 } });  // prettier-ignore
