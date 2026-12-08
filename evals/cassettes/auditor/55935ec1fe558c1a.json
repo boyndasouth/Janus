@@ -1,0 +1,12 @@
+{
+  "key": "55935ec1fe558c1a4c53ba2be930d5eec3dfbf87cfdcad150353f2ae93181fc8",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"clusters\": [\n    {\n      \"title\": \"Missing and Inaccurate Image Alternative Text\",\n      \"root_cause\": \"Images are implemented with missing, inaccurate, or improperly configured alternative text across various elements, failing to convey the correct visual information to screen reader users.\",\n      \"evidence_ids\": [\n        \"axe:p0:input-image-alt\",\n        \"vis:p0:1\",\n        \"vis:p0:2\"\n      ]\n    },\n    {\n      \"title\": \"Unnamed and Empty Links\",\n      \"root_cause\": \"Links lack discernible text or accessible names, preventing assistive technology users from understanding their destination or purpose.\",\n      \"evidence_ids\": [\n        \"axe:p0:link-name\",\n        \"aria:p0:0\",\n        \"vis:p0:0\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 945,
+  "completion_tokens": 201,
+  "recorded_at": "2026-12-08T02:03:27.599353Z",
+  "request_preview": "Site: <origin>/10-alt-quality.html\nPages audited:\npage 0: <origin>/10-alt-quality.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:image-redundant-alt] axe/image-redundant-alt | best_practice | minor | SC none (best practice) | page 0 | 1x | targets: #redundant | Alternative text of ima"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "9e0f9fd3cb7115a3d3cb29553f750c761f3f15ff50dc7cc53e3da04dd99c9002",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":4,\"fix_effort\":\"medium\",\"rationale\":\"The marquee creates moving text that cannot be paused, which can disorient users and impede task completion.\"},{\"cluster_id\":\"c2\",\"user_impact\":5,\"fix_effort\":\"high\",\"rationale\":\"Without captions, deaf or hard‑of‑hearing users cannot understand the video content, blocking access to key information.\"},{\"cluster_id\":\"c3\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"Autoplaying media starts unexpected audio/video, disrupting users; removing autoplay or adding controls is a simple change.\"}],\"merges\":[]}",
+  "prompt_tokens": 880,
+  "completion_tokens": 608,
+  "recorded_at": "2026-12-08T02:07:55.323535Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Use of deprecated marquee element | impact serious | violation | SC 2.2.2 | reach 1 | sources axe | evidence axe:p0:marquee | root cause: The page includes a <marquee> element (#ticker) which is deprecated"
+}

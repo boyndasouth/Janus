@@ -1,0 +1,12 @@
+{
+  "key": "a5de9e0dee4a2ebe020dca1d08ed204d3a6c28f64157225b0cef9805097ff15e",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Add an accessible name to the RSS link using aria-label.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#rss\",\n          \"set\": {\n            \"aria-label\": \"RSS Feed\"\n          }\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"patch_type\": \"css\",\n      \"rationale\": \"Add an underline to the link within the text block so it does not rely solely on color to be distinguished.\",\n      \"css\": \"#roadworks { text-decoration: underline; }\"\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 2497,
+  "completion_tokens": 195,
+  "recorded_at": "2026-12-08T01:57:37.221589Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Links with missing or non-descriptive names\nWCAG 2.4.4, 4.1.2 | impact serious | kinds: link-name\nAllowed patch_t"
+}

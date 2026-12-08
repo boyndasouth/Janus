@@ -1,0 +1,12 @@
+{
+  "key": "42581332f0ee3daa8d7655f7fc9c3285989a2879df5e5364995dce638385a101",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"clusters\": [\n    {\n      \"title\": \"Form elements missing accessible labels\",\n      \"root_cause\": \"Form controls such as checkboxes and radio buttons are implemented without proper associated label elements or accessible names, causing screen readers to fail in identifying their purpose.\",\n      \"evidence_ids\": [\n        \"axe:p0:label\",\n        \"aria:p0:0\",\n        \"aria:p0:1\"\n      ]\n    },\n    {\n      \"title\": \"Form fields with multiple labels\",\n      \"root_cause\": \"A form field is associated with more than one label element, which can confuse screen readers and cause unpredictable reading behavior.\",\n      \"evidence_ids\": [\n        \"axe:p0:form-field-multiple-labels:review\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 761,
+  "completion_tokens": 186,
+  "recorded_at": "2026-12-08T01:58:46.568391Z",
+  "request_preview": "Site: <origin>/17-form-groups.html\nPages audited:\npage 0: <origin>/17-form-groups.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:label-title-only] axe/label-title-only | best_practice | serious | SC none (best practice) | page 0 | 1x | targets: #guests | Form elements should have a vi"
+}

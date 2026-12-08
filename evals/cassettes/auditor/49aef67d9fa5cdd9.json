@@ -1,0 +1,12 @@
+{
+  "key": "49aef67d9fa5cdd92cb07aa9c64839b9d71f13ed5fc8c0fb2e8d108850d7b698",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"clusters\":[{\"title\":\"Heading markup problems\",\"root_cause\":\"Headings are empty, missing, or have incorrect hierarchical order, causing confusion for screen reader users.\",\"evidence_ids\":[\"axe:p0:empty-heading\",\"axe:p0:heading-order\",\"axe:p0:page-has-heading-one\",\"aria:p0:0\",\"aria:p0:1\",\"aria:p0:j0\"]}]}",
+  "prompt_tokens": 874,
+  "completion_tokens": 532,
+  "recorded_at": "2026-12-08T01:55:11.646405Z",
+  "request_preview": "Site: <origin>/09-headings.html\nPages audited:\npage 0: <origin>/09-headings.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:empty-heading] axe/empty-heading | best_practice | minor | SC none (best practice) | page 0 | 1x | targets: #spacer | Headings should not be empty\n[axe:p0:heading"
+}

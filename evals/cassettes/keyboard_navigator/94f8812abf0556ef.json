@@ -1,0 +1,12 @@
+{
+  "key": "94f8812abf0556ef6236aaf1d0a3a77a1f0b02776db1f9e7c768c4773416eb18",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": []\n}",
+  "prompt_tokens": 889,
+  "completion_tokens": 16,
+  "recorded_at": "2026-12-08T01:58:44.849351Z",
+  "request_preview": "Page: <origin>/17-form-groups.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #sat | input | Saturday | visible\n2 | #veg | input |  | visible\n3 | #guests |"
+}

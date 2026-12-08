@@ -1,0 +1,12 @@
+{
+  "key": "507dcd413db0673f607cb2e63ef50df80571bc97ff8f8895823d6fbe58a4444e",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Add empty alt text to decorative image button #search-go and correct alt text on #wrong-alt using Vision Inspector description.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#search-go\",\n          \"set\": {\n            \"alt\": \"\"\n          }\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"#wrong-alt\",\n          \"set\": {\n            \"alt\": \"Landscape with blue sky and white ground\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 2734,
+  "completion_tokens": 174,
+  "recorded_at": "2026-12-08T02:03:40.003596Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Missing and Inaccurate Image Alternative Text\nWCAG 1.1.1, 4.1.2 | impact critical | kinds: input-image-alt, alt_s"
+}

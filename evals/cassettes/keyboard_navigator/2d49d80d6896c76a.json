@@ -1,0 +1,12 @@
+{
+  "key": "2d49d80d6896c76a74be026bb181782a1068fc19aabbc44cdddd7bb2c51060b8",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": []\n}",
+  "prompt_tokens": 836,
+  "completion_tokens": 16,
+  "recorded_at": "2026-12-08T02:07:51.479445Z",
+  "request_preview": "Page: <origin>/15-autoplay-media.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #tour | video |  | visible\n2 | #podcast | audio |  | visible\n</page_data>\n"
+}

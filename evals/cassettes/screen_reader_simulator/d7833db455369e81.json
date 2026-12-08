@@ -1,0 +1,12 @@
+{
+  "key": "d7833db455369e81610bb63ad9aa5eadcfd3f3922be17a17c5a73d52b8c74ddd",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [\n    {\n      \"evidence_ids\": [\n        \"aria:p0:0\",\n        \"aria:p0:1\",\n        \"aria:p0:2\"\n      ],\n      \"false_positive\": false,\n      \"severity\": \"moderate\",\n      \"title\": \"Links with non-descriptive 'Read more' text\",\n      \"user_impact\": \"Screen reader users who review lists of links out of context hear multiple 'Read more' links without knowing which article each one refers to.\"\n    },\n    {\n      \"evidence_ids\": [\n        \"aria:p0:3\"\n      ],\n      \"false_positive\": false,\n      \"severity\": \"serious\",\n      \"title\": \"Link with no accessible name\",\n      \"user_impact\": \"Screen readers announce this link as unlabelled or empty, providing no information about its destination or purpose.\"\n    }\n  ],\n  \"judgments\": []\n}",
+  "prompt_tokens": 1467,
+  "completion_tokens": 220,
+  "recorded_at": "2026-12-08T01:57:31.312168Z",
+  "request_preview": "Page: <origin>/13-link-purpose.html\n\nAutomated accessibility-tree findings (evidence):\n[aria:p0:0] aria/generic_link_text | candidate | moderate | SC 2.4.4 | page 0 | 1x | targets: - | Link text 'Read more' does not describe its destination on its own. (name: \"Read more\")\n[aria:p0:1] aria/generic_li"
+}

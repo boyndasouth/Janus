@@ -1,0 +1,12 @@
+{
+  "key": "4b1611bda0b5e1ea9109cbcf10932c8f64dd19802e404a9ae65b6e23c8f92276",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":4,\"fix_effort\":\"low\",\"rationale\":\"Adding a correct lang attribute to the <html> element is a one‑line change that allows screen readers to announce the page language, preventing navigation confusion for users who rely on language cues.\"},{\"cluster_id\":\"c2\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"Correcting the invalid lang value on the element requires only updating the attribute to a valid language code, ensuring proper pronunciation of foreign text for assistive technology users.\"}],\"merges\":[]}",
+  "prompt_tokens": 806,
+  "completion_tokens": 500,
+  "recorded_at": "2026-12-08T01:57:50.786485Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Invalid document language | impact serious | violation | SC 3.1.1 | reach 1 | sources axe | evidence axe:p0:html-lang-valid | root cause: The <html> element is missing a valid lang attribute value, which p"
+}

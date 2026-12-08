@@ -1,0 +1,12 @@
+{
+  "key": "5214c2288e5ed15ef745097dbc7db6f37424a5e66539782dcba558a047c3cd6c",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c2\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Add alt text to the image inside the lake link to provide a discernible name.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#lake-link > img\",\n          \"after_html\": \"<img src=\\\"img/lake.svg\\\" alt=\\\"Lake\\\">\"\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c1\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Provide alternative text for the image input and fix the incorrect alt text on the lake image.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#search-go\",\n          \"set\": {\n            \"alt\": \"Search trips\"\n          }\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"#wrong-alt\",\n          \"set\": {\n            \"alt\": \"Landscape with blue sky and white ground\"\n          }\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 3255,
+  "completion_tokens": 289,
+  "recorded_at": "2026-12-08T02:03:38.962591Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c2] Unnamed and Empty Links\nWCAG 1.1.1, 2.4.4, 4.1.2 | impact critical | kinds: link-name, alt_missing\nAllowed patch_"
+}

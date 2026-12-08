@@ -1,0 +1,12 @@
+{
+  "key": "2718ad3120cc3bf4ecc52b840a0d377e4f55f3cb7022cf1806a3856ce7fae60f",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"fixes\": [{\"cluster_id\": \"c1\", \"patch_type\": \"html\", \"rationale\": \"Provide a level-1 heading for the page by changing the empty spacer h2 into an h1, and correct the heading hierarchy for the ages subheading to h2.\", \"html_edits\": [{\"page_index\": 0, \"selector\": \"#spacer\", \"after_html\": \"<h1 class=\\\"spacer\\\" id=\\\"spacer\\\">Library news</h1>\"}, {\"page_index\": 0, \"selector\": \"#ages\", \"after_html\": \"<h2 id=\\\"ages\\\">Ages 6 to 12</h2>\"}]}], \"cannot_fix\": []}",
+  "prompt_tokens": 2543,
+  "completion_tokens": 144,
+  "recorded_at": "2026-12-08T01:55:19.973680Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Heading markup problems\nWCAG 2.4.6 | impact moderate | kinds: empty-heading, heading-order, page-has-heading-one\n"
+}

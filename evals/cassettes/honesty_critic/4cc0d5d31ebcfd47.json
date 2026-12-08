@@ -1,0 +1,12 @@
+{
+  "key": "4cc0d5d31ebcfd47564859da81b10f355d4ba6a39cd335f139f8bec2c5601959",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"violations\":[]}",
+  "prompt_tokens": 940,
+  "completion_tokens": 4,
+  "recorded_at": "2026-12-08T02:03:51.942968Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/10-alt-quality.html\nIssues found: 3; selected for fixing: 3; fix verified in a browser: 0; need a person: 2; not attempted: 1\nAutomated-check score as found: 69. With the verified fixes applied: not measured.\n\nReport claims to review (id: te"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "51f4d9fb3b6456ccd84114208651b03d9a5b4dbc51ca59124cf7aaf1ed6c5cd9",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":4,\"fix_effort\":\"medium\",\"rationale\":\"Missing/incorrect table headers stop screen readers from linking cells to headings, which can block users from understanding the table; fixing requires updating the table markup (add proper <th>, correct scope and headers attributes).\"}],\"merges\":[]}",
+  "prompt_tokens": 778,
+  "completion_tokens": 422,
+  "recorded_at": "2026-12-08T01:58:25.917330Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Table Header and Cell Reference Errors | impact serious | violation | SC 1.3.1 | reach 1 | sources axe | evidence axe:p0:empty-table-header,axe:p0:scope-attr-valid,axe:p0:td-headers-attr | root cause: The "
+}

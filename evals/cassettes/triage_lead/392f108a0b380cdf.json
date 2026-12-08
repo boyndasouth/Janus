@@ -1,0 +1,12 @@
+{
+  "key": "392f108a0b380cdf3c8c7ef7715393077a385cae7a1873dfd1e476ca58118374",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":5,\"fix_effort\":\"low\",\"rationale\":\"Missing accessible names prevent screen reader users from identifying form controls; adding proper <label> or aria-label is a one‑line fix.\"},{\"cluster_id\":\"c2\",\"user_impact\":3,\"fix_effort\":\"medium\",\"rationale\":\"Multiple labels can confuse screen readers; fixing requires adjusting markup to associate a single label per field.\"},{\"cluster_id\":\"c3\",\"user_impact\":2,\"fix_effort\":\"low\",\"rationale\":\"Visible labels aid usability but don’t block tasks; adding a text label or simple CSS change is straightforward.\"}],\"merges\":[{\"cluster_id\":\"c3\",\"into\":\"c1\",\"reason\":\"Both clusters address labeling; c3 is a best‑practice variant of the critical missing‑label issue in c1.\"}]}",
+  "prompt_tokens": 930,
+  "completion_tokens": 961,
+  "recorded_at": "2026-12-08T01:58:51.528237Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Form elements missing accessible labels | impact critical | violation | SC 4.1.2 | reach 1 | sources axe,aria | evidence axe:p0:label,aria:p0:0,aria:p0:1 | root cause: Form controls such as checkboxes and "
+}

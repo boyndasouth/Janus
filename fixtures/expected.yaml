@@ -326,6 +326,8 @@ pages:
         name: Ages 6 to 12
         wcag_sc: []
         fix: { expect: not_attempted, same_as: f09-heading-skip-axe, reason: "same heading as the axe heading-order finding; if the Triage Lead merges the two, it takes that finding's outcome" }
+    incidental:
+      - { detector: llm, rule: heading_not_descriptive, reason: "the Screen Reader Simulator's judgment on the same empty heading as f09-empty-heading" }
     must_not_flag:
       - { detector: aria, rule: skipped_heading_level, name: "North branch", reason: "h2 to h3 is correct" }
 
@@ -346,7 +348,7 @@ pages:
         selector: "#lake-link"
         wcag_sc: ["2.4.4", "4.1.2"]
         impact: serious
-        fix: { expect: verified, reason: "aria-label on the link (wording to confirm)" }
+        fix: { expect: needs_human, reason: "the right fix is the Vision Inspector's alt on the image (not an aria-label on the link); alt text always needs a person to confirm" }
       - id: f10-input-image-no-alt
         detector: axe
         rule: input-image-alt
@@ -363,6 +365,7 @@ pages:
         fix: { expect: needs_human, reason: "alt text from the Vision Inspector; accuracy needs a person" }
     incidental:
       - { detector: aria, rule: unnamed_link, reason: "same link as f10-image-link-no-name, found in the aria snapshot" }
+      - { detector: vision, rule: alt_missing, selector: "#lake-link > img", reason: "same image link as f10-image-link-no-name, found by the Vision Inspector" }
     must_not_flag:
       - { detector: axe, rule: image-alt, selector: "#good-alt", reason: "descriptive alt" }
       - { detector: axe, rule: image-alt, selector: "#decorative10", reason: "alt=\"\" on a decorative image" }

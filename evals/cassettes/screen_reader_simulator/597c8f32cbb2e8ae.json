@@ -1,0 +1,12 @@
+{
+  "key": "597c8f32cbb2e8aeb3af2fe43b45e99f762b9774d3477d41400e20a695a997b0",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\":[{\"evidence_ids\":[\"aria:p0:0\"],\"title\":\"Link has no accessible name\",\"user_impact\":\"When navigating by links, screen reader users encounter a link with no announced text or purpose, making it impossible to know where it leads.\",\"severity\":\"serious\"}],\"judgments\":[]}",
+  "prompt_tokens": 1159,
+  "completion_tokens": 63,
+  "recorded_at": "2026-12-08T02:03:21.910040Z",
+  "request_preview": "Page: <origin>/10-alt-quality.html\n\nAutomated accessibility-tree findings (evidence):\n[aria:p0:0] aria/unnamed_link | violation | serious | SC 2.4.4,4.1.2 | page 0 | 1x | targets: - | Link has no accessible name.\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- banner:\n  - paragraph: \"F"
+}

@@ -15,6 +15,11 @@
   <main>
     <h1>Lake trips</h1>
 
+    <!-- SEEDED f10-wrong-alt: alt that describes a different picture (the image shows a lake).
+         First of the images with a plausible alt: the Vision Inspector sees at most
+         MAX_VISION_IMAGES_PER_PAGE (3), flagged images first, then document order. -->
+    <img id="wrong-alt" src="img/lake.svg" alt="Group photo of the guiding team">
+
     <!-- SEEDED f10-redundant-alt: the image's alt repeats the link text, so it is read twice -->
     <p><a id="kayak-link" href="#kayaks"><img id="redundant" src="img/kayak.svg" alt="Kayak rental"> Kayak rental</a></p>
 
@@ -27,9 +32,6 @@
       <input id="trip-q" type="search">
       <input id="search-go" type="image" src="img/divider.svg" width="24" height="24">
     </form>
-
-    <!-- SEEDED f10-wrong-alt: alt that describes a different picture (the image shows a lake) -->
-    <img id="wrong-alt" src="img/lake.svg" alt="Group photo of the guiding team">
 
     <!-- controls -->
     <img id="good-alt" src="img/team.svg" alt="Four guides standing by the boathouse">

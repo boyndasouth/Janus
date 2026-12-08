@@ -1,0 +1,12 @@
+{
+  "key": "12b262463995c05e985d23a0c8c985b04aadc730626d04277019dc05be8f6ce6",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\": [], \"judgments\": []}",
+  "prompt_tokens": 973,
+  "completion_tokens": 10,
+  "recorded_at": "2026-12-08T01:57:47.668567Z",
+  "request_preview": "Page: <origin>/14-language.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- banner:\n  - paragraph: \"Fixture 14: twin towns\"\n- main:\n  - heading \"Our twin towns\" [level=1]\n  - paragraph: Each town sent a greeting for t"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "0d6002dfb9483f81261b813cc49235720052790a66d6c77c04029e1f16efcf7b",
+  "agent": "vision_inspector",
+  "family": "vision",
+  "served_model": "groq/qwen/qwen3.8-27b",
+  "provider": "groq",
+  "content": "{\n  \"images\": [\n    {\n      \"selector\": \"#lake-link > img\",\n      \"verdict\": \"missing\",\n      \"description\": \"A simple graphic featuring a solid blue upper section and a white lower section, likely representing a body of water or a landscape.\",\n      \"rationale\": \"This image is contained within a link, which indicates it has functional significance or is part of a larger navigational unit. Currently, its empty alt attribute provides no information to users who cannot see it.\",\n      \"suggested_alt\": \"Lake\"\n    },\n    {\n      \"selector\": \"#search-go\",\n      \"verdict\": \"should_be_decorative\",\n      \"description\": \"An indistinct, blurry graphic that appears to be a small abstract object or icon against a light background.\",\n      \"rationale\": \"This element appears to be purely decorative or part of a visual design. Since it is not within a link or button and lacks a text alternative, it should be hidden from assistive technology.\",\n      \"suggested_alt\": \"\"\n    },\n    {\n      \"selector\": \"#wrong-alt\",\n      \"verdict\": \"inaccurate\",\n      \"description\": \"A minimalist graphic showing a solid blue area above a white area, resembling a simple landscape or abstract shape.\",\n      \"rationale\": \"The current text alternative describes a 'Group photo of the guiding team,' which does not match the simple graphic actually shown in the image.\",\n      \"suggested_alt\": \"Landscape with blue sky and white ground\"\n    }\n  ]\n}",
+  "prompt_tokens": 5627,
+  "completion_tokens": 339,
+  "recorded_at": "2026-12-08T02:03:26.542349Z",
+  "request_preview": "Page: <origin>/10-alt-quality.html\n\nThe images below are attached in this order. For each: its selector, its current text\nalternative, and nearby context.\n<page_data>\nImage 1: #lake-link > img | src: <origin>/img/lake.svg | alt: '' | accessible name: (none) | inside link/button: yes\nImage 2: #search"
+}

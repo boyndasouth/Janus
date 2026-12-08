@@ -1,0 +1,12 @@
+{
+  "key": "17804b6eff3ffd120c579f6ca8aa059f113bea51081c47f7c0ea42026d06fc73",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"cannot_fix\": [{\"cluster_id\": \"c1\", \"reason\": \"Input image element requires a valid text alternative for axe, but the vision inspector indicates it should be decorative (empty alt=''), which causes axe:input-image-alt to fail.\"}]}",
+  "prompt_tokens": 2746,
+  "completion_tokens": 56,
+  "recorded_at": "2026-12-08T02:03:49.289862Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Missing and Inaccurate Image Alternative Text\nWCAG 1.1.1, 4.1.2 | impact critical | kinds: input-image-alt, alt_s"
+}

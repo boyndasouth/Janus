@@ -1,0 +1,12 @@
+{
+  "key": "9d085fcd87e18055f08856cf895d3c50a48d0abe91f7108f900ff341df528641",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\": [], \"judgments\": []}",
+  "prompt_tokens": 827,
+  "completion_tokens": 10,
+  "recorded_at": "2026-12-08T01:56:36.419524Z",
+  "request_preview": "Page: <origin>/12-consent-banner.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #visit | a | Plan your visit | visible\n</page_data>\n\n1. For each finding w"
+}

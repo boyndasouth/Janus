@@ -1,0 +1,12 @@
+{
+  "key": "5ef297d2235000dd783959447c5e3d6fb735c38e7c406dff75ed94f822762fbb",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":5,\"fix_effort\":\"low\",\"rationale\":\"Unnamed buttons in the cookie consent banner completely block screen reader users from understanding or operating the control, but fixing it requires only adding an accessible name or text.\"},{\"cluster_id\":\"c2\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"Low color contrast makes text difficult to read for users with visual impairments, though it typically does not completely block task completion.\"}],\"merges\":[]}",
+  "prompt_tokens": 805,
+  "completion_tokens": 109,
+  "recorded_at": "2026-12-08T01:56:47.641966Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Missing Button Names | impact critical | violation | SC 4.1.2 | reach 1 | sources axe,aria | evidence axe:p0:button-name,aria:p0:0 | root cause: Buttons lack text or an accessible name, making them unident"
+}

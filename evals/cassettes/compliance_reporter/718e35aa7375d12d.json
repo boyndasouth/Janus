@@ -1,0 +1,12 @@
+{
+  "key": "718e35aa7375d12def4e07df974c820cd17d40538b81381279d0d39c496ec185",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"executive_summary\": [\n    {\n      \"text\": \"The automated scan of <origin>/13-link-purpose.html found 2 issues, resulting in an initial score of 74.\",\n      \"refs\": [\n        \"scan\",\n        \"c1\",\n        \"c2\"\n      ]\n    },\n    {\n      \"text\": \"Fix [c2-a1] for issue [c2] was verified in a browser test, bringing the score to 82.\",\n      \"refs\": [\n        \"c2\",\n        \"c2-a1\",\n        \"scan\"\n      ]\n    },\n    {\n      \"text\": \"Issue [c1] still needs a person to fix or confirm, as automated checks found remaining affected elements.\",\n      \"refs\": [\n        \"c1\"\n      ]\n    }\n  ],\n  \"issue_explanations\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"plain_language\": \"Links with missing or non-descriptive names make it difficult for screen reader users to understand where the link leads.\",\n      \"refs\": [\n        \"c1\",\n        \"axe:p0:link-name\"\n      ]\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"plain_language\": \"Links that are insufficiently distinguishable in text blocks are hard for users with low vision to identify as clickable text.\",\n      \"refs\": [\n        \"c2\",\n        \"axe:p0:link-in-text-block\"\n      ]\n    }\n  ],\n  \"next_steps\": [\n    {\n      \"text\": \"Address issue [c1] manually by reviewing and updating link names for the remaining affected elements.\",\n      \"refs\": [\n        \"c1\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 1212,
+  "completion_tokens": 438,
+  "recorded_at": "2026-12-08T01:57:43.065207Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (1): <origin>/13-link-purpose.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 1; need a person: 1; not attempted: 0\nAutomated-check score as found: 74. With the verified fixes applied: 82.\n\nIssues (statu"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "4ba84bbf9cf7e4e65dde5cb81aa8ce4adbb9b6d2c5879a36a1eb30e0a43085eb",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"clusters\": [\n    {\n      \"title\": \"Invalid document language\",\n      \"root_cause\": \"The <html> element is missing a valid lang attribute value, which prevents screen readers from correctly identifying the primary language of the page.\",\n      \"evidence_ids\": [\n        \"axe:p0:html-lang-valid\"\n      ]\n    },\n    {\n      \"title\": \"Invalid element language attribute\",\n      \"root_cause\": \"An element on the page contains a lang attribute with an invalid value, which prevents assistive technologies from properly pronouncing or interpreting the foreign text.\",\n      \"evidence_ids\": [\n        \"axe:p0:valid-lang\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 592,
+  "completion_tokens": 162,
+  "recorded_at": "2026-12-08T01:57:48.611332Z",
+  "request_preview": "Site: <origin>/14-language.html\nPages audited:\npage 0: <origin>/14-language.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:html-lang-valid] axe/html-lang-valid | violation | serious | SC 3.1.1 | page 0 | 1x | targets: html | <html> element must have a valid value for the lang attribut"
+}

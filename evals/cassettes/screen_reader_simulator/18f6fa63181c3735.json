@@ -1,0 +1,12 @@
+{
+  "key": "18f6fa63181c3735870cb964f638c9c035a093f208dcbcc8d286752ecce8a74e",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\": [], \"judgments\": []}",
+  "prompt_tokens": 1394,
+  "completion_tokens": 10,
+  "recorded_at": "2026-12-08T01:58:23.248464Z",
+  "request_preview": "Page: <origin>/16-data-tables.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- banner:\n  - paragraph: \"Fixture 16: bus timetable\"\n- main:\n  - heading \"Bus timetable\" [level=1]\n  - table \"Route 1\":\n    - caption: Route"
+}

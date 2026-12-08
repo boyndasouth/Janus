@@ -1,0 +1,12 @@
+{
+  "key": "e349a1cb622f9d28538e42661b0a89d5a66c5c15564aa47ed39cfa980d6a4e28",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"issues\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"user_impact\": 3,\n      \"fix_effort\": \"medium\",\n      \"rationale\": \"Missing level-1 headings and broken heading hierarchies make document navigation confusing for screen reader users, requiring template or markup corrections.\"\n    }\n  ],\n  \"merges\": []\n}",
+  "prompt_tokens": 809,
+  "completion_tokens": 87,
+  "recorded_at": "2026-12-08T01:55:18.398904Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Heading markup problems | impact moderate | candidate | SC 2.4.6 | reach 1 | sources axe,aria | evidence axe:p0:empty-heading,axe:p0:heading-order,axe:p0:page-has-heading-one,aria:p0:0,aria:p0:1,aria:p0:j0"
+}
