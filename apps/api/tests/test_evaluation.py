@@ -236,3 +236,55 @@ def test_decline_retries_are_counted_per_kind() -> None:
     ]  # fmt: skip
     summary = summarize([metrics])["decline_retries"]
     assert summary["label"] == {"retried": 1, "verified": 1}
+
+
+def _found(eid: str, kind: str, status: str) -> Any:
+    from janus.models.remediation import FindingOutcome
+
+    return FindingOutcome(evidence_id=eid, kind=kind, page_index=0, status=status)  # pyright: ignore[reportArgumentType]
+
+
+def test_seed_is_graded_by_its_own_finding_and_by_its_issue() -> None:
+    state = scan_state()
+    item = state.remediation[label_id(state)]
+    item.status = "partly_fixed"
+    item.findings = [_found("axe:p0:label", "label", "verified")]
+    m = scan_metrics("p.html", state, expectation(), "")
+    label = {s.seed: s for s in m.seeds}["s-label"]
+    assert (label.outcome, label.ok) == ("verified", True)
+    assert (label.outcome_issue_level, label.ok_issue_level) == ("needs_human", False)
+    assert m.partly_fixed == 1
+    summary = summarize([m])
+    assert summary["expectation_match"] == 0.333  # as in test_summarize: label still ok
+    assert summary["expectation_match_issue_level"] == 0.0
+    assert summary["partly_fixed_issues"] == 1
+
+
+def test_a_seed_matching_several_findings_takes_the_worst_unless_all_verified() -> None:
+    state = scan_state()
+    state.pages[0].evidence.append(ev("axe:p0:label2", "label", "#email"))
+    item = state.remediation[label_id(state)]
+    item.findings = [
+        _found("axe:p0:label", "label", "verified"),
+        _found("axe:p0:label2", "label", "rejected"),
+    ]
+    seeds = {s.seed: s for s in scan_metrics("p.html", state, expectation(), "").seeds}
+    assert seeds["s-label"].outcome == "needs_human"  # rejected counts as needs_human
+    item.findings[1] = _found("axe:p0:label2", "label", "verified")
+    seeds = {s.seed: s for s in scan_metrics("p.html", state, expectation(), "").seeds}
+    assert seeds["s-label"].outcome == "verified"
+    item.findings[1] = _found("axe:p0:label2", "label", "not_attempted")
+    seeds = {s.seed: s for s in scan_metrics("p.html", state, expectation(), "").seeds}
+    assert seeds["s-label"].outcome == "not_attempted"
+
+
+def test_finding_verified_rate_counts_targeted_findings_of_attempted_issues() -> None:
+    state = scan_state()
+    item = state.remediation[label_id(state)]
+    item.findings = [
+        _found("axe:p0:label", "label", "verified"),
+        _found("x:untargeted", "label-title-only", "not_attempted"),  # not targeted: not counted
+    ]
+    m = scan_metrics("p.html", state, expectation(), "")
+    assert (m.targeted_findings, m.verified_findings) == (1, 1)
+    assert summarize([m])["finding_verified_rate"] == 1.0

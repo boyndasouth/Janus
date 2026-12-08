@@ -131,13 +131,19 @@ def _table(results: list[ScanMetrics], summary: dict[str, Any]) -> str:
         )
         for s in r.seeds:
             if s.ok is False:
-                lines.append(f"    {s.seed}: expected {s.expected}, got {s.outcome}")
+                issue = (
+                    f" (issue: {s.outcome_issue_level})"
+                    if s.outcome_issue_level and s.outcome_issue_level != s.outcome
+                    else ""
+                )
+                lines.append(f"    {s.seed}: expected {s.expected}, got {s.outcome}{issue}")
     lines.append("")
     lines += [f"{k}: {v}" for k, v in summary.items()]
     lines.append(
         "fix_verified_rate counts every attempt; fix_verified_rate_verifiable leaves out issues "
         "that always need a human by design (alt text, specialist judgments). The target "
-        f"({summary['fix_verified_target']}) applies to the second."
+        f"({summary['fix_verified_target']}) applies to the second. expectation_match grades "
+        "each seed by its own findings; expectation_match_issue_level by its issue's status."
     )
     return "\n".join(lines)
 
