@@ -66,23 +66,23 @@ flowchart LR
 
 ## Results
 
-From [`evals/results/latest.json`](evals/results/latest.json): a full eval run on 2026-12-07, **replayed** from recorded model replies (Gemini 3.5 Flash-Lite; 70 replayed requests, no live calls), over 8 seeded fixture pages plus a 2-page mini-site.
-Fixtures 09–17 were added later and are not in this run yet.
+From [`evals/results/latest.json`](evals/results/latest.json): a full eval run on 2026-12-08, **replayed** from recorded model replies (Gemini 3.5 Flash-Lite; 138 replayed requests, no live calls), over 17 seeded fixture pages plus a 2-page mini-site.
 
 | Metric | Value | What it counts |
 |---|---|---|
 | Detection recall | 1.0 | seeded issues found / all seeded issues |
-| Detection precision | 0.923 | correct findings / all findings on labelled pages (2 false positives remain) |
-| Fixes verified, all attempts | 0.688 (11 of 16) | includes alt text and judgment issues, which by design always end with a human |
-| Fixes verified, verifiable attempts | 0.846 | excludes those; the 0.70 target applies here |
+| Detection precision | 0.949 | correct findings / all findings on labelled pages (4 false positives remain) |
+| Fixes verified, all attempts | 0.63 (17 of 27) | includes alt text and judgment issues, which by design always end with a human |
+| Fixes verified, verifiable attempts | 0.773 (17 of 22) | excludes those; the 0.70 target applies here |
 | False verifies | 0.0 | verified fixes that failed the combined re-audit |
 | Honesty violations | 0 | banned phrases or unsupported claims in published reports |
-| Expectation match | 0.966 (0.897 under the old grading) | each seeded issue ended as `expected.yaml` says |
+| Expectation match | 0.875 (0.804 under the old grading) | each seeded issue ended as `expected.yaml` says |
 
 What these numbers do and don't mean:
 
 - **The fixtures are not a held-out test.** They were written for this project and used while tuning the prompts and validators, so the scores show the system works on known cases, not how it does on unseen sites.
-- **The expectation-match rise from 0.897 to 0.966 is a grading change, not a model improvement.** Two seeds report the same problem as another seed; when the Triage Lead merges them into one issue, they are now graded by the seed they duplicate (`fix.same_as`). Both numbers are published. Every other metric is unaffected.
+- **Fixtures 09–17 (added 2026-12-07) lowered the fix and expectation numbers.** On 8 fixtures the run gave 0.846 verifiable and 0.966 expectation match; the new pages bring harder cases (CSS that loses to a more specific page rule, fixable issues merged with ones that need a person). Their misses are listed in [DECISIONS.md](docs/DECISIONS.md) §9.
+- **The gap between the two expectation-match numbers is a grading change, not a model improvement.** Two seeds report the same problem as another seed; when the Triage Lead merges them into one issue, they are now graded by the seed they duplicate (`fix.same_as`). Both numbers are published. Every other metric is unaffected.
 - **Replay means repeatable, not representative.** The replayed run reproduces one set of real replies exactly. Real runs of the same model vary.
 - CI replays three fixtures (smoke) on every code push and pull request, and fails on any honesty violation, any false verify, an unmatched expectation, or a verifiable fix rate under 0.70.
 

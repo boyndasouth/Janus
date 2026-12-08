@@ -1100,6 +1100,50 @@ worker, Chromium (~1 GB per scan) and Redis.
   legend (fixture 17, "Which day?"). No check finds it: each radio has a label, and axe has no
   grouping rule. It would need a new DOM check.
 
+### Recording run for fixtures 09–17 _(2026-12-08)_
+- **Cost:** three `record_missing` runs, about 94 requests counted by the eval runner (70 for
+  all nine pages, 10 to re-record fixture 10, 14 to re-record 11 and 15), all Gemini 3.5
+  Flash-Lite, no quota errors. Recordings no replay reads were deleted (a full replay logged
+  every cassette it opened). Full replay of 17 fixtures + mini-site: 138 recordings.
+- **Fixed before recording the final version:**
+  - Fixture 10's wrong-alt image was never seen: the Vision Inspector takes at most
+    `MAX_VISION_IMAGES_PER_PAGE` (3) images, flagged ones first, and two flagged images plus the
+    redundant-alt image filled it. The wrong-alt image now comes first; it is detected.
+  - Regression from the native-control keyboard fix: Tabs spent inside a control left gaps in
+    `FocusStop.index` (1 → 7), and the Keyboard Navigator reported them as
+    `illogical_focus_order` on fixtures 11 and 15. Those Tabs are no longer counted. Gaps from
+    removed focus (fixture 06) are unchanged, so its recordings still replay.
+- **Expectation changes:** `f10-image-link-no-name` now expects `needs_human` (the right fix is
+  the Vision Inspector's alt on the image, and alt text always needs a person). Two incidentals:
+  the Screen Reader Simulator's `heading_not_descriptive` on fixture 09's empty heading, and the
+  Vision Inspector's `alt_missing` on fixture 10's image link.
+- **Misses left as written** (the expected outcome is still the right one):
+  - `f09-*` (3 seeds): the Triage Lead put all three heading problems and a
+    `heading_not_descriptive` judgment in one issue, so it ends `needs_human` though the patch
+    verified. The patch was also poor: it turned the empty spacer into `<h1>Library news</h1>`,
+    repeating the visible h2 title. axe passes; no check sees repeated visible text in headings.
+  - `f12-banner-link-contrast`: three CSS fixes (`#cookie-more { color: … }`) lost to the page's
+    more specific `#onetrust-banner-sdk .more` rule and were rejected. The Verifier was right;
+    the Fix Author isn't shown the competing rule. Cookie banners often style this way.
+  - `f13-icon-link-no-name`: the fix verified, but the issue was merged with the "Read more"
+    judgment, so it ends `needs_human`.
+  - `f17-title-only` is graded `verified` though `#guests` was never changed: the Triage Lead
+    merged its cluster into the radio-labels issue (`merged_cluster_ids`), and `plan_cluster`
+    drops kinds with no automatic fix when the issue has other targets. **A reporting gap:** an issue can read "verified" with
+    part of its evidence never attempted. Not fixed here.
+  - Also seen on fixture 17: the radios got `aria-label`s copying the bare option text beside
+    them. The duplicate-text validator looks at elements beside the control, not bare text
+    nodes, so it let this through (a `<label>` would be the better fix).
+  - Fixture 10: the Vision Inspector judged the image button (a divider graphic) decorative
+    (a false positive, `alt_should_be_empty`); the `alt=""` fix was rejected by axe, so the issue
+    ends `needs_human` as expected.
+- **Model variance seen:** in the first recording `f15-autoplay-audio` was merged with the
+  video-captions issue (`needs_human`); in the re-recording it stayed on its own
+  (`not_attempted`, as expected).
+- **Result** (`evals/results/latest.json`, replay): recall 1.0, precision 0.949, fixes verified
+  0.63 / 0.773 verifiable (17 of 22), false verifies 0, honesty 0, expectation match 0.875
+  (0.804 without `same_as`). Fixtures 01–08 are unchanged from the previous run.
+
 ## 10. Frontend
 
 - **Decision:** Next.js 16 (App Router) in the compose `web` service, types generated from
