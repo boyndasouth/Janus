@@ -9,6 +9,7 @@
 #   selector  CSS selector the finding must point at (optional for aria findings without a node)
 #   name      accessible name the finding must carry (optional; used for aria findings)
 #   count     minimum number of matching findings (default 1)
+#   review    axe may report it as 'needs review' rather than a violation (default false)
 #   wcag_sc   success criteria the finding must map to ([] = best-practice, no SC)
 #   impact    expected axe impact (informational)
 #   fix       what remediation should end with (evals): verified | needs_human |
@@ -289,3 +290,275 @@ pages:
       - { detector: aria, rule: unnamed_form_control, reason: "the same three seeded controls, found in the aria snapshot" }
     must_not_flag:
       - { detector: axe, rule: label, selector: "#email8", reason: "has <label for>" }
+
+  09-headings.html:
+    description: No h1, an empty spacer heading, and a skipped heading level
+    issues:
+      - id: f09-no-h1
+        detector: axe
+        rule: page-has-heading-one
+        selector: "html"
+        wcag_sc: []
+        impact: moderate
+        fix: { expect: verified, reason: "promote the page-title h2 to an h1" }
+      - id: f09-missing-h1
+        detector: aria
+        rule: missing_h1
+        wcag_sc: []
+        fix: { expect: not_attempted, same_as: f09-no-h1, reason: "same problem as the axe page-has-heading-one finding; if the Triage Lead merges the two, it takes that finding's outcome" }
+      - id: f09-empty-heading
+        detector: axe
+        rule: empty-heading
+        selector: "#spacer"
+        wcag_sc: []
+        impact: minor
+        fix: { expect: verified, reason: "the spacer stops being a heading (a div, or CSS margin)" }
+      - id: f09-heading-skip-axe
+        detector: axe
+        rule: heading-order
+        selector: "#ages"
+        wcag_sc: []
+        impact: moderate
+        fix: { expect: verified, reason: "renumber the h5 to h3" }
+      - id: f09-heading-skip
+        detector: aria
+        rule: skipped_heading_level
+        name: Ages 6 to 12
+        wcag_sc: []
+        fix: { expect: not_attempted, same_as: f09-heading-skip-axe, reason: "same heading as the axe heading-order finding; if the Triage Lead merges the two, it takes that finding's outcome" }
+    must_not_flag:
+      - { detector: aria, rule: skipped_heading_level, name: "North branch", reason: "h2 to h3 is correct" }
+
+  10-alt-quality.html:
+    description: Text alternatives that are redundant, missing on controls, or describe the wrong picture
+    issues:
+      - id: f10-redundant-alt
+        detector: axe
+        rule: image-redundant-alt
+        selector: "#redundant"
+        wcag_sc: []
+        impact: minor
+        notes: the fix is alt="" (the link text already names it)
+        fix: { expect: not_attempted, reason: "no automatic fix for image-redundant-alt yet (fixability.AXE_FIXES)" }
+      - id: f10-image-link-no-name
+        detector: axe
+        rule: link-name
+        selector: "#lake-link"
+        wcag_sc: ["2.4.4", "4.1.2"]
+        impact: serious
+        fix: { expect: verified, reason: "aria-label on the link (wording to confirm)" }
+      - id: f10-input-image-no-alt
+        detector: axe
+        rule: input-image-alt
+        selector: "#search-go"
+        wcag_sc: ["1.1.1", "4.1.2"]
+        impact: critical
+        fix: { expect: needs_human, reason: "alt text from the Vision Inspector; accuracy needs a person" }
+      - id: f10-wrong-alt
+        detector: vision
+        rule: alt_inaccurate
+        selector: "#wrong-alt"
+        wcag_sc: ["1.1.1"]
+        notes: the alt describes people; the image shows a lake
+        fix: { expect: needs_human, reason: "alt text from the Vision Inspector; accuracy needs a person" }
+    incidental:
+      - { detector: aria, rule: unnamed_link, reason: "same link as f10-image-link-no-name, found in the aria snapshot" }
+    must_not_flag:
+      - { detector: axe, rule: image-alt, selector: "#good-alt", reason: "descriptive alt" }
+      - { detector: axe, rule: image-alt, selector: "#decorative10", reason: "alt=\"\" on a decorative image" }
+      - { detector: axe, rule: link-name, selector: "#text-link", reason: "the link has text beside its decorative image" }
+
+  11-late-render.html:
+    description: A form rendered by script after a fetch and a second pass (single-page app)
+    issues:
+      - id: f11-court-no-name
+        detector: axe
+        rule: select-name
+        selector: "#court"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        notes: only exists after the fetch; a scan that checks too early finds nothing
+        fix: { expect: verified, reason: "the visible text becomes <label for=\"court\">" }
+      - id: f11-icon-button
+        detector: axe
+        rule: button-name
+        selector: "#book"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        notes: rendered 200 ms after the form
+        fix: { expect: verified, reason: "aria-label on the icon button (wording to confirm)" }
+    incidental:
+      - { detector: aria, rule: unnamed_form_control, reason: "same select as f11-court-no-name, found in the aria snapshot" }
+      - { detector: aria, rule: unnamed_button, reason: "same button as f11-icon-button, found in the aria snapshot" }
+    must_not_flag:
+      - { detector: axe, rule: label, selector: "#date", reason: "has <label for>" }
+      - { detector: keyboard, rule: focus_trap, selector: "#date", reason: "Tab moves between the date input's own fields, then on" }
+
+  12-consent-banner.html:
+    description: A cookie banner (OneTrust-style, does not hold focus) with its own problems
+    issues:
+      - id: f12-banner-close-no-name
+        detector: axe
+        rule: button-name
+        selector: "#cookie-close"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        notes: axe audits the banner as it is; the scan hides it only for the keyboard walk and screenshots
+        fix: { expect: verified, reason: "aria-label on the close button (wording to confirm)" }
+      - id: f12-banner-link-contrast
+        detector: axe
+        rule: color-contrast
+        selector: "#cookie-more"
+        wcag_sc: ["1.4.3"]
+        impact: serious
+        notes: "#b0b0b0 on #ffffff = 2.15:1"
+        fix: { expect: verified, reason: "darker colour via CSS" }
+    incidental:
+      - { detector: aria, rule: unnamed_button, reason: "same button as f12-banner-close-no-name, found in the aria snapshot" }
+    must_not_flag:
+      - { detector: axe, rule: color-contrast, selector: "#visit", reason: "page link at 8:1" }
+      - { detector: keyboard, rule: focus_trap, reason: "the banner does not hold focus" }
+
+  13-link-purpose.html:
+    description: Repeated "Read more" links, a link shown by colour only, an empty icon link
+    issues:
+      - id: f13-link-in-text
+        detector: axe
+        rule: link-in-text-block
+        selector: "#roadworks"
+        wcag_sc: ["1.4.1"]
+        impact: serious
+        fix: { expect: verified, reason: "underline (or another non-colour cue) via CSS" }
+      - id: f13-read-more
+        detector: aria
+        rule: generic_link_text
+        name: Read more
+        count: 3
+        wcag_sc: ["2.4.4"]
+        notes: candidate only; each article heading gives context, but out of context the three links are identical
+        fix: { expect: needs_human, reason: "the accessibility tree doesn't identify the links" }
+      - id: f13-icon-link-no-name
+        detector: axe
+        rule: link-name
+        selector: "#rss"
+        wcag_sc: ["2.4.4", "4.1.2"]
+        impact: serious
+        fix: { expect: verified, reason: "aria-label on the link (wording to confirm)" }
+    incidental:
+      - { detector: aria, rule: unnamed_link, reason: "same link as f13-icon-link-no-name, found in the aria snapshot" }
+    must_not_flag:
+      - { detector: aria, rule: generic_link_text, name: "Contact the council office", reason: "descriptive link" }
+      - { detector: axe, rule: link-in-text-block, selector: "#contact", reason: "underlined" }
+
+  14-language.html:
+    description: Invalid language tags on the page and on a passage
+    issues:
+      - id: f14-lang-invalid
+        detector: axe
+        rule: html-lang-valid
+        selector: "html"
+        wcag_sc: ["3.1.1"]
+        impact: serious
+        fix: { expect: verified, reason: "lang=\"en\" on html" }
+      - id: f14-part-lang-invalid
+        detector: axe
+        rule: valid-lang
+        selector: "#greeting-fr"
+        wcag_sc: ["3.1.2"]
+        impact: serious
+        fix: { expect: verified, reason: "lang=\"fr\" on the passage" }
+    must_not_flag:
+      - { detector: axe, rule: valid-lang, selector: "#greeting-es", reason: "valid tag" }
+
+  15-autoplay-media.html:
+    description: Audio that starts by itself, a marquee, a video without captions
+    issues:
+      - id: f15-autoplay-audio
+        detector: axe
+        rule: no-autoplay-audio
+        selector: "#jingle"
+        review: true
+        wcag_sc: ["1.4.2"]
+        notes: >-
+          axe needs the clip's duration; the scan browser blocks autoplay and the clip may not
+          have loaded, so axe can report it as needs review
+        fix: { expect: not_attempted, reason: "no automatic fix for no-autoplay-audio yet (fixability.AXE_FIXES)" }
+      - id: f15-scrolling-text
+        detector: axe
+        rule: marquee
+        selector: "#ticker"
+        wcag_sc: ["2.2.2"]
+        impact: serious
+        fix: { expect: not_attempted, reason: "no automatic fix for marquee yet (fixability.AXE_FIXES)" }
+      - id: f15-video-no-captions
+        detector: axe
+        rule: video-caption
+        selector: "#tour"
+        review: true
+        wcag_sc: ["1.2.2"]
+        notes: axe can't tell whether captions are burned in, so it always asks for review
+        fix: { expect: needs_human, reason: "captions must be written for the media" }
+    must_not_flag:
+      - { detector: axe, rule: no-autoplay-audio, selector: "#podcast", reason: "has controls and no autoplay" }
+      - { detector: keyboard, rule: focus_trap, reason: "Tab moves through the video's own controls, then on" }
+
+  16-data-tables.html:
+    description: Table header markup that points nowhere, an invalid scope, an empty header cell
+    issues:
+      - id: f16-headers-attr
+        detector: axe
+        rule: td-headers-attr
+        selector: "#route-1"
+        wcag_sc: ["1.3.1"]
+        impact: serious
+        notes: axe reports the table; the bad cell is #r1-bad (headers="r1-depart")
+        fix: { expect: not_attempted, reason: "no automatic fix for td-headers-attr yet (fixability.AXE_FIXES)" }
+      - id: f16-scope-invalid
+        detector: axe
+        rule: scope-attr-valid
+        selector: "#r2-stop"
+        wcag_sc: []
+        impact: moderate
+        fix: { expect: not_attempted, reason: "no automatic fix for scope-attr-valid yet (fixability.AXE_FIXES)" }
+      - id: f16-empty-header
+        detector: axe
+        rule: empty-table-header
+        selector: "#r3-empty"
+        wcag_sc: []
+        impact: minor
+        fix: { expect: not_attempted, reason: "no automatic fix for empty-table-header yet; the header text needs a person" }
+    must_not_flag:
+      - { detector: axe, rule: td-headers-attr, selector: "#route-4", reason: "plain header row" }
+
+  17-form-groups.html:
+    description: Radios with bare text, a title-only label, two labels on one checkbox
+    issues:
+      - id: f17-radio-no-label
+        detector: axe
+        rule: label
+        selector: "#veg"
+        count: 2
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        notes: "#veg and #meat; the option text sits beside each radio"
+        fix: { expect: verified, reason: "wrap each radio and its text in a label" }
+      - id: f17-title-only
+        detector: axe
+        rule: label-title-only
+        selector: "#guests"
+        wcag_sc: []
+        impact: serious
+        fix: { expect: not_attempted, reason: "no automatic fix for label-title-only yet (fixability.AXE_FIXES)" }
+      - id: f17-multiple-labels
+        detector: axe
+        rule: form-field-multiple-labels
+        selector: "#news"
+        review: true
+        wcag_sc: ["3.3.2"]
+        fix: { expect: not_attempted, reason: "no automatic fix for form-field-multiple-labels yet (fixability.AXE_FIXES)" }
+    incidental:
+      - { detector: aria, rule: unnamed_form_control, reason: "the two radios of f17-radio-no-label, found in the aria snapshot" }
+    must_not_flag:
+      - { detector: keyboard, rule: unreachable_interactive, selector: "#sun", reason: "arrow keys reach the rest of a radio group" }
+      - { detector: keyboard, rule: unreachable_interactive, selector: "#meat", reason: "arrow keys reach the rest of a radio group" }
+      - { detector: keyboard, rule: unreachable_interactive, selector: "#park-no", reason: "arrow keys reach the rest of a radio group" }

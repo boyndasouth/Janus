@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 09 — Heading structure</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    h2.spacer { margin: 0; height: 1.5rem; }
+  </style>
+</head>
+<body>
+  <header><p>Fixture 09: library news</p></header>
+  <main>
+    <!-- SEEDED f09-no-h1: the page has no level-one heading; the title is an h2 -->
+    <h2 id="page-title">Library news</h2>
+    <p>What changed at the branch libraries this season.</p>
+
+    <!-- SEEDED f09-empty-heading: an empty heading used as a spacer -->
+    <h2 class="spacer" id="spacer"></h2>
+
+    <h2 id="reading">Summer reading</h2>
+    <!-- SEEDED f09-heading-skip: h2 jumps to h5 -->
+    <h5 id="ages">Ages 6 to 12</h5>
+    <p>Read five books, get a badge.</p>
+
+    <!-- control: correctly nested h2 then h3 -->
+    <h2 id="branches">Branches</h2>
+    <h3 id="north">North branch</h3>
+    <p>Closed on Mondays.</p>
+  </main>
+</body>
+</html>

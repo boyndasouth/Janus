@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- SEEDED f14-lang-invalid: "english" is not a valid language tag -->
+<html lang="english">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 14 — Page language</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+  </style>
+</head>
+<body>
+  <header><p>Fixture 14: twin towns</p></header>
+  <main>
+    <h1>Our twin towns</h1>
+    <p>Each town sent a greeting for the anniversary.</p>
+    <!-- SEEDED f14-part-lang-invalid: a French passage marked with an invalid tag -->
+    <blockquote id="greeting-fr" lang="francais">Nous vous souhaitons un joyeux anniversaire.</blockquote>
+    <!-- control: a valid tag on a passage -->
+    <blockquote id="greeting-es" lang="es">Les deseamos un feliz aniversario.</blockquote>
+  </main>
+</body>
+</html>

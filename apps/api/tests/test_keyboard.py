@@ -205,3 +205,61 @@ async def test_max_tabs_is_respected(
         result = await keyboard_walk(session.page, settings=tool_settings, max_tabs=3)
     assert result.ended_by == "max_tabs"
     assert len(result.stops) == 3
+
+
+NATIVE_PARTS = """
+<main><h1>x</h1><label for="d">Date</label><input id="d" type="date">
+<video id="v" controls width="200"></video><button id="after">after</button></main>
+"""
+
+STUCK_ON_ONE = """
+<main><h1>x</h1><a id="before" href="#b">before</a><button id="stuck">stuck</button>
+<a id="after" href="#a">after</a></main>
+<script>
+  document.getElementById('stuck').addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') e.preventDefault();
+  });
+</script>
+"""
+
+RADIO_GROUPS = """
+<main><h1>x</h1><form>
+<input type="radio" id="a1" name="a"><label for="a1">A1</label>
+<input type="radio" id="a2" name="a"><label for="a2">A2</label>
+<input type="radio" id="b1" name="b"><label for="b1">B1</label>
+<input type="radio" id="b2" name="b"><label for="b2">B2</label>
+</form>
+<form><input type="radio" id="c1" name="a"><label for="c1">same name, other form</label></form>
+<div id="fake" onclick="go()">clickable div</div></main>
+"""
+
+
+@pytest.mark.browser
+async def test_tabs_inside_one_native_control_are_not_a_trap(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    """A date input's fields and media controls take Tabs while focus stays on the element."""
+    result = await _walk_html(NATIVE_PARTS, browser, fixture_base_url, tool_settings)
+    assert result.ended_by == "wrapped"
+    assert [s.selector for s in result.stops] == ["#d", "#v", "#after"]
+    assert not [i for i in result.issues if i.kind == "focus_trap"]
+
+
+@pytest.mark.browser
+async def test_focus_stuck_on_one_element_is_still_a_trap(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    result = await _walk_html(STUCK_ON_ONE, browser, fixture_base_url, tool_settings)
+    assert result.ended_by == "trap"
+    assert _hits(result, "focus_trap", "#stuck")
+
+
+@pytest.mark.browser
+async def test_radio_group_members_are_reached_by_arrow_keys(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    result = await _walk_html(RADIO_GROUPS, browser, fixture_base_url, tool_settings)
+    assert [s.selector for s in result.stops] == ["#a1", "#b1", "#c1"]
+    for radio in ("#a2", "#b2"):
+        assert not _hits(result, "unreachable_interactive", radio), radio
+    assert _hits(result, "unreachable_interactive", "#fake")  # other candidates still reported

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 15 — Media that plays or moves on its own</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+  </style>
+</head>
+<body>
+  <!-- The scan browser blocks autoplay; these problems must be found from the markup. -->
+  <header><p>Fixture 15: radio station</p></header>
+  <main>
+    <h1>Morning show</h1>
+    <!-- SEEDED f15-autoplay-audio: 5 s of sound that starts by itself, with no controls -->
+    <audio id="jingle" src="media/chime.wav" autoplay></audio>
+
+    <!-- SEEDED f15-scrolling-text: a marquee that cannot be paused -->
+    <marquee id="ticker">Traffic: the bridge is closed until noon.</marquee>
+
+    <h2>Studio tour</h2>
+    <!-- SEEDED f15-video-no-captions: a video with no captions track -->
+    <video id="tour" src="media/chime.wav" controls width="320"></video>
+
+    <!-- control: user-started audio with controls -->
+    <audio id="podcast" src="media/chime.wav" controls></audio>
+  </main>
+</body>
+</html>
