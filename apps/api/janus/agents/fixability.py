@@ -270,7 +270,9 @@ def plan_cluster(
     item = RemediationItem(
         cluster_id=cluster.id,
         kinds=kinds,
-        human_kinds=sorted(human),
+        # Kinds with no automatic fix stay as they were: if the rest of the issue is fixed, it
+        # must not read as verified (the Triage Lead can merge them into a fixable issue).
+        human_kinds=sorted(set(human) | (set(unknown) if targets else set())),
         patch_types=types,
         targets=targets,
         evidence_ids=targeted,

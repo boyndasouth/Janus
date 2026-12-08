@@ -216,7 +216,8 @@ class RemediationItem(BaseModel):
     kinds: list[str] = []
     """Fixable finding kinds in the cluster (axe rule ids / tool kinds)."""
     human_kinds: list[str] = []
-    """Kinds in the cluster that a DOM patch cannot fix; they always need a human."""
+    """Kinds in the cluster that a DOM patch cannot fix, or that have no automatic fix yet
+    while other kinds in it do; they always need a human."""
     patch_types: list[PatchType] = []
     targets: list[Target] = []
     evidence_ids: list[str] = []
