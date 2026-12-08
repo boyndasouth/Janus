@@ -42,6 +42,8 @@ from janus.models.keyboard import KeyboardWalkResult
 from janus.models.remediation import (
     AppliedEdit,
     CheckResult,
+    FindingOutcome,
+    FindingStatus,
     FixProposal,
     NewViolation,
     PatchEdit,
@@ -473,6 +475,61 @@ class PageVerdict:
     warnings: list[str] = field(default_factory=list[str])
     applied: list[AppliedEdit] = field(default_factory=list[AppliedEdit])
     evidence: list[str] = field(default_factory=list[str])
+    findings: list[FindingOutcome] = field(default_factory=list[FindingOutcome])
+
+
+_VISION_REASON = (
+    "alt text from the Vision Inspector applied with no new violations; whether it describes "
+    "the image accurately can't be checked by code"
+)
+_JUDGMENT_REASON = (
+    "applied with no new violations; this issue came from a specialist's judgment with no "
+    "automated re-check"
+)
+
+
+def finding_check(e: EvidenceItem) -> str:
+    """The check that decides one finding: `vision` for alt text (axe only sees that alt
+    exists), otherwise `check_for`."""
+    if e.source == "axe" and e.kind in AXE_ALT_RULES:
+        return "vision"
+    return check_for(e)
+
+
+def outcome(e: EvidenceItem, status: FindingStatus, reason: str) -> FindingOutcome:
+    return FindingOutcome(
+        evidence_id=e.id, kind=e.kind, page_index=e.page_index, status=status, reason=reason
+    )
+
+
+def finding_outcomes(
+    mine: list[EvidenceItem], status: VerifyStatus, reasons: list[str], results: list[CheckResult]
+) -> list[FindingOutcome]:
+    """Per-finding outcomes of one page's verdict. A rejected patch rejects every finding;
+    otherwise each finding is verified unless its own check is soft or undetermined."""
+    if status == "rejected":
+        why = "; ".join(reasons)
+        return [outcome(e, "rejected", why) for e in mine]
+    by_check = {r.check: r for r in results}
+    if any(finding_check(e) == "vision" for e in mine):
+        # The page's patch uses the Vision Inspector's alt text: any name check that now passes
+        # (a link named by its image) is only as good as that unchecked text.
+        return [outcome(e, "needs_human", _VISION_REASON) for e in mine]
+    out: list[FindingOutcome] = []
+    for e in mine:
+        check = finding_check(e)
+        result = by_check.get(check)
+        if check == "vision":
+            out.append(outcome(e, "needs_human", _VISION_REASON))
+        elif check == "judgment":
+            out.append(outcome(e, "needs_human", _JUDGMENT_REASON))
+        elif result is None:
+            out.append(outcome(e, "needs_human", "no automated check covers this finding"))
+        elif not result.determinate:
+            out.append(outcome(e, "needs_human", f"{check}: {result.detail}"))
+        else:
+            out.append(outcome(e, "verified", "the finding is gone after the patch"))
+    return out
 
 
 async def _keyboard_failure(
@@ -531,11 +588,11 @@ async def retest_page(
             await mark_targets(second.page, selectors, BEFORE)
             return await _patch_and_judge(
                 second.page, page_index, proposal, edits, checks, soft, keyboard,
-                found_before, counts_before, evidence, settings=settings, shots=shots,
+                found_before, counts_before, evidence, mine, settings=settings, shots=shots,
             )  # fmt: skip
     return await _patch_and_judge(
         page, page_index, proposal, edits, checks, soft, keyboard,
-        found_before, counts_before, evidence, settings=settings, shots=shots,
+        found_before, counts_before, evidence, mine, settings=settings, shots=shots,
     )  # fmt: skip
 
 
@@ -550,6 +607,7 @@ async def _patch_and_judge(
     found_before: list[Found],
     counts_before: dict[str, Count],
     evidence: list[str],
+    mine: list[EvidenceItem],
     *,
     settings: Settings,
     shots: Path | None,
@@ -558,11 +616,13 @@ async def _patch_and_judge(
     dup_before = await duplicate_labels(page, BEFORE)
     applied = await apply_patches(page, page_index, edits, [proposal.css] if proposal.css else [])
     if applied.errors:
+        reasons = [f"patch could not be applied: {applied.errors[0]}"]
         return PageVerdict(
             status="rejected",
-            reasons=[f"patch could not be applied: {applied.errors[0]}"],
+            reasons=reasons,
             applied=applied.edits,
             evidence=evidence,
+            findings=finding_outcomes(mine, "rejected", reasons, []),
         )
 
     after = await collect(page, settings=settings, keyboard=keyboard)
@@ -642,15 +702,9 @@ async def _patch_and_judge(
     elif soft or not checks:
         status = "needs_human"
         if "vision" in soft:
-            reasons.append(
-                "alt text from the Vision Inspector applied with no new violations; whether it "
-                "describes the image accurately can't be checked by code"
-            )
+            reasons.append(_VISION_REASON)
         if "judgment" in soft:
-            reasons.append(
-                "applied with no new violations; this issue came from a specialist's judgment "
-                "with no automated re-check"
-            )
+            reasons.append(_JUDGMENT_REASON)
         if not soft:
             reasons.append("no automated check covers this issue on this page")
     else:
@@ -664,6 +718,7 @@ async def _patch_and_judge(
         warnings=warnings,
         applied=applied.edits,
         evidence=evidence,
+        findings=finding_outcomes(mine, status, reasons, results),
     )
 
 
@@ -693,6 +748,7 @@ def combine(verdicts: list[PageVerdict], pages: list[int]) -> Verification:
         applied=[a for v in verdicts for a in v.applied],
         evidence=[e for v in verdicts for e in v.evidence],
         pages=pages,
+        findings=[f for v in verdicts for f in v.findings],
     )
 
 
@@ -739,9 +795,15 @@ async def apply_and_retest(
                     proposal.cluster_id, page_index, type(exc).__name__, exc,
                 )  # fmt: skip
                 failure = describe_tool_error(exc)
+                why = f"verification could not run on page {page_index}. {failure.message}"
                 return PageVerdict(
                     status="needs_human",
-                    reasons=[f"verification could not run on page {page_index}. {failure.message}"],
+                    reasons=[why],
+                    findings=[
+                        outcome(e, "needs_human", why)
+                        for e in targeted
+                        if e.page_index == page_index
+                    ],
                 )
 
     verdicts = await asyncio.gather(*(one(p) for p in pages))

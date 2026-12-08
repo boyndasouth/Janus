@@ -16,11 +16,18 @@ Check names (used by the Verifier, `janus/tools/verify.py`):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from janus.models.agents import IssueCluster
 from janus.models.dom import ElementSnapshot
 from janus.models.evidence import EvidenceItem
-from janus.models.remediation import PatchType, RemediationItem, Target
+from janus.models.remediation import (
+    FindingOutcome,
+    FindingStatus,
+    PatchType,
+    RemediationItem,
+    Target,
+)
 
 _HA: tuple[PatchType, ...] = ("html", "attr")
 _ATTR: tuple[PatchType, ...] = ("attr",)
@@ -224,6 +231,15 @@ def plan_cluster(
     unknown: list[str] = []
     covered: list[str] = []
     pages: list[int] = []
+    untargeted: list[FindingOutcome] = []
+
+    def left(e: EvidenceItem, status: FindingStatus, reason: str, **kw: Any) -> None:
+        untargeted.append(
+            FindingOutcome(
+                evidence_id=e.id, kind=e.kind, page_index=e.page_index, status=status,
+                reason=reason, **kw,
+            )
+        )  # fmt: skip
 
     for eid in cluster.evidence_ids:
         item = evidence.get(eid)
@@ -231,6 +247,7 @@ def plan_cluster(
             continue
         if item.kind in HUMAN_ONLY:
             human[item.kind] = HUMAN_ONLY[item.kind]
+            left(item, "needs_human", HUMAN_ONLY[item.kind])
             continue
         allowed: tuple[PatchType, ...] | None
         if (item.source == "axe" and item.kind in AXE_ALT_RULES) or item.kind in VISION_ALT_KINDS:
@@ -238,23 +255,32 @@ def plan_cluster(
             selectors = [s for s in item.selectors if (item.page_index, s) in alt_values]
             if not selectors:
                 human[item.kind] = ALT_NEEDS_VISION
+                left(item, "needs_human", ALT_NEEDS_VISION)
                 continue
         else:
             allowed = AXE_FIXES.get(item.kind) if item.source == "axe" else None
             allowed = allowed or TOOL_FIXES.get(item.kind)
             if allowed is None:
                 unknown.append(item.kind)
+                left(item, "not_attempted", "no automatic fix yet")
                 continue
             selectors = list(item.selectors)
             if not selectors:
                 if item.kind in COVERED_BY_AXE:
                     covered.append(item.kind)
+                    rules = COVERED_BY_AXE[item.kind]
+                    left(
+                        item, "not_attempted", f"covered by the axe {rules} finding",
+                        covered_by=[r.strip() for r in rules.split("/")],
+                    )  # fmt: skip
                 else:
                     human[item.kind] = NO_ELEMENT
+                    left(item, "needs_human", NO_ELEMENT)
                 continue
         patch_types: tuple[PatchType, ...] = allowed
         if item.page_index not in pages:
             if len(pages) >= max_pages:
+                left(item, "not_attempted", "its page is beyond the fix limit for one issue")
                 continue
             pages.append(item.page_index)
         targeted.append(item.id)
@@ -276,6 +302,7 @@ def plan_cluster(
         patch_types=types,
         targets=targets,
         evidence_ids=targeted,
+        untargeted=untargeted,
     )
     if targets:
         return item
