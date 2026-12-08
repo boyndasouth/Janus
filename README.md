@@ -72,11 +72,11 @@ From [`evals/results/latest.json`](evals/results/latest.json): a full eval run o
 |---|---|---|
 | Detection recall | 1.0 | seeded issues found / all seeded issues |
 | Detection precision | 0.949 | correct findings / all findings on labelled pages (4 false positives remain) |
-| Fixes verified, all attempts | 0.63 (17 of 27) | includes alt text and judgment issues, which by design always end with a human |
-| Fixes verified, verifiable attempts | 0.773 (17 of 22) | excludes those; the 0.70 target applies here |
+| Fixes verified, all attempts | 0.593 (16 of 27) | includes alt text and judgment issues, which by design always end with a human |
+| Fixes verified, verifiable attempts | 0.727 (16 of 22) | excludes those; the 0.70 target applies here |
 | False verifies | 0.0 | verified fixes that failed the combined re-audit |
 | Honesty violations | 0 | banned phrases or unsupported claims in published reports |
-| Expectation match | 0.875 (0.804 under the old grading) | each seeded issue ended as `expected.yaml` says |
+| Expectation match | 0.857 (0.786 under the old grading) | each seeded issue ended as `expected.yaml` says |
 
 What these numbers do and don't mean:
 

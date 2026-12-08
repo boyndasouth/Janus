@@ -1130,7 +1130,7 @@ worker, Chromium (~1 GB per scan) and Redis.
   - `f17-title-only` is graded `verified` though `#guests` was never changed: the Triage Lead
     merged its cluster into the radio-labels issue (`merged_cluster_ids`), and `plan_cluster`
     drops kinds with no automatic fix when the issue has other targets. **A reporting gap:** an issue can read "verified" with
-    part of its evidence never attempted. Not fixed here.
+    part of its evidence never attempted. Fixed the same day (next entry).
   - Also seen on fixture 17: the radios got `aria-label`s copying the bare option text beside
     them. The duplicate-text validator looks at elements beside the control, not bare text
     nodes, so it let this through (a `<label>` would be the better fix).
@@ -1143,6 +1143,26 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **Result** (`evals/results/latest.json`, replay): recall 1.0, precision 0.949, fixes verified
   0.63 / 0.773 verifiable (17 of 22), false verifies 0, honesty 0, expectation match 0.875
   (0.804 without `same_as`). Fixtures 01–08 are unchanged from the previous run.
+
+### A merged finding with no automatic fix no longer lets an issue read "verified" _(2026-12-08)_
+- **Gap (found on fixture 17):** the Triage Lead can merge a cluster into a fixable issue.
+  `plan_cluster` silently dropped merged findings whose kind has no automatic fix
+  (`label-title-only` there) when the issue had other targets, so a verified fix for the rest
+  marked the whole issue verified while `#guests` was never changed.
+- **Fix** (`agents/fixability.py`): when an issue has targets, kinds with no automatic fix go
+  into `human_kinds`, like kinds no patch can fix. The flow's existing rule then settles a
+  verified fix as `needs_human`: "fix verified for label, but label-title-only still needs a
+  human". An issue made only of such kinds is still `not_attempted` ("no automatic fix for: …").
+- **Alternative not taken:** a separate `unfixed_kinds` field with its own wording. Same
+  outcome for the reader, more surface (API, persistence, UI) for one distinction.
+- **Cost:** the Fix Author's prompt doesn't change, but the report writer's does (it sees each
+  issue's status): fixture 17's report and Honesty Critic replies were re-recorded (2 requests),
+  and the two they replace were deleted.
+- **Eval effect** (replay): fixture 17's issue now ends `needs_human`; `f17-radio-no-label`
+  (expected `verified`) and `f17-title-only` (expected `not_attempted`, for the seed on its own)
+  are both misses, honest ones, like fixture 09 and 13's merges. Fixes verified 0.593 / 0.727
+  verifiable (16 of 22), expectation match 0.857 (0.786 without `same_as`); recall, precision,
+  false verifies and honesty unchanged. No other fixture had such a merge.
 
 ## 10. Frontend
 
