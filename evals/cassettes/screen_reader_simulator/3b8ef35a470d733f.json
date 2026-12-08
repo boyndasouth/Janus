@@ -1,0 +1,12 @@
+{
+  "key": "3b8ef35a470d733f3c05efe27c8250b988ade31c0a0949fb900114dd5c18d014",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\":[{\"evidence_ids\":[\"aria:p0:0\",\"aria:p0:1\"],\"title\":\"Unlabeled lunch preference radio buttons\",\"user_impact\":\"As a screen reader user navigating the Lunch group, I encounter radio buttons that have no accessible name or label announced, only hearing generic control announcements without knowing which option corresponds to Vegetarian or Meat.\",\"severity\":\"serious\"}],\"judgments\":[]}",
+  "prompt_tokens": 1247,
+  "completion_tokens": 82,
+  "recorded_at": "2026-12-08T01:58:39.257658Z",
+  "request_preview": "Page: <origin>/17-form-groups.html\n\nAutomated accessibility-tree findings (evidence):\n[aria:p0:0] aria/unnamed_form_control | violation | serious | SC 4.1.2 | page 0 | 1x | targets: - | A radio has no accessible name. (name: \"radio\")\n[aria:p0:1] aria/unnamed_form_control | violation | serious | SC 4"
+}

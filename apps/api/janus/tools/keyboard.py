@@ -214,6 +214,7 @@ async def keyboard_walk(
     ended_by: str = "max_tabs"
     past_end = 0  # consecutive Tabs that left focus on <body> with no element focused
     inner = 0  # consecutive Tabs that stayed on the last stop
+    inner_total = 0  # all such Tabs: not counted in stop indexes (no gap at the control)
 
     for i in range(limit):
         if time.monotonic() - started >= settings.keyboard_walk_max_s:
@@ -243,6 +244,7 @@ async def keyboard_walk(
             # Tab moved between the parts of one native control (a date input's fields,
             # media controls): focus stays on the element, so it is not a cycle yet.
             inner += 1
+            inner_total += 1
             continue
         inner = 0
         if selector in index_of:
@@ -272,7 +274,7 @@ async def keyboard_walk(
         index_of[selector] = len(stops)
         stops.append(
             FocusStop(
-                index=i,
+                index=i - inner_total,
                 selector=selector,
                 tag=info["tag"],
                 role=info["role"],

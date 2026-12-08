@@ -1,0 +1,12 @@
+{
+  "key": "60741091ea7e46ea98365cb1e7d5dcaff21bebb7ba78671f628980b118c3797a",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [\n    {\n      \"evidence_ids\": [\n        \"aria:p0:0\"\n      ],\n      \"title\": \"Unnamed button in cookie consent banner\",\n      \"user_impact\": \"Screen reader users encounter a button that announces only as \\\"button\\\" without any text or accessible name, making its purpose completely unknown.\",\n      \"severity\": \"serious\",\n      \"false_positive\": false\n    }\n  ],\n  \"judgments\": []\n}",
+  "prompt_tokens": 1075,
+  "completion_tokens": 109,
+  "recorded_at": "2026-12-08T01:56:36.660794Z",
+  "request_preview": "Page: <origin>/12-consent-banner.html\n\nAutomated accessibility-tree findings (evidence):\n[aria:p0:0] aria/unnamed_button | violation | serious | SC 4.1.2 | page 0 | 1x | targets: - | Button has no accessible name.\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- banner:\n  - paragraph: \""
+}

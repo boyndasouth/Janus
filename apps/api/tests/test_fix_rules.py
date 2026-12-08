@@ -526,6 +526,23 @@ def test_plan_routes_unfixable_without_ai() -> None:
     assert nosel.status == "needs_human" and NO_ELEMENT in (nosel.reason or "")
 
 
+def test_kind_without_fix_merged_into_a_fixable_cluster_needs_a_human() -> None:
+    """A merged-in finding with no automatic fix is left as it was, so a verified fix for the
+    rest of the cluster must not make the whole issue read as verified (fixture 17)."""
+    items = {
+        e.id: e
+        for e in [
+            ev("axe:p0:label", "axe", "label", ["#veg"]),
+            ev("axe:p0:label-title-only", "axe", "label-title-only", ["#guests"]),
+        ]
+    }
+    plan = plan_cluster(cluster(ids=tuple(items)), items, alt_values={}, max_pages=2)
+    assert plan.status == "pending"
+    assert plan.kinds == ["label"] and plan.human_kinds == ["label-title-only"]
+    assert [t.selector for t in plan.targets] == ["#veg"]
+    assert plan.evidence_ids == ["axe:p0:label"]
+
+
 def test_plan_fixable_cluster() -> None:
     items = {
         e.id: e

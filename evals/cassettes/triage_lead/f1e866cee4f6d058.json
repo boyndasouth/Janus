@@ -1,0 +1,12 @@
+{
+  "key": "f1e866cee4f6d058296cfa5e5c7ada1c2efd695717b4e51ba8a57fe2ce03291e",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"issues\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"user_impact\": 4,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Screen reader users cannot determine where links lead when names are missing or generic like 'Read more', which directly blocks them from navigating efficiently.\",\n      \"fix_effort\": \"low\"\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"user_impact\": 3,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Links styled only with color in text blocks are hard for low-vision users to spot, though they can still be discovered through interaction.\",\n      \"fix_effort\": \"low\"\n    }\n  ],\n  \"merges\": []\n}",
+  "prompt_tokens": 907,
+  "completion_tokens": 181,
+  "recorded_at": "2026-12-08T01:57:35.781122Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Links with missing or non-descriptive names | impact serious | violation | SC 2.4.4,4.1.2 | reach 1 | sources axe,aria | evidence axe:p0:link-name,aria:p0:0,aria:p0:1,aria:p0:2,aria:p0:3 | root cause: Mult"
+}

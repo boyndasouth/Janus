@@ -15,6 +15,7 @@ from janus.core.persist import (
     NullRecorder,
     PostgresRecorder,
     axe_violation_count,
+    cluster_detail,
     cluster_status,
     evidence_object_path,
     proposal_html,
@@ -34,11 +35,44 @@ from tests.test_report import button_id, label_id, scan_state
         ("rejected", "needs_human"),
         ("not_attempted", "not_attempted"),
         ("pending", "not_attempted"),
+        ("partly_fixed", "partly_fixed"),
     ],
 )
 def test_cluster_status_from_remediation(status: str, expected: str) -> None:
     item = RemediationItem(cluster_id="c1", status=status)  # pyright: ignore[reportArgumentType]
     assert cluster_status(None, item) == expected
+
+
+def test_cluster_detail_keeps_findings_for_the_api() -> None:
+    from janus.models.remediation import FindingOutcome
+    from janus.routes.scans import _cluster  # pyright: ignore[reportPrivateUsage]
+
+    state = scan_state()
+    cluster = state.clusters[0]
+    found = FindingOutcome(
+        evidence_id="axe:p0:label", kind="label", page_index=0, status="verified", reason="ok"
+    )
+    item = RemediationItem(
+        cluster_id=cluster.id, status="partly_fixed", reason="r", findings=[found]
+    )
+    detail = cluster_detail(cluster, None, item)
+    assert detail["remediation"]["findings"][0]["status"] == "verified"
+    row: dict[str, Any] = {
+        "detail": detail,
+        "ref": cluster.id,
+        "title": cluster.title,
+        "wcag_sc": [],
+        "impact": None,
+        "source_agent": "axe",
+        "page_count": 1,
+        "selectors": [],
+        "priority": None,
+        "status": "partly_fixed",
+        "fixes": [],
+    }
+    out = _cluster(row, {})
+    assert out.status == "partly_fixed"
+    assert [(f.kind, f.status, f.reason) for f in out.findings] == [("label", "verified", "ok")]
 
 
 def test_cluster_status_without_remediation() -> None:

@@ -1,0 +1,12 @@
+{
+  "key": "ac8d3f3aac265efc3f56974a5f724744820a5df0a80e67541eac604e5e3141a9",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"executive_summary\":[{\"text\":\"Automated checks across 1 audited page found 3 issues, resulting in an initial automated-check score of 73.\",\"refs\":[\"scan\",\"c1\",\"c2\"]},{\"text\":\"Fix [c1-a1] was applied and verified for form element labels, improving the automated-check score to 96.\",\"refs\":[\"c1\",\"c1-a1\",\"scan\"]}],\"issue_explanations\":[{\"cluster_id\":\"c1\",\"plain_language\":\"Form elements missing accessible labels make it difficult for screen reader users to understand what information is required in each field.\",\"refs\":[\"c1\",\"axe:p0:label\",\"aria:p0:0\",\"aria:p0:1\"]},{\"cluster_id\":\"c2\",\"plain_language\":\"Form fields with multiple labels can confuse users relying on assistive technologies by announcing conflicting instructions for the same field.\",\"refs\":[\"c2\",\"axe:p0:form-field-multiple-labels:review\"]}],\"next_steps\":[{\"text\":\"Address the remaining part of issue [c1] where label-title-only was not attempted.\",\"refs\":[\"c1\"]},{\"text\":\"Manually review and resolve issue [c2] concerning form fields with multiple labels.\",\"refs\":[\"c2\"]}]}",
+  "prompt_tokens": 1776,
+  "completion_tokens": 267,
+  "recorded_at": "2026-12-08T04:14:34.682454Z",
+  "request_preview": "Your previous reply did not match the required JSON schema.\nValidation error:\n- (root): Value error, summary[2] uses banned wording ['compliant', 'fully accessible']: automated checks can't establish conformance; describe what was found and fixed instead\n\nReply again with only the corrected JSON obj"
+}

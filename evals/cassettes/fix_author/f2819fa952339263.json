@@ -1,0 +1,12 @@
+{
+  "key": "f2819fa952339263eee8cc107e8142aa55dff1b8bc7c31ea30adb6b7884beb48",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"fixes\": [{\"cluster_id\": \"c1\", \"patch_type\": \"html\", \"rationale\": \"Add aria-label to the button and turn the visible text beside the select into its label using a label element with the correct for attribute.\", \"html_edits\": [{\"page_index\": 0, \"selector\": \"#book\", \"after_html\": \"<button id=\\\"book\\\" type=\\\"submit\\\" aria-label=\\\"Book appointment\\\"><svg width=\\\"16\\\" height=\\\"16\\\" aria-hidden=\\\"true\\\"><path d=\\\"M2 8l4 4 8-8\\\" stroke=\\\"currentColor\\\" fill=\\\"none\\\"></path></svg></button>\"}, {\"page_index\": 0, \"selector\": \"#app > form > div:nth-of-type(1) > span\", \"after_html\": \"<label for=\\\"court\\\">Court</label>\"}]}]}",
+  "prompt_tokens": 2445,
+  "completion_tokens": 192,
+  "recorded_at": "2026-12-08T02:07:39.499430Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Interactive elements missing accessible names\nWCAG 4.1.2 | impact critical | kinds: button-name, select-name\nAllo"
+}

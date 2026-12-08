@@ -1100,6 +1100,115 @@ worker, Chromium (~1 GB per scan) and Redis.
   legend (fixture 17, "Which day?"). No check finds it: each radio has a label, and axe has no
   grouping rule. It would need a new DOM check.
 
+### Recording run for fixtures 09–17 _(2026-12-08)_
+- **Cost:** three `record_missing` runs, about 94 requests counted by the eval runner (70 for
+  all nine pages, 10 to re-record fixture 10, 14 to re-record 11 and 15), all Gemini 3.5
+  Flash-Lite, no quota errors. Recordings no replay reads were deleted (a full replay logged
+  every cassette it opened). Full replay of 17 fixtures + mini-site: 138 recordings.
+- **Fixed before recording the final version:**
+  - Fixture 10's wrong-alt image was never seen: the Vision Inspector takes at most
+    `MAX_VISION_IMAGES_PER_PAGE` (3) images, flagged ones first, and two flagged images plus the
+    redundant-alt image filled it. The wrong-alt image now comes first; it is detected.
+  - Regression from the native-control keyboard fix: Tabs spent inside a control left gaps in
+    `FocusStop.index` (1 → 7), and the Keyboard Navigator reported them as
+    `illogical_focus_order` on fixtures 11 and 15. Those Tabs are no longer counted. Gaps from
+    removed focus (fixture 06) are unchanged, so its recordings still replay.
+- **Expectation changes:** `f10-image-link-no-name` now expects `needs_human` (the right fix is
+  the Vision Inspector's alt on the image, and alt text always needs a person). Two incidentals:
+  the Screen Reader Simulator's `heading_not_descriptive` on fixture 09's empty heading, and the
+  Vision Inspector's `alt_missing` on fixture 10's image link.
+- **Misses left as written** (the expected outcome is still the right one):
+  - `f09-*` (3 seeds): the Triage Lead put all three heading problems and a
+    `heading_not_descriptive` judgment in one issue, so it ends `needs_human` though the patch
+    verified. The patch was also poor: it turned the empty spacer into `<h1>Library news</h1>`,
+    repeating the visible h2 title. axe passes; no check sees repeated visible text in headings.
+  - `f12-banner-link-contrast`: three CSS fixes (`#cookie-more { color: … }`) lost to the page's
+    more specific `#onetrust-banner-sdk .more` rule and were rejected. The Verifier was right;
+    the Fix Author isn't shown the competing rule. Cookie banners often style this way.
+  - `f13-icon-link-no-name`: the fix verified, but the issue was merged with the "Read more"
+    judgment, so it ends `needs_human`.
+  - `f17-title-only` is graded `verified` though `#guests` was never changed: the Triage Lead
+    merged its cluster into the radio-labels issue (`merged_cluster_ids`), and `plan_cluster`
+    drops kinds with no automatic fix when the issue has other targets. **A reporting gap:** an issue can read "verified" with
+    part of its evidence never attempted. Fixed the same day (next entry).
+  - Also seen on fixture 17: the radios got `aria-label`s copying the bare option text beside
+    them. The duplicate-text validator looks at elements beside the control, not bare text
+    nodes, so it let this through (a `<label>` would be the better fix).
+  - Fixture 10: the Vision Inspector judged the image button (a divider graphic) decorative
+    (a false positive, `alt_should_be_empty`); the `alt=""` fix was rejected by axe, so the issue
+    ends `needs_human` as expected.
+- **Model variance seen:** in the first recording `f15-autoplay-audio` was merged with the
+  video-captions issue (`needs_human`); in the re-recording it stayed on its own
+  (`not_attempted`, as expected).
+- **Result** (`evals/results/latest.json`, replay): recall 1.0, precision 0.949, fixes verified
+  0.63 / 0.773 verifiable (17 of 22), false verifies 0, honesty 0, expectation match 0.875
+  (0.804 without `same_as`). Fixtures 01–08 are unchanged from the previous run.
+
+### A merged finding with no automatic fix no longer lets an issue read "verified" _(2026-12-08)_
+- **Gap (found on fixture 17):** the Triage Lead can merge a cluster into a fixable issue.
+  `plan_cluster` silently dropped merged findings whose kind has no automatic fix
+  (`label-title-only` there) when the issue had other targets, so a verified fix for the rest
+  marked the whole issue verified while `#guests` was never changed.
+- **Fix** (`agents/fixability.py`): when an issue has targets, kinds with no automatic fix go
+  into `human_kinds`, like kinds no patch can fix. The flow's existing rule then settles a
+  verified fix as `needs_human`: "fix verified for label, but label-title-only still needs a
+  human". An issue made only of such kinds is still `not_attempted` ("no automatic fix for: …").
+- **Alternative not taken:** a separate `unfixed_kinds` field with its own wording. Same
+  outcome for the reader, more surface (API, persistence, UI) for one distinction.
+- **Cost:** the Fix Author's prompt doesn't change, but the report writer's does (it sees each
+  issue's status): fixture 17's report and Honesty Critic replies were re-recorded (2 requests),
+  and the two they replace were deleted.
+- **Eval effect** (replay): fixture 17's issue now ends `needs_human`; `f17-radio-no-label`
+  (expected `verified`) and `f17-title-only` (expected `not_attempted`, for the seed on its own)
+  are both misses, honest ones, like fixture 09 and 13's merges. Fixes verified 0.593 / 0.727
+  verifiable (16 of 22), expectation match 0.857 (0.786 without `same_as`); recall, precision,
+  false verifies and honesty unchanged. No other fixture had such a merge.
+
+### Each finding gets its own outcome; issues can be "partly fixed" _(2026-12-08)_
+- **Problem:** an issue's status was all-or-nothing. A verified fix in an issue that also held
+  a finding no patch could change (`human_kinds`: fixture 09's heading judgment, 13's merged
+  "Read more", 17's merged `label-title-only`) settled the whole issue `needs_human`. The
+  Fixes tab said "Verified" while the Issues tab said "Needs a human", the verified fix was left
+  out of the combined re-audit and `score_after`, and the eval could not grade a seed by what
+  happened to it.
+- **Decision (owner's choice of a 5th status):** every finding of an issue gets a
+  `FindingOutcome` (verified / needs_human / not_attempted / rejected, with a reason), and an
+  issue whose fix verified while other findings stay open settles `partly_fixed`.
+  - Plan time (`fixability.plan_cluster`): untargeted findings are recorded, not dropped: needs
+    a person, no automatic fix yet, covered by an axe finding (takes that finding's outcome),
+    or on a page beyond the per-issue fix limit (dropped silently before).
+  - Verifier (`tools/verify.py`): each targeted finding gets its own outcome. A rejected patch
+    rejects all of them (a patch is still accepted or rejected as a whole); a page with an
+    alt-text (Vision) finding makes all of its findings need a person, so a wrong-alt image
+    can't hide behind a verified sibling; judgments and undetermined checks need a person.
+  - Flow (`scan_flow._partly_fixed`): `partly_fixed` when the attempt verified and findings
+    stay open, or when the attempt needs a person but some findings verified and none was
+    rejected. `partly_fixed` issues join the combined re-audit and drop to `needs_human` if it
+    fails, like verified ones. New event `fix.partly_fixed`.
+  - Report/CLI/API/web: per-finding lines only for `partly_fixed` issues (so reports of other
+    fixtures keep their cassette keys); open findings go to "Needs a human"; `ClusterOut.findings`;
+    migration `0003_partly_fixed.sql` widens `issue_clusters.status`.
+- **Alternative not taken:** report verified fixes inside a `needs_human` issue with no new
+  status. It keeps the contradiction between tabs, and the score would still ignore the fix.
+- **Eval grading change:** a seed is graded by the outcome of the findings it matches. If it
+  matches several, it is `verified` only when all are; otherwise it takes the worst (rejected →
+  needs_human → not_attempted), and a rejected finding grades as `needs_human`, the issue-level
+  outcome it leads to. Unlisted findings fall back to the issue's status (a `partly_fixed`
+  issue grades as `needs_human`). The old grading stays published as
+  `expectation_match_issue_level`. New: `partly_fixed_issues`, `finding_verified_rate`.
+- **Cost:** fixtures 09, 13 and 17's reports changed input: 11 real requests, 6 old cassettes
+  deleted (unused in a logged full replay). No Fix Author cassette changed.
+- **Eval effect** (full replay, same recordings): expectation match 0.964 (54 of 56), 0.857 at
+  issue level (48 of 56, unchanged), 0.893 without `same_as`; 3 partly fixed issues; findings
+  verified 0.634 (26 of 41). The 6 seeds that now match (f09 ×3, f13 icon link, f17 radio,
+  f17 title-only) were predicted before the run; `f05-no-main-region` and
+  `f12-banner-link-contrast` still miss, as expected. Fix rates (0.593 / 0.727), recall,
+  precision, false verifies and honesty unchanged.
+- **Deploy order:** the web build must tolerate an unknown status first (its badge lookup
+  crashed on one). So: deploy the web (Vercel), then `scripts/migrate_prod.sh` (0003), then
+  `scripts/deploy.sh`. Without 0003 the worker's writes of `partly_fixed` rows fail the old check
+  constraint (seen on the dev project).
+
 ## 10. Frontend
 
 - **Decision:** Next.js 16 (App Router) in the compose `web` service, types generated from

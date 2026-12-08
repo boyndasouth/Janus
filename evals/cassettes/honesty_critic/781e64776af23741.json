@@ -1,0 +1,12 @@
+{
+  "key": "781e64776af237418bd91af147af81b03ba30cc5f4599027f8e08eebf2692dcc",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"violations\": []\n}",
+  "prompt_tokens": 894,
+  "completion_tokens": 9,
+  "recorded_at": "2026-12-08T01:57:24.621444Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/12-consent-banner.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 1; need a person: 1; not attempted: 0\nAutomated-check score as found: 69. With the verified fixes applied: 92.\n\nReport claims to review (id: text (ref"
+}

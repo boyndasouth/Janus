@@ -156,6 +156,13 @@ class FixNeedsHumanPayload(_Payload):
     reason: str | None = None
 
 
+class FixPartlyFixedPayload(_Payload):
+    cluster_id: str
+    verified_kinds: list[str] = []
+    open_kinds: list[str] = []
+    reason: str | None = None
+
+
 class FixProposedPayload(_Payload):
     cluster_id: str
     attempt: int
@@ -314,6 +321,7 @@ PAYLOADS: dict[str, type[BaseModel]] = {
     "fix.prepared": FixPreparedPayload,
     "remediation.stopped": RemediationStoppedPayload,
     "fix.needs_human": FixNeedsHumanPayload,
+    "fix.partly_fixed": FixPartlyFixedPayload,
     "fix.proposed": FixProposedPayload,
     "verify.started": VerifyStartedPayload,
     "verify.finished": VerifyFinishedPayload,

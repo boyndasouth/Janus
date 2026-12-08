@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/StatusBadge";
 import type { Report } from "@/lib/types";
 
-import { CLUSTER_STATUS, pagePath, wcagLabel } from "./labels";
+import { clusterStatus, pagePath, wcagLabel } from "./labels";
 
 type Claim = Report["summary"][number];
 
@@ -72,7 +72,7 @@ export function ReportView({ report }: { report: Report }) {
       <Section title="Issues">
         <ul className="flex flex-col gap-3">
           {report.issues.map((i) => {
-            const status = CLUSTER_STATUS[i.status];
+            const status = clusterStatus(i.status);
             return (
               <li key={i.cluster_id}>
                 <p className="flex flex-wrap items-center gap-2">

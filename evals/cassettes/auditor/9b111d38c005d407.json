@@ -1,0 +1,12 @@
+{
+  "key": "9b111d38c005d4076a8df413da51433805977e3fce9be64819318a21a30b4b53",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"clusters\": [\n    {\n      \"title\": \"Links with missing or non-descriptive names\",\n      \"root_cause\": \"Multiple links fail to provide a clear or accessible name, either by lacking any text/label entirely or by using generic phrases like 'Read more' that fail to describe their destination out of context.\",\n      \"evidence_ids\": [\n        \"axe:p0:link-name\",\n        \"aria:p0:0\",\n        \"aria:p0:1\",\n        \"aria:p0:2\",\n        \"aria:p0:3\"\n      ]\n    },\n    {\n      \"title\": \"Links insufficiently distinguishable in text blocks\",\n      \"root_cause\": \"A link within a block of text relies solely on color to be distinguished from surrounding text, failing to meet contrast or styling requirements for identification.\",\n      \"evidence_ids\": [\n        \"axe:p0:link-in-text-block\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 841,
+  "completion_tokens": 226,
+  "recorded_at": "2026-12-08T01:57:32.544723Z",
+  "request_preview": "Site: <origin>/13-link-purpose.html\nPages audited:\npage 0: <origin>/13-link-purpose.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:link-in-text-block] axe/link-in-text-block | violation | serious | SC 1.4.1 | page 0 | 1x | targets: #roadworks | Links must be distinguishable without re"
+}

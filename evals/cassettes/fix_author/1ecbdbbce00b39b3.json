@@ -1,0 +1,12 @@
+{
+  "key": "1ecbdbbce00b39b396004b840ed3158e61fc7cd6e85a5ce9be436b73c5b5f803",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Set a valid language code on the html element.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"html\",\n          \"set\": {\n            \"lang\": \"en\"\n          }\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Set a valid BCP 47 language code on the blockquote element.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#greeting-fr\",\n          \"set\": {\n            \"lang\": \"fr\"\n          }\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 2479,
+  "completion_tokens": 222,
+  "recorded_at": "2026-12-08T01:57:52.350427Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Invalid document language\nWCAG 3.1.1 | impact serious | kinds: html-lang-valid\nAllowed patch_type: attr\nRoot caus"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "06d962836a5244ae7597484eba443ea47ba9fcc88d6e35675d83b161875dabc8",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"violations\":[{\"claim\":\"summary[1]\",\"rule\":\"unsupported\",\"explanation\":\"The report says a fix was applied and verified in a browser test, raising the score to 100, but the facts show 0 fixes verified in a browser and the issue is only partly fixed, so this claim is not supported by the data.\"}]}",
+  "prompt_tokens": 1082,
+  "completion_tokens": 346,
+  "recorded_at": "2026-12-08T04:13:27.343347Z",
+  "request_preview": "Your previous reply did not match the required JSON schema.\nValidation error:\n- (root): Value error, unknown claim ids ['Fix [c1-a1] was applied and verified in a browser test for empty-heading, heading-order, and page-has-heading-one on the audited page, bringing the score to 100.']; use the ids gi"
+}

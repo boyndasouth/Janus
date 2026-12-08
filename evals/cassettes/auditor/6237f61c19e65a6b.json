@@ -1,0 +1,12 @@
+{
+  "key": "6237f61c19e65a6b9e4a6355da10bb8e59dd8078817b3192e886ec4af51491b3",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"clusters\": [\n    {\n      \"title\": \"Interactive elements missing accessible names\",\n      \"root_cause\": \"Buttons, select elements, and form controls are implemented without associated text labels, aria-label, or aria-labelledby attributes, making them inaccessible to screen reader users.\",\n      \"evidence_ids\": [\n        \"axe:p0:button-name\",\n        \"axe:p0:select-name\",\n        \"aria:p0:0\",\n        \"aria:p0:1\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 687,
+  "completion_tokens": 126,
+  "recorded_at": "2026-12-08T02:07:36.939618Z",
+  "request_preview": "Site: <origin>/11-late-render.html\nPages audited:\npage 0: <origin>/11-late-render.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:button-name] axe/button-name | violation | critical | SC 4.1.2 | page 0 | 1x | targets: #book | Buttons must have discernible text\n[axe:p0:select-name] axe/"
+}

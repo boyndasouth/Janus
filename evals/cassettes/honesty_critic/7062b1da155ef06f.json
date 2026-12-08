@@ -1,0 +1,12 @@
+{
+  "key": "7062b1da155ef06fbfbf042f15acdb154abeb4f94045670365ad122a9e9d23a0",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"violations\": [\n    {\n      \"claim\": \"Fix [c1-a1] was applied and verified for form element labels, improving the automated-check score to 96.\",\n      \"rule\": \"unsupported\",\n      \"explanation\": \"The scan facts state that 'fix verified in a browser: 0', meaning the fix was not actually verified.\"\n    }\n  ]\n}",
+  "prompt_tokens": 826,
+  "completion_tokens": 90,
+  "recorded_at": "2026-12-08T04:14:43.307478Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/17-form-groups.html\nIssues found: 3; selected for fixing: 2; fix verified in a browser: 0; need a person: 0; not attempted: 1; partly fixed: 1\nAutomated-check score as found: 73. With the verified fixes applied: 96.\n\nReport claims to review "
+}

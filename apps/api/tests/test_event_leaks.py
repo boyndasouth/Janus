@@ -41,6 +41,7 @@ from tests.test_scan_flow import (
     ineffective,
     quota_settings,
     smart_fix,
+    with_open_finding,
 )
 
 pytestmark = pytest.mark.browser
@@ -156,6 +157,10 @@ async def results(fixture_base_url: str, tool_settings: Settings) -> AsyncIterat
             f01,
             router=AgentScriptRouter(fix_script=_retry_then_fix, critic_flags=["summary[0]"]),
         )
+
+        # a verified fix leaves a finding with no automatic fix: the issue is partly fixed
+        with_open_finding(mp)
+        await scan("partly_fixed", f01, router=AgentScriptRouter())
 
         # every provider down
         down = openai.APIConnectionError(

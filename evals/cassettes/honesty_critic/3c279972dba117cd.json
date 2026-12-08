@@ -1,0 +1,12 @@
+{
+  "key": "3c279972dba117cdfff0996348c74f9dee2f0dde0d4d57e71d9e92b12593ef2d",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"violations\": [\n    {\n      \"claim\": \"summary[1]\",\n      \"rule\": \"unsupported\",\n      \"explanation\": \"The scan facts state that 'fix verified in a browser: 0', so claiming the fix was verified is unsupported by the data.\"\n    }\n  ]\n}",
+  "prompt_tokens": 993,
+  "completion_tokens": 70,
+  "recorded_at": "2026-12-08T04:14:43.971538Z",
+  "request_preview": "Your previous reply did not match the required JSON schema.\nValidation error:\n- (root): Value error, unknown claim ids ['Fix [c1-a1] was applied and verified for form element labels, improving the automated-check score to 96.']; use the ids given\n\nReply again with only the corrected JSON object. Do "
+}

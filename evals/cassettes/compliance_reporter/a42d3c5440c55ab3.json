@@ -1,0 +1,12 @@
+{
+  "key": "a42d3c5440c55ab3925c7596e5461aeefa1af4cdafc725d3a14e72176dee0846",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"executive_summary\":[{\"text\":\"Automated testing on <origin>/12-consent-banner.html found 2 issues, resulting in an automated-check score of 69 as found.\",\"refs\":[\"scan\",\"c1\",\"c2\"]},{\"text\":\"One issue ([c1]) was fixed and verified in a browser test, raising the automated-check score to 92.\",\"refs\":[\"scan\",\"c1\",\"c1-a1\"]},{\"text\":\"One issue ([c2]) still needs a person to resolve because automated attempts were unsuccessful.\",\"refs\":[\"scan\",\"c2\"]}],\"issue_explanations\":[{\"cluster_id\":\"c1\",\"plain_language\":\"Screen reader users cannot interact with buttons that lack accessible names because the assistive technology has no text to read aloud for the control.\",\"refs\":[\"c1\",\"axe:p0:button-name\",\"aria:p0:0\"]},{\"cluster_id\":\"c2\",\"plain_language\":\"Users with low vision or color perception differences cannot read text that does not have enough contrast against its background.\",\"refs\":[\"c2\",\"axe:p0:color-contrast\"]}],\"next_steps\":[{\"text\":\"Review and manually resolve the low color contrast issue ([c2]) that failed automated fixing attempts.\",\"refs\":[\"c2\",\"c2-a3\"]},{\"text\":\"Run a subsequent automated scan on <origin>/12-consent-banner.html after human intervention to verify remaining items.\",\"refs\":[\"scan\",\"c2\"]}]}",
+  "prompt_tokens": 1171,
+  "completion_tokens": 338,
+  "recorded_at": "2026-12-08T01:57:23.973169Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (1): <origin>/12-consent-banner.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 1; need a person: 1; not attempted: 0\nAutomated-check score as found: 69. With the verified fixes applied: 92.\n\nIssues (sta"
+}

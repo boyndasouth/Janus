@@ -1,0 +1,12 @@
+{
+  "key": "a277f17e9c113ee355aeba4db1f342d83cbc722e71ee9627dceb7a9fd1f423fa",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"clusters\":[{\"title\":\"Table Header and Cell Reference Errors\",\"root_cause\":\"The data table markup contains structural and attribute issues, including an empty table header, an invalid scope attribute, and a table cell headers attribute referencing an incorrect identifier, violating WCAG 1.3.1 and best practices.\",\"evidence_ids\":[\"axe:p0:empty-table-header\",\"axe:p0:scope-attr-valid\",\"axe:p0:td-headers-attr\"]}]}",
+  "prompt_tokens": 664,
+  "completion_tokens": 100,
+  "recorded_at": "2026-12-08T01:58:24.069566Z",
+  "request_preview": "Site: <origin>/16-data-tables.html\nPages audited:\npage 0: <origin>/16-data-tables.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:empty-table-header] axe/empty-table-header | best_practice | minor | SC none (best practice) | page 0 | 1x | targets: #r3-empty | Table header text should n"
+}

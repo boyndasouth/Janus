@@ -1,0 +1,12 @@
+{
+  "key": "f455c363b3526acb0570553679c773069c4f5bbbb38c7fe5546e2c2eb359d8b7",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"violations\": [\n    {\n      \"claim\": \"next[4]: Document the accessibility improvements and schedule a manual review to confirm compliance with WCAG guidelines.\",\n      \"rule\": \"overclaim\",\n      \"explanation\": \"Automated checks and manual reviews cannot confirm full 'compliance with WCAG guidelines'. We must avoid guaranteeing compliance.\"\n    }\n  ]\n}",
+  "prompt_tokens": 986,
+  "completion_tokens": 82,
+  "recorded_at": "2026-12-08T02:08:00.374235Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/15-autoplay-media.html\nIssues found: 3; selected for fixing: 3; fix verified in a browser: 0; need a person: 1; not attempted: 2\nAutomated-check score as found: 82. With the verified fixes applied: not measured.\n\nReport claims to review (id:"
+}

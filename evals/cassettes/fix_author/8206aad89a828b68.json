@@ -1,0 +1,12 @@
+{
+  "key": "8206aad89a828b686d0dfb65317a5cec58ae51532824ea8613e534029b0a3eaf",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"fixes\":[{\"cluster_id\":\"c1\",\"patch_type\":\"attr\",\"rationale\":\"Add accessible name to each radio using aria-label matching the visible option text.\",\"attr_edits\":[{\"page_index\":0,\"selector\":\"#veg\",\"set\":{\"aria-label\":\"Vegetarian\"}},{\"page_index\":0,\"selector\":\"#meat\",\"set\":{\"aria-label\":\"Meat\"}}]}],\"cannot_fix\":[]}",
+  "prompt_tokens": 2313,
+  "completion_tokens": 1019,
+  "recorded_at": "2026-12-08T01:58:56.077243Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Form elements missing accessible labels\nWCAG 4.1.2 | impact critical | kinds: label\nAllowed patch_type: html, att"
+}

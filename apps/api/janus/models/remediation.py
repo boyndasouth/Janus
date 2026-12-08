@@ -139,6 +139,22 @@ class FixProposal(BaseModel):
 # ---- Verification (deterministic) ------------------------------------------------------
 
 VerifyStatus = Literal["verified", "rejected", "needs_human"]
+FindingStatus = Literal["verified", "needs_human", "not_attempted", "rejected"]
+
+
+class FindingOutcome(BaseModel):
+    """What happened to one finding (evidence item) of an issue."""
+
+    model_config = ConfigDict(frozen=True)
+
+    evidence_id: str
+    kind: str
+    page_index: int
+    status: FindingStatus
+    reason: str = ""
+    covered_by: list[str] = []
+    """axe rules that report the same problem per element (an accessibility-tree finding with
+    no selector): it takes the outcome of those findings in the same issue."""
 
 
 class NewViolation(BaseModel):
@@ -190,11 +206,18 @@ class Verification(BaseModel):
     evidence: list[str] = []
     """Before/after screenshot paths."""
     pages: list[int] = []
+    findings: list[FindingOutcome] = []
+    """One per targeted finding: verified, needs_human (soft or undetermined check) or
+    rejected (the whole patch was)."""
 
 
 # ---- Per-issue state -------------------------------------------------------------------
 
-RemediationStatus = Literal["pending", "verified", "rejected", "needs_human", "not_attempted"]
+RemediationStatus = Literal[
+    "pending", "verified", "partly_fixed", "rejected", "needs_human", "not_attempted"
+]
+"""partly_fixed: the fix verified for some findings; the others need a person or have no
+automatic fix (see `findings`)."""
 
 
 class Attempt(BaseModel):
@@ -216,11 +239,16 @@ class RemediationItem(BaseModel):
     kinds: list[str] = []
     """Fixable finding kinds in the cluster (axe rule ids / tool kinds)."""
     human_kinds: list[str] = []
-    """Kinds in the cluster that a DOM patch cannot fix; they always need a human."""
+    """Kinds in the cluster that a DOM patch cannot fix, or that have no automatic fix yet
+    while other kinds in it do; a verified fix then settles as partly_fixed."""
     patch_types: list[PatchType] = []
     targets: list[Target] = []
     evidence_ids: list[str] = []
     """Targeted evidence (the findings a verified fix must remove)."""
+    untargeted: list[FindingOutcome] = []
+    """Findings of the cluster (and clusters merged into it) that no fix targets, with why."""
+    findings: list[FindingOutcome] = []
+    """Final outcome of every finding (targeted and untargeted), set when the item settles."""
     attempts: list[Attempt] = []
     routed_without_ai: bool = False
     """Decided by code (no Fix Author call)."""

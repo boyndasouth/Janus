@@ -25,8 +25,9 @@ from pydantic import BaseModel
 from janus.agents.fixability import AXE_ALT_RULES, RETRY_ON_DECLINE, check_for
 from janus.agents.report import report_texts
 from janus.core.honesty import find_banned
+from janus.flows.remediate import worst
 from janus.models.evidence import EvidenceItem
-from janus.models.remediation import RemediationItem
+from janus.models.remediation import FindingStatus, RemediationItem
 from janus.models.scan import ScanState
 
 FIX_VERIFIED_TARGET = 0.70
@@ -88,6 +89,11 @@ Outcome = Literal["verified", "needs_human", "not_attempted", "open", "not_detec
 
 
 class SeedResult(BaseModel):
+    """`outcome` comes from the seed's own findings (RemediationItem.findings): `verified` only
+    when every matched finding verified, otherwise the worst of them (a rejected finding
+    counts as needs_human, where the issue ends after its last attempt). Matched findings that
+    no issue lists fall back to their issue's status."""
+
     seed: str
     detected: bool
     outcome: Outcome
@@ -101,6 +107,10 @@ class SeedResult(BaseModel):
     ok_strict: bool | None = None
     """`outcome == expected` only (no `same_as`), so the grading change can be reported
     apart from model behaviour."""
+    outcome_issue_level: Outcome | None = None
+    """The issue's own status (a partly fixed issue counts as needs_human), as graded before
+    per-finding outcomes."""
+    ok_issue_level: bool | None = None
 
 
 class DeclineRetry(BaseModel):
@@ -130,6 +140,11 @@ class ScanMetrics(BaseModel):
     metrics, only fixes, honesty and cost."""
     decline_retries: list[DeclineRetry] = []
     """Issues the Fix Author declined on their first try that went once to the next model."""
+    partly_fixed: int = 0
+    """Issues whose fix verified for some findings while the rest need a person."""
+    targeted_findings: int = 0
+    """Targeted findings of attempted issues."""
+    verified_findings: int = 0
     requests: int
     tokens: int
     seconds: float
@@ -185,6 +200,45 @@ def _false_verified(state: ScanState, item: RemediationItem) -> bool:
     return False
 
 
+def _issue_outcome(item: RemediationItem | None) -> Outcome:
+    if item is None:
+        return "open"
+    if item.status == "partly_fixed":
+        return "needs_human"
+    return cast(Outcome, item.status)
+
+
+def _finding_outcome(
+    hits: list[EvidenceItem], item: RemediationItem | None, listed: dict[str, FindingStatus]
+) -> Outcome:
+    statuses: list[FindingStatus] = [listed[h.id] for h in hits if h.id in listed]
+    if not statuses:
+        return _issue_outcome(item)
+    if all(s == "verified" for s in statuses):
+        return "verified"
+    bad = worst(statuses)
+    return "needs_human" if bad == "rejected" else bad
+
+
+def _grade(
+    seeds: list[Seed], graded: dict[str, tuple[Outcome, RemediationItem | None]]
+) -> dict[str, tuple[bool | None, bool | None]]:
+    """seed id -> (ok, ok_strict) for one way of finding outcomes."""
+    out: dict[str, tuple[bool | None, bool | None]] = {}
+    for seed in seeds:
+        outcome, item = graded[seed.id]
+        want = seed.fix.get("expect") if seed.fix else None
+        same_as = seed.fix.get("same_as") if seed.fix else None
+        strict = None if want is None else outcome == want
+        ok = strict
+        if want is not None and not strict and same_as in graded:
+            other_outcome, other_item = graded[same_as]
+            # merged into the very same issue as the seed it duplicates, with its outcome
+            ok = item is not None and item is other_item and outcome == other_outcome
+        out[seed.id] = (ok, strict)
+    return out
+
+
 def _correct(item: EvidenceItem, expected: PageExpectation) -> bool:
     if any(matches(neg, item) for neg in expected.must_not_flag):
         return False
@@ -198,38 +252,43 @@ def scan_metrics(
     expected = expected or PageExpectation(issues=[])
     evidence = [e for p in state.pages for e in p.evidence]
     seeds: list[SeedResult] = []
-    graded: dict[str, tuple[Outcome, RemediationItem | None, bool]] = {}
+    listed: dict[str, FindingStatus] = {
+        f.evidence_id: f.status for i in state.remediation.values() for f in i.findings
+    }
+    by_finding: dict[str, tuple[Outcome, RemediationItem | None]] = {}
+    by_issue: dict[str, tuple[Outcome, RemediationItem | None]] = {}
+    detected: dict[str, bool] = {}
     for seed in expected.issues:
         hits = [e for e in evidence if matches(seed, e)]
-        outcome: Outcome = "not_detected"
-        item: RemediationItem | None = None
-        if hits:
-            cluster = _cluster_of(state, hits[0])
-            item = _item_for(state, cluster) if cluster else None
-            outcome = cast(Outcome, item.status) if item else "open"
-        graded[seed.id] = (outcome, item, bool(hits))
+        detected[seed.id] = bool(hits)
+        if not hits:
+            by_finding[seed.id] = by_issue[seed.id] = ("not_detected", None)
+            continue
+        cluster = _cluster_of(state, hits[0])
+        item = _item_for(state, cluster) if cluster else None
+        by_finding[seed.id] = (_finding_outcome(hits, item, listed), item)
+        by_issue[seed.id] = (_issue_outcome(item), item)
+    finding_ok = _grade(expected.issues, by_finding)
+    issue_ok = _grade(expected.issues, by_issue)
     for seed in expected.issues:
-        outcome, item, detected = graded[seed.id]
-        want = seed.fix.get("expect") if seed.fix else None
-        same_as = seed.fix.get("same_as") if seed.fix else None
-        strict = None if want is None else outcome == want
-        ok = strict
-        if want is not None and not strict and same_as in graded:
-            other_outcome, other_item, _ = graded[same_as]
-            # merged into the very same issue as the seed it duplicates, with its outcome
-            ok = item is not None and item is other_item and outcome == other_outcome
+        ok, strict = finding_ok[seed.id]
         seeds.append(
             SeedResult(
                 seed=seed.id,
-                detected=detected,
-                outcome=outcome,
-                expected=want,
+                detected=detected[seed.id],
+                outcome=by_finding[seed.id][0],
+                expected=seed.fix.get("expect") if seed.fix else None,
                 ok=ok,
-                same_as=same_as,
+                same_as=seed.fix.get("same_as") if seed.fix else None,
                 ok_strict=strict,
+                outcome_issue_level=by_issue[seed.id][0],
+                ok_issue_level=issue_ok[seed.id][0],
             )
         )
     items = list(state.remediation.values())
+    targeted = [
+        f for i in items if i.attempts for f in i.findings if f.evidence_id in i.evidence_ids
+    ]
     verifiable = [i for i in items if i.attempts and not human_by_design(state, i)]
     ever = [
         i for i in items if any(a.verification and a.verification.status == "verified"
@@ -247,6 +306,9 @@ def scan_metrics(
         false_verified=sum(_false_verified(state, i) for i in ever),
         honesty_violations=sorted({h for t in texts for h in find_banned(t)}),
         seeds=seeds,
+        partly_fixed=sum(i.status == "partly_fixed" for i in items),
+        targeted_findings=len(targeted),
+        verified_findings=sum(f.status == "verified" for f in targeted),
         false_positives=sum(
             1 for neg in expected.must_not_flag for e in evidence if matches(neg, e)
         ),
@@ -286,6 +348,13 @@ def summarize(results: list[ScanMetrics]) -> dict[str, Any]:
         "expectation_match": rate(sum(bool(s.ok) for s in graded), len(graded)),
         "expectation_match_without_same_as": rate(
             sum(bool(s.ok_strict if s.same_as else s.ok) for s in graded), len(graded)
+        ),
+        "expectation_match_issue_level": rate(
+            sum(bool(s.ok_issue_level) for s in graded), len(graded)
+        ),
+        "partly_fixed_issues": sum(r.partly_fixed for r in results),
+        "finding_verified_rate": rate(
+            sum(r.verified_findings for r in results), sum(r.targeted_findings for r in results)
         ),
         "detection_recall": rate(sum(s.detected for s in seeds), len(seeds)),
         "detection_precision": rate(

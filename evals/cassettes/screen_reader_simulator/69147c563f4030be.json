@@ -1,0 +1,12 @@
+{
+  "key": "69147c563f4030be3705746cb430e38cac8025ecdcf88579ce1c90a9ee2769d4",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [\n    {\n      \"evidence_ids\": [\n        \"aria:p0:0\"\n      ],\n      \"title\": \"Heading level jumps from level 2 to level 5\",\n      \"user_impact\": \"Screen reader users navigating by headings will experience an unexpected jump in the document outline, making it difficult to understand the hierarchical relationship of the sections.\",\n      \"severity\": \"minor\",\n      \"false_positive\": false\n    },\n    {\n      \"evidence_ids\": [\n        \"aria:p0:1\"\n      ],\n      \"title\": \"Page lacks a level-1 heading\",\n      \"user_impact\": \"Screen reader users relying on top-level headings to quickly understand the main topic of the page will find no main heading element.\",\n      \"severity\": \"minor\",\n      \"false_positive\": false\n    }\n  ],\n  \"judgments\": [\n    {\n      \"kind\": \"heading_not_descriptive\",\n      \"quote\": \"- heading [level=2]\",\n      \"selectors\": [],\n      \"title\": \"Empty heading element\",\n      \"user_impact\": \"Screen reader users encountering an empty heading will hear an announcement of a heading with no text content, causing confusion about the document structure.\",\n      \"severity\": \"moderate\"\n    }\n  ]\n}",
+  "prompt_tokens": 1142,
+  "completion_tokens": 298,
+  "recorded_at": "2026-12-08T01:55:07.651164Z",
+  "request_preview": "Page: <origin>/09-headings.html\n\nAutomated accessibility-tree findings (evidence):\n[aria:p0:0] aria/skipped_heading_level | best_practice | minor | SC none (best practice) | page 0 | 1x | targets: - | Heading level jumps from h2 to h5. (name: \"Ages 6 to 12\")\n[aria:p0:1] aria/missing_h1 | best_practi"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "38f1cefa7331029efc5b8f3c61da69e865df10ba81b4bdaa917de5f9ecd8979b",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"clusters\":[{\"title\":\"Use of deprecated marquee element\",\"root_cause\":\"The page includes a <marquee> element (#ticker) which is deprecated and can cause accessibility issues such as uncontrollable moving text.\",\"evidence_ids\":[\"axe:p0:marquee\"]},{\"title\":\"Missing video captions\",\"root_cause\":\"The <video> element (#tour) requires manual review to ensure that accurate captions are provided for users who are deaf or hard of hearing.\",\"evidence_ids\":[\"axe:p0:video-caption:review\"]},{\"title\":\"Automatic media playback\",\"root_cause\":\"The <video> or <audio> element (#jingle) plays automatically and requires review to ensure users can pause, stop, or adjust the volume.\",\"evidence_ids\":[\"axe:p0:no-autoplay-audio:review\"]}]}",
+  "prompt_tokens": 655,
+  "completion_tokens": 166,
+  "recorded_at": "2026-12-08T02:07:52.479126Z",
+  "request_preview": "Site: <origin>/15-autoplay-media.html\nPages audited:\npage 0: <origin>/15-autoplay-media.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:marquee] axe/marquee | violation | serious | SC 2.2.2 | page 0 | 1x | targets: #ticker | <marquee> elements are deprecated and must not be used\n[axe:p"
+}

@@ -32,6 +32,7 @@ from janus.models.report import (
     NotAudited,
     Report,
     ReportDraft,
+    ReportFinding,
     ReportFix,
     ReportIssue,
 )
@@ -45,6 +46,7 @@ DISCLAIMER = (
 )
 _STATUS: dict[str, IssueStatus] = {
     "verified": "fixed_verified",
+    "partly_fixed": "partly_fixed",
     "needs_human": "needs_human",
     "not_attempted": "not_attempted",
     "pending": "not_attempted",
@@ -67,6 +69,7 @@ class Facts:
     score_after: int | None
     refs: set[str] = field(default_factory=set[str])
     numbers: set[str] = field(default_factory=set[str])
+    partly_fixed: list[str] = field(default_factory=list[str])
 
 
 def _evidence(state: ScanState) -> dict[str, EvidenceItem]:
@@ -85,6 +88,7 @@ def facts(state: ScanState) -> Facts:
         not_attempted=[c for c, i in rem.items() if _STATUS[i.status] == "not_attempted"],
         score_before=state.score_before,
         score_after=state.score_after,
+        partly_fixed=[c for c, i in rem.items() if i.status == "partly_fixed"],
     )
     fix_ids = [a.proposal.id for i in rem.values() for a in i.attempts]
     f.refs = {SCAN_REF} | set(_evidence(state)) | {c.id for c in state.clusters} | set(fix_ids)
@@ -97,6 +101,7 @@ def facts(state: ScanState) -> Facts:
         len(f.verified),
         len(f.needs_human),
         len(f.not_attempted),
+        len(f.partly_fixed),
         state.score_before,
         state.score_after,
         len(rem),
@@ -151,6 +156,15 @@ def summary_claims(state: ScanState, f: Facts) -> list[Claim]:
                 refs=fixed or list(f.remediation)[:5],
             )
         )
+    if f.partly_fixed:
+        n = len(f.partly_fixed)
+        claims.append(
+            Claim(
+                text=f"{_plural(n, 'issue')} {'is' if n == 1 else 'are'} partly fixed: the fix "
+                "was re-tested for some findings, and the rest need a person.",
+                refs=[_fix_id(f.remediation[c]) or c for c in f.partly_fixed][:5],
+            )
+        )
     if f.needs_human:
         claims.append(
             Claim(
@@ -172,6 +186,27 @@ def summary_claims(state: ScanState, f: Facts) -> list[Claim]:
         why = state.partial_reason or state.remediation_stopped
         claims.append(Claim(text=f"These results are partial: {why}.", refs=[SCAN_REF]))
     return claims
+
+
+def open_parts(item: RemediationItem) -> list[str]:
+    """The findings of a partly fixed issue that still need a person ("kind: why")."""
+    return list(
+        dict.fromkeys(
+            f"{f.kind}: {f.reason}" if f.reason else f.kind
+            for f in item.findings
+            if f.status != "verified"
+        )
+    )
+
+
+def _findings(item: RemediationItem) -> list[ReportFinding]:
+    seen: dict[tuple[str, str], ReportFinding] = {}
+    for f in item.findings:
+        seen.setdefault(
+            (f.kind, f.status),
+            ReportFinding(kind=f.kind, status=f.status, reason=neutralize(f.reason)),
+        )
+    return list(seen.values())
 
 
 def _explanation(cluster: IssueCluster, evidence: dict[str, EvidenceItem]) -> str:
@@ -204,6 +239,7 @@ def build_issues(state: ScanState) -> list[ReportIssue]:
                 explanation=_explanation(c, evidence),
                 refs=list(c.evidence_ids[:8]),
                 after=after.get(c.id),
+                findings=_findings(item) if item else [],
             )
         )
     return issues
@@ -213,7 +249,9 @@ def build_fixes(state: ScanState) -> list[ReportFix]:
     out: list[ReportFix] = []
     for item in state.remediation.values():
         last = item.last
-        if item.status != "verified" or last is None or last.verification is None:
+        if item.status not in ("verified", "partly_fixed"):
+            continue
+        if last is None or last.verification is None:
             continue
         v = last.verification
         out.append(
@@ -225,6 +263,9 @@ def build_fixes(state: ScanState) -> list[ReportFix]:
                 checks=[f"page {c.page_index} {c.check}: {c.before} → {c.after}" for c in v.checks],
                 wording_review=list(last.proposal.wording_review),
                 evidence=list(v.evidence),
+                still_open=[neutralize(o) for o in open_parts(item)]
+                if item.status == "partly_fixed"
+                else [],
             )
         )
     return out
@@ -273,6 +314,17 @@ def deterministic_report(state: ScanState, *, note: str | None = None) -> Report
                 reason=neutralize(state.remediation[c].reason or "needs review"),
             )
             for c in f.needs_human
+            if c in by_id
+        ]
+        + [
+            NeedsHuman(
+                cluster_id=c,
+                title=neutralize(by_id[c].title),
+                reason=neutralize(
+                    "partly fixed; still open: " + "; ".join(open_parts(state.remediation[c]))
+                ),
+            )
+            for c in f.partly_fixed
             if c in by_id
         ],
         manual_checklist=manual_checklist(
@@ -340,7 +392,8 @@ def render_facts(state: ScanState, f: Facts) -> str:
         f"Pages audited ({len(f.pages_audited)}): " + ", ".join(f.pages_audited),
         f"Issues found: {len(f.clusters)}; selected for fixing: {len(f.remediation)}; "
         f"fix verified in a browser: {len(f.verified)}; need a person: {len(f.needs_human)}; "
-        f"not attempted: {len(f.not_attempted)}",
+        f"not attempted: {len(f.not_attempted)}"
+        + (f"; partly fixed: {len(f.partly_fixed)}" if f.partly_fixed else ""),
         f"Automated-check score as found: {f.score_before}. With the verified fixes applied: "
         + (f"{f.score_after}." if f.score_after is not None else "not measured."),
     ]
@@ -367,6 +420,8 @@ def render_issues(report: Report) -> str:
             lines.append(f"    why: {i.reason[:300]}")
         if i.after:
             lines.append(f"    re-audit: {i.after.before} → {i.after.after} affected elements")
+        if i.status == "partly_fixed":
+            lines += [f"    finding {x.kind}: {x.status}" for x in i.findings]
     for fx in report.verified_fixes:
         lines.append(f"fix [{fx.fix_id}] for [{fx.cluster_id}]: {'; '.join(fx.checks)}")
     return "\n".join(lines) or "(no issues)"

@@ -1,0 +1,12 @@
+{
+  "key": "300cbcc518eee41d814b005b0af31c22e35d72ae2e95c75e00a6ddc1f41be2c4",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"clusters\": [\n    {\n      \"title\": \"Missing Button Names\",\n      \"root_cause\": \"Buttons lack text or an accessible name, making them unidentifiable for screen reader users.\",\n      \"evidence_ids\": [\n        \"axe:p0:button-name\",\n        \"aria:p0:0\"\n      ]\n    },\n    {\n      \"title\": \"Low Color Contrast\",\n      \"root_cause\": \"Elements do not meet the minimum color contrast ratio thresholds, making them difficult to read for users with visual impairments.\",\n      \"evidence_ids\": [\n        \"axe:p0:color-contrast\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 635,
+  "completion_tokens": 156,
+  "recorded_at": "2026-12-08T01:56:40.280298Z",
+  "request_preview": "Site: <origin>/12-consent-banner.html\nPages audited:\npage 0: <origin>/12-consent-banner.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:button-name] axe/button-name | violation | critical | SC 4.1.2 | page 0 | 1x | targets: #cookie-close | Buttons must have discernible text\n[axe:p0:col"
+}

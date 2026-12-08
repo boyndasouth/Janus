@@ -1,0 +1,12 @@
+{
+  "key": "c42aa1b142ddbc04632fe83d86b91c2ce60985a0a60a0296f3fdc159a9c0b370",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"issues\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"user_impact\": 4,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Missing or inaccurate image alternative text prevents screen reader users from understanding key visual content, but this can typically be resolved by adding or updating alt attributes.\"\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"user_impact\": 5,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Unnamed links completely block screen reader users from knowing link destinations, though fixing them is a quick markup update to add accessible names.\"\n    },\n    {\n      \"cluster_id\": \"c3\",\n      \"user_impact\": 1,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Redundant alternative text is a minor best practice issue that causes slight annoyance for screen reader users by repeating text, requiring only a simple attribute update.\"\n    }\n  ],\n  \"merges\": []\n}",
+  "prompt_tokens": 1040,
+  "completion_tokens": 234,
+  "recorded_at": "2026-12-08T02:03:28.911211Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Missing and Inaccurate Image Alternative Text | impact critical | violation | SC 1.1.1,4.1.2 | reach 1 | sources axe,vision | evidence axe:p0:input-image-alt,vis:p0:1,vis:p0:2 | root cause: Images are impl"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "b73b1fc15cc5c8d403a6fd60b87512cee07c2a1d9accb090a298fccdcaf1589f",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": []\n}",
+  "prompt_tokens": 970,
+  "completion_tokens": 16,
+  "recorded_at": "2026-12-08T01:58:07.697454Z",
+  "request_preview": "Page: <origin>/15-autoplay-media.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- banner:\n  - paragraph: \"Fixture 15: radio station\"\n- main:\n  - heading \"Morning show\" [level=1]\n  - text: \"Traffic: the bridge is close"
+}

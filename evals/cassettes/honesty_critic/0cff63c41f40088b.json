@@ -1,0 +1,12 @@
+{
+  "key": "0cff63c41f40088b1aa391d52eebb700ec10f9ef1c0666a12df1366815ac0107",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"violations\":[]}",
+  "prompt_tokens": 989,
+  "completion_tokens": 517,
+  "recorded_at": "2026-12-08T01:58:03.410065Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/14-language.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 2; need a person: 0; not attempted: 0\nAutomated-check score as found: 84. With the verified fixes applied: 100.\n\nReport claims to review (id: text (refs)):\n"
+}

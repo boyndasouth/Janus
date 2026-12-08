@@ -27,6 +27,7 @@ export const SAMPLES: Record<ScanEventType, ScanEvent> = {
   "fix.proposed": ev({ type: "fix.proposed", agent: "fix_author", payload: { cluster_id: "c1", attempt: 1, patch_type: "html", edits: 2, wording_review: [] } }),
   "verify.started": ev({ type: "verify.started", agent: "verifier", payload: { cluster_id: "c1", attempt: 1 } }),
   "verify.finished": ev({ type: "verify.finished", agent: "verifier", payload: { cluster_id: "c1", attempt: 1, status: "verified", before: 2, after: 0, new: 0 } }),
+  "fix.partly_fixed": ev({ type: "fix.partly_fixed", agent: "verifier", payload: { cluster_id: "c1", verified_kinds: ["label"], open_kinds: ["label-title-only"], reason: "fix verified for label; still open: label-title-only: no automatic fix yet" } }),
   "fix.retry": ev({ type: "fix.retry", agent: "flow", payload: { cluster_ids: ["c2"] } }),
   "fix.needs_human": ev({ type: "fix.needs_human", agent: "verifier", payload: { cluster_id: "c2", reason: "fix rejected 3 times" } }),
   "remediation.stopped": ev({ type: "remediation.stopped", agent: "flow", payload: { reason: "the LLM request budget for this scan is used up", issues: ["c4"] } }),

@@ -1,0 +1,12 @@
+{
+  "key": "d24e3c690a2c8efe8e3f0c9592b06f8a6ce210fea168726b188a6a7636c82a42",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"executive_summary\":[{\"text\":\"The automated scan of <origin>/14-language.html found two serious language‑related issues (c1, c2).\",\"refs\":[\"c1\",\"c2\",\"scan\"]},{\"text\":\"Both issues were fixed and passed re‑testing in the browser, as confirmed by the evidence axe:p0:html-lang-valid and axe:p0:valid-lang.\",\"refs\":[\"c1-a1\",\"c2-a1\",\"axe:p0:html-lang-valid\",\"axe:p0:valid-lang\"]},{\"text\":\"The overall automated accessibility score rose from 84 before fixes to 100 after the verified fixes.\",\"refs\":[\"scan\"]}],\"issue_explanations\":[{\"cluster_id\":\"c1\",\"plain_language\":\"Users of screen readers or other assistive technologies may hear the wrong language if the page’s primary language is not declared correctly.\",\"refs\":[\"c1\",\"axe:p0:html-lang-valid\"]},{\"cluster_id\":\"c2\",\"plain_language\":\"Elements with an incorrect lang attribute can cause confusion for users relying on language cues, leading to mispronunciation or misinterpretation.\",\"refs\":[\"c2\",\"axe:p0:valid-lang\"]}],\"next_steps\":[{\"text\":\"Confirm that the language attribute changes applied in testing are also deployed to the production environment.\",\"refs\":[\"scan\"]},{\"text\":\"Perform a manual accessibility review to verify that language usage is appropriate throughout the site.\",\"refs\":[\"scan\"]},{\"text\":\"Document the language attribute implementation and the steps taken to fix c1 and c2 for future maintenance.\",\"refs\":[\"c1\",\"c2\"]},{\"text\":\"Schedule regular automated scans to catch regressions early.\",\"refs\":[\"scan\"]},{\"text\":\"Include language attribute checks in the content publishing workflow.\",\"refs\":[\"scan\"]}]}",
+  "prompt_tokens": 1200,
+  "completion_tokens": 1197,
+  "recorded_at": "2026-12-08T01:57:59.056558Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (1): <origin>/14-language.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 2; need a person: 0; not attempted: 0\nAutomated-check score as found: 84. With the verified fixes applied: 100.\n\nIssues (status: "
+}

@@ -1,0 +1,12 @@
+{
+  "key": "760eea38d438487ea55c6f1bbc038d0dcee6923241805f99b5ae6582353ea511",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": []\n}",
+  "prompt_tokens": 885,
+  "completion_tokens": 16,
+  "recorded_at": "2026-12-08T02:03:26.198796Z",
+  "request_preview": "Page: <origin>/10-alt-quality.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #kayak-link | a | Kayak rental | visible\n2 | #lake-link | a |  | visible\n3 | "
+}
