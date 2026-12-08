@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 18 — ARIA misuse</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    .control { display: inline-block; border: 1px solid #555; padding: 0.25rem 0.75rem; margin: 0.25rem 0; cursor: pointer; }
+    .promo { border: 1px dashed #555; padding: 0.5rem; margin: 1rem 0; }
+    a, button, .control { color: #1a1a1a; }
+    :focus { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header><p>Fixture 18: newsletter settings</p></header>
+  <main>
+    <h1>Newsletter settings</h1>
+
+    <!-- SEEDED f18-invalid-role: a misspelled role -->
+    <p><span id="save" class="control" role="buton" tabindex="0">Save settings</span></p>
+
+    <!-- SEEDED f18-bad-attr-value: aria-expanded only takes true or false -->
+    <p><button id="menu" type="button" aria-expanded="maybe">Menu</button></p>
+
+    <!-- SEEDED f18-checkbox-no-state: role="checkbox" without aria-checked -->
+    <p><span id="weekly" class="control" role="checkbox" tabindex="0">Weekly digest</span></p>
+
+    <!-- SEEDED f18-misspelled-attr: aria-labeledby is not an ARIA attribute -->
+    <p id="send-label">Send a test email</p>
+    <p><button id="send" type="button" aria-labeledby="send-label">Send</button></p>
+
+    <!-- SEEDED f18-hidden-focus: hidden from screen readers, but the link still takes focus -->
+    <div id="promo" class="promo" aria-hidden="true">
+      <p>Spring offer: <a href="#offer">see the offer</a></p>
+    </div>
+
+    <!-- control: correct ARIA -->
+    <p><span id="monthly" class="control" role="checkbox" aria-checked="false" tabindex="0">Monthly summary</span></p>
+    <p><button id="filters" type="button" aria-expanded="false">Filters</button></p>
+    <div id="decor" aria-hidden="true"><p>Decorative divider</p></div>
+  </main>
+  <script>
+    for (const box of document.querySelectorAll('[role="checkbox"]')) {
+      const flip = () => box.setAttribute("aria-checked", box.getAttribute("aria-checked") === "true" ? "false" : "true");
+      box.addEventListener("click", flip);
+      box.addEventListener("keydown", (e) => { if (e.key === " ") { e.preventDefault(); flip(); } });
+    }
+  </script>
+</body>
+</html>

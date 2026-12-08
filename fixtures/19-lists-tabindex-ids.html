@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 19 — Lists, tab order and ids</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    label { display: block; margin-top: 0.75rem; }
+    .hint { font-size: 0.9rem; color: #333; margin: 0.1rem 0 0; }
+    :focus { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <nav aria-label="Main">
+      <a href="#steps">Steps</a>
+      <!-- SEEDED f19-positive-tabindex: jumps ahead of everything else in the tab order -->
+      <a id="help" href="#help-text" tabindex="3">Help</a>
+      <a href="#signup">Sign up</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Club sign-up</h1>
+
+    <h2 id="steps">Steps</h2>
+    <!-- SEEDED f19-list: a list with a div among its items -->
+    <ul id="steps-list">
+      <li>Choose a plan</li>
+      <div id="step-2">Fill in the form</div>
+      <li>Confirm by email</li>
+    </ul>
+
+    <!-- SEEDED f19-listitem: a list item with no list around it -->
+    <li id="orphan">Members get a newsletter every month.</li>
+
+    <h2 id="signup">Sign-up form</h2>
+    <form action="#" onsubmit="return false">
+      <label for="full-name">Full name</label>
+      <!-- SEEDED f19-autocomplete: "nmae" is not an autocomplete token -->
+      <input id="full-name" type="text" autocomplete="nmae">
+
+      <!-- SEEDED f19-duplicate-id-aria: two hints share one id, so the second field is
+           described by the first field's hint -->
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" aria-describedby="field-hint">
+      <p id="field-hint" class="hint">We only use it to confirm your place.</p>
+
+      <label for="phone">Phone</label>
+      <input id="phone" type="tel" autocomplete="tel" aria-describedby="field-hint">
+      <p id="field-hint" class="hint">Optional; for match-day changes only.</p>
+
+      <p><button type="submit">Join</button></p>
+    </form>
+
+    <p id="help-text">Questions? Ask at the club house.</p>
+
+    <!-- control: a correct list and a tabindex of 0 -->
+    <ol id="ok-list"><li>Bring a photo</li><li>Bring a pen</li></ol>
+    <div id="ok-focus" tabindex="0" role="note">Opening hours: 9–5</div>
+  </main>
+</body>
+</html>

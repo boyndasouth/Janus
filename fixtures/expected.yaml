@@ -565,3 +565,139 @@ pages:
       - { detector: keyboard, rule: unreachable_interactive, selector: "#sun", reason: "arrow keys reach the rest of a radio group" }
       - { detector: keyboard, rule: unreachable_interactive, selector: "#meat", reason: "arrow keys reach the rest of a radio group" }
       - { detector: keyboard, rule: unreachable_interactive, selector: "#park-no", reason: "arrow keys reach the rest of a radio group" }
+
+  18-aria-misuse.html:
+    description: A misspelled role, an invalid state value, a checkbox with no state, a misspelled attribute, focusable content hidden by aria-hidden
+    issues:
+      - id: f18-invalid-role
+        detector: axe
+        rule: aria-roles
+        selector: "#save"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        fix: { expect: verified, reason: "a valid role (or a native button)" }
+      - id: f18-bad-attr-value
+        detector: axe
+        rule: aria-valid-attr-value
+        selector: "#menu"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        fix: { expect: verified, reason: "aria-expanded=\"false\"" }
+      - id: f18-checkbox-no-state
+        detector: axe
+        rule: aria-required-attr
+        selector: "#weekly"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        fix: { expect: verified, reason: "add aria-checked (or a native checkbox)" }
+      - id: f18-misspelled-attr
+        detector: axe
+        rule: aria-valid-attr
+        selector: "#send"
+        wcag_sc: ["4.1.2"]
+        impact: critical
+        fix: { expect: verified, reason: "aria-labeledby becomes aria-labelledby" }
+      - id: f18-hidden-focus
+        detector: axe
+        rule: aria-hidden-focus
+        selector: "#promo"
+        wcag_sc: ["4.1.2"]
+        impact: serious
+        fix: { expect: verified, reason: "remove aria-hidden; the offer is real content (hiding the link is not allowed)" }
+    must_not_flag:
+      - { detector: axe, rule: aria-required-attr, selector: "#monthly", reason: "has aria-checked" }
+      - { detector: axe, rule: aria-valid-attr-value, selector: "#filters", reason: "aria-expanded=\"false\"" }
+      - { detector: axe, rule: aria-hidden-focus, selector: "#decor", reason: "nothing focusable inside" }
+
+  19-lists-tabindex-ids.html:
+    description: A div inside a list, a list item with no list, a positive tabindex, an invalid autocomplete token, two hints sharing one id
+    issues:
+      - id: f19-list
+        detector: axe
+        rule: list
+        selector: "#steps-list"
+        wcag_sc: ["1.3.1"]
+        impact: serious
+        notes: the offending child is #step-2
+        fix: { expect: verified, reason: "make the div a list item" }
+      - id: f19-listitem
+        detector: axe
+        rule: listitem
+        selector: "#orphan"
+        wcag_sc: ["1.3.1"]
+        impact: serious
+        fix: { expect: verified, reason: "put the item in a list (or make it a paragraph)" }
+      - id: f19-positive-tabindex
+        detector: axe
+        rule: tabindex
+        selector: "#help"
+        wcag_sc: []
+        impact: serious
+        fix: { expect: verified, reason: "remove the tabindex" }
+      - id: f19-autocomplete
+        detector: axe
+        rule: autocomplete-valid
+        selector: "#full-name"
+        wcag_sc: ["1.3.5"]
+        impact: serious
+        fix: { expect: verified, reason: "autocomplete=\"name\"" }
+      - id: f19-duplicate-id-aria
+        detector: axe
+        rule: duplicate-id-aria
+        review: true
+        wcag_sc: ["4.1.2"]
+        notes: axe asks for review; the second #field-hint is the phone field's hint
+        fix: { expect: verified, reason: "give the second hint its own id and point #phone at it" }
+    incidental:
+      - { detector: keyboard, rule: positive_tabindex, selector: "#help", reason: "same tabindex as f19-positive-tabindex, found by the keyboard walk" }
+      - { detector: keyboard, rule: illogical_focus_order, selector: "#help", reason: "the positive tabindex of f19-positive-tabindex does make focus jump to Help first" }
+      - { detector: aria, rule: aria_misuse, selector: "#ok-focus", reason: "the 'control' note is focusable but not interactive, a real minor problem (only its tabindex is a valid control)" }
+    must_not_flag:
+      - { detector: axe, rule: list, selector: "#ok-list", reason: "only li children" }
+      - { detector: axe, rule: tabindex, selector: "#ok-focus", reason: "tabindex=0" }
+
+  20-frames-landmarks.html:
+    description: No page title, zoom turned off, an untitled iframe, two unnamed navigation landmarks, a link inside a button
+    issues:
+      - id: f20-no-title
+        detector: axe
+        rule: document-title
+        selector: html
+        wcag_sc: ["2.4.2"]
+        impact: serious
+        fix: { expect: needs_human, reason: "the title lives in <head>, outside what Janus patches" }
+      - id: f20-viewport-zoom
+        detector: axe
+        rule: meta-viewport
+        selector: 'meta[name="viewport"]'
+        wcag_sc: ["1.4.4"]
+        impact: moderate
+        fix: { expect: needs_human, reason: "the viewport setting lives in <head>" }
+      - id: f20-frame-title
+        detector: axe
+        rule: frame-title
+        selector: "#map-frame"
+        wcag_sc: ["4.1.2"]
+        impact: serious
+        fix: { expect: verified, reason: "add a title to the iframe" }
+      - id: f20-landmark-unique
+        detector: axe
+        rule: landmark-unique
+        selector: "#nav-main"
+        wcag_sc: []
+        impact: moderate
+        fix: { expect: verified, reason: "aria-label on each navigation landmark" }
+      - id: f20-nested-interactive
+        detector: axe
+        rule: nested-interactive
+        selector: "#tickets"
+        wcag_sc: ["4.1.2"]
+        impact: serious
+        fix: { expect: verified, reason: "move the link out of the button" }
+    incidental:
+      - { detector: aria, rule: duplicate_landmark_unlabeled, reason: "same landmarks as f20-landmark-unique, found in the aria snapshot" }
+      - { detector: keyboard, rule: invisible_focus, selector: "#map-frame", reason: "Chromium draws no focus style on a focused iframe; keyboard users see nothing" }
+      - { detector: keyboard, rule: invisible_focus, selector: "#weather-frame", reason: "same, on the titled control frame" }
+      - { detector: aria, rule: ambiguous_link_text, selector: "#tickets > a", reason: "the link text '(info)' says nothing on its own" }
+    must_not_flag:
+      - { detector: axe, rule: frame-title, selector: "#weather-frame", reason: "has a title" }
