@@ -1,0 +1,12 @@
+{
+  "key": "f7f6f4bfc2648fc4fe309bec076d4777d96338ee4e4031b2759e9934769b4f83",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"executive_summary\":[{\"text\":\"The automated scan of four pages found two accessibility issues (c1, c2).\",\"refs\":[\"scan\",\"c1\",\"c2\"]},{\"text\":\"The scan reported an automated‑check score of 100 before any fixes.\",\"refs\":[\"scan\"]},{\"text\":\"Both issues were selected for fixing, but no fix was verified in a browser re‑test.\",\"refs\":[\"c1-a1\",\"c2\"]},{\"text\":\"Both issues still require a human to resolve.\",\"refs\":[\"c1\",\"c2\"]}],\"issue_explanations\":[{\"cluster_id\":\"c1\",\"plain_language\":\"Users who rely on screen readers or who skim pages by link text may not understand where the link leads because the link text is vague or ambiguous.\",\"refs\":[\"aria:p0:j0\",\"aria:p0:j1\"]},{\"cluster_id\":\"c2\",\"plain_language\":\"Users navigating by headings may miss or misunderstand the section because the heading does not describe its content.\",\"refs\":[\"aria:p2:j0\"]}],\"next_steps\":[{\"text\":\"Replace the vague link text identified in evidence aria:p0:j0 and aria:p0:j1 with clear, descriptive text.\",\"refs\":[\"c1\"]},{\"text\":\"Rewrite the non‑descriptive heading shown in evidence aria:p2:j0 to accurately reflect the section’s purpose.\",\"refs\":[\"c2\"]},{\"text\":\"After updating, re‑run the automated scanner and manually confirm the changes in a browser.\",\"refs\":[\"c1-a1\",\"c2\"]},{\"text\":\"Record the changes and keep the evidence for future compliance checks.\",\"refs\":[\"scan\"]},{\"text\":\"Add a style guide rule requiring descriptive link text and headings to avoid similar issues.\",\"refs\":[\"scan\"]}]}",
+  "prompt_tokens": 1197,
+  "completion_tokens": 1514,
+  "recorded_at": "2026-12-08T19:08:17.164211Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (4): <origin>/, <origin>/about.html, <origin>/blog/a.html, <origin>/contact.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 0; need a person: 2; not attempted: 0\nAutomated-check score as found: 100. With"
+}

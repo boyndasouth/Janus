@@ -1,0 +1,12 @@
+{
+  "key": "76aaa3d73e222fcc4511b0812b070d7d453b299a6e443fbe60c1c9d866dccb6e",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"fixes\":[{\"cluster_id\":\"c3\",\"patch_type\":\"css\",\"rationale\":\"Add a visible outline on keyboard focus for the iframes.\",\"css\":\"#map-frame:focus, #weather-frame:focus { outline: 3px solid #1a1a1a; outline-offset: 2px; }\"}],\"cannot_fix\":[]}",
+  "prompt_tokens": 2467,
+  "completion_tokens": 691,
+  "recorded_at": "2026-12-08T19:04:14.358870Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c3] Iframes have no visible focus indicator\nWCAG 2.4.7 | impact serious | kinds: invisible_focus\nAllowed patch_type: "
+}

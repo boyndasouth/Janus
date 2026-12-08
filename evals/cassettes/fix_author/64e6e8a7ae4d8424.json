@@ -1,0 +1,12 @@
+{
+  "key": "64e6e8a7ae4d84248bbcd267dbc8a334cb3d7226a2816825265300fc690816d1",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"fixes\": [{\"cluster_id\": \"c1\", \"patch_type\": \"html\", \"rationale\": \"Remove aria-hidden from the promo section so its link is focusable, use a real checkbox with its visible text as a label, change the role='buton' typo to a native button, fix aria-expanded value, and fix aria-labeledby typo to aria-labelledby.\", \"html_edits\": [{\"page_index\": 0, \"selector\": \"#promo\", \"after_html\": \"<div id=\\\"promo\\\" class=\\\"promo\\\">\\n      <p>Spring offer: <a href=\\\"#offer\\\">see the offer</a></p>\\n    </div>\"}, {\"page_index\": 0, \"selector\": \"#weekly\", \"after_html\": \"<label for=\\\"weekly-input\\\"><input id=\\\"weekly-input\\\" class=\\\"control\\\" type=\\\"checkbox\\\">Weekly digest</label>\"}, {\"page_index\": 0, \"selector\": \"#save\", \"after_html\": \"<button id=\\\"save\\\" class=\\\"control\\\" type=\\\"button\\\">Save settings</button>\"}, {\"page_index\": 0, \"selector\": \"#menu\", \"after_html\": \"<button id=\\\"menu\\\" type=\\\"button\\\" aria-expanded=\\\"false\\\">Menu</button>\"}, {\"page_index\": 0, \"selector\": \"#send\", \"after_html\": \"<button id=\\\"send\\\" type=\\\"button\\\" aria-labelledby=\\\"send-label\\\">Send</button>\"}]}], \"cannot_fix\": []}",
+  "prompt_tokens": 3141,
+  "completion_tokens": 321,
+  "recorded_at": "2026-12-08T19:00:46.885730Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Incorrect ARIA usage\nWCAG 4.1.2 | impact critical | kinds: aria-hidden-focus, aria-required-attr, aria-roles, ari"
+}

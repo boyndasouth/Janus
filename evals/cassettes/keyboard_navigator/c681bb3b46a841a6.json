@@ -1,0 +1,12 @@
+{
+  "key": "c681bb3b46a841a69c9f53dd2520242e50c8d29f20283f4241f4e47f8c0d6217",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [\n    {\n      \"evidence_ids\": [\n        \"kb:p0:0\"\n      ],\n      \"title\": \"Positive tabindex disrupts natural focus order\",\n      \"user_impact\": \"When using the Tab key, focus moves to the Help link (#help) first because it uses a positive tabindex, overriding the natural document flow. This can disorient keyboard-only users who expect focus to follow the visual layout from the top navigation.\",\n      \"severity\": \"moderate\",\n      \"false_positive\": false\n    }\n  ],\n  \"judgments\": [\n    {\n      \"kind\": \"illogical_focus_order\",\n      \"quote\": \"1 | #help | a | Help | visible\\n2 | html > body > header > nav > a:nth-of-type(1) | a | Steps | visible\",\n      \"selectors\": [\n        \"#help\",\n        \"html > body > header > nav > a:nth-of-type(1)\"\n      ],\n      \"title\": \"Focus jumps to Help link out of logical sequence\",\n      \"user_impact\": \"Keyboard users encounter the 'Help' link first due to a positive tabindex before moving back to the beginning of the header navigation, creating a confusing and non-intuitive traversal path.\",\n      \"severity\": \"moderate\"\n    }\n  ]\n}",
+  "prompt_tokens": 1011,
+  "completion_tokens": 302,
+  "recorded_at": "2026-12-08T19:01:16.855417Z",
+  "request_preview": "Page: <origin>/19-lists-tabindex-ids.html\n\nAutomated keyboard findings (evidence):\n[kb:p0:0] keyboard/positive_tabindex | candidate | moderate | SC 2.4.3 | page 0 | 1x | targets: #help | Positive tabindex overrides the natural focus order.\n\nTab order recorded by the walk, one stop per line as\n\"index"
+}

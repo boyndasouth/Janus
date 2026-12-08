@@ -1,0 +1,12 @@
+{
+  "key": "36b339c4ef295be591251d50949c1c09362e6911cced35da5155856e3228af56",
+  "agent": "crawl_planner",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"pages\": [\n    {\n      \"url\": \"<origin>/\",\n      \"reason\": \"Required start page covering the home template.\",\n      \"template_guess\": \"home\"\n    },\n    {\n      \"url\": \"<origin>/about.html\",\n      \"reason\": \"Covers the about page template.\",\n      \"template_guess\": \"content\"\n    },\n    {\n      \"url\": \"<origin>/blog/a.html\",\n      \"reason\": \"Covers the blog post article template.\",\n      \"template_guess\": \"article\"\n    },\n    {\n      \"url\": \"<origin>/contact.html\",\n      \"reason\": \"Covers the contact and form template.\",\n      \"template_guess\": \"form\"\n    }\n  ]\n}",
+  "prompt_tokens": 701,
+  "completion_tokens": 241,
+  "recorded_at": "2026-12-08T19:07:35.826404Z",
+  "request_preview": "Start URL: <origin>/index.html\nPage budget: 5 pages (you may choose fewer).\nThese pages are required and must be included: <origin>/\n\nCandidate pages, one per line as \"url | template pattern | where it was found\":\n<page_data>\n<origin>/ | / | start\n<origin>/about.html | /about.html | link\n<origin>/bl"
+}

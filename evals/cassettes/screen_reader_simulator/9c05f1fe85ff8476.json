@@ -1,0 +1,12 @@
+{
+  "key": "9c05f1fe85ff8476f7a302ae4501efdd5ba46e6fd752e219eaac8270438bb730",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\":[],\"judgments\":[{\"kind\":\"aria_misuse\",\"quote\":\"- note: \\\"Opening hours: 9–5\\\"\",\"selectors\":[\"#ok-focus\"],\"severity\":\"moderate\",\"title\":\"Improper use of interactive focus on static note\",\"user_impact\":\"Screen reader users encounter a static text note that is placed in the tab order, which can cause confusion since it is not an interactive control like a link or button.\"}]}",
+  "prompt_tokens": 1475,
+  "completion_tokens": 90,
+  "recorded_at": "2026-12-08T19:01:30.262975Z",
+  "request_preview": "Your previous reply did not match the required JSON schema.\nValidation error:\n- (root): Value error, selectors must come from the input list: ['#ok-focus | note | Opening hours: 9–5']\n\nReply again with only the corrected JSON object. Do not add commentary."
+}

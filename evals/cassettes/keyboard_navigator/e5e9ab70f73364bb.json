@@ -1,0 +1,12 @@
+{
+  "key": "e5e9ab70f73364bb1617cbeeec72c26a871f5f4edd59abe4c912c599fd6933f0",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[{\"evidence_ids\":[\"kb:p0:0\"],\"title\":\"Iframe map lacks visible focus indicator\",\"user_impact\":\"When tabbing, focus moves to the map iframe but there is no visual cue, so keyboard users cannot tell they have reached the map content.\",\"severity\":\"serious\"},{\"evidence_ids\":[\"kb:p0:1\"],\"title\":\"Iframe weather forecast lacks visible focus indicator\",\"user_impact\":\"When tabbing, focus moves to the weather iframe but no visual indicator appears, leaving users uncertain whether focus has shifted to the forecast widget.\",\"severity\":\"serious\"}],\"judgments\":[]}",
+  "prompt_tokens": 1118,
+  "completion_tokens": 521,
+  "recorded_at": "2026-12-08T19:02:09.969523Z",
+  "request_preview": "Page: <origin>/20-frames-landmarks.html\n\nAutomated keyboard findings (evidence):\n[kb:p0:0] keyboard/invisible_focus | violation | serious | SC 2.4.7 | page 0 | 1x | targets: #map-frame | No visible focus indicator on 'iframe' (0 pixels changed when focused).\n[kb:p0:1] keyboard/invisible_focus | viol"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "6451106056104606407b25241642bc281281a7fe27f7926a38571ff3dce2c809",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c2\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Add a descriptive title attribute to the map iframe so screen reader users can identify its purpose.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#map-frame\",\n          \"set\": {\n            \"title\": \"Map of square, market hall and car park\"\n          }\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c3\",\n      \"patch_type\": \"css\",\n      \"rationale\": \"Add a clear focus outline to both iframes on focus-visible so keyboard users can see where focus is.\",\n      \"css\": \"#map-frame:focus-visible, #weather-frame:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }\"\n    },\n    {\n      \"cluster_id\": \"c6\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Remove the nested interactive link inside the button, and place it as a separate sibling to prevent nested interactive controls.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#tickets\",\n          \"after_html\": \"<button id=\\\"tickets\\\" type=\\\"button\\\">Tickets</button>\"\n        }\n      ]\n    },\n    {\n      \"cluster_id\": \"c7\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Replace ambiguous link text '(info)' with descriptive text giving context about the ticket info destination.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#tickets > a\",\n          \"after_html\": \"<a href=\\\"#tickets-info\\\">Tickets info</a>\"\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 3401,
+  "completion_tokens": 460,
+  "recorded_at": "2026-12-08T19:03:47.471333Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c2] Map iframe lacks an accessible name\nWCAG 4.1.2 | impact serious | kinds: frame-title\nAllowed patch_type: attr\nRoo"
+}

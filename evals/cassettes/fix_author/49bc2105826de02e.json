@@ -1,0 +1,12 @@
+{
+  "key": "49bc2105826de02e41fa0387c6768cc30346862b2a173ab96e918c4008b59a58",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"patch_type\": \"html\",\n      \"rationale\": \"Remove invalid and missing ARIA attributes, fix incorrect ARIA roles, remove focusability from aria-hidden element, and use proper button/checkbox semantics.\",\n      \"html_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#promo\",\n          \"after_html\": \"<div id=\\\"promo\\\" class=\\\"promo\\\">\\n      <p>Spring offer: <a href=\\\"#offer\\\">see the offer</a></p>\\n    </div>\"\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"#weekly\",\n          \"after_html\": \"<input id=\\\"weekly\\\" class=\\\"control\\\" type=\\\"checkbox\\\">\"\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"#save\",\n          \"after_html\": \"<button id=\\\"save\\\" class=\\\"control\\\" type=\\\"button\\\">Save settings</button>\"\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"#menu\",\n          \"after_html\": \"<button id=\\\"menu\\\" type=\\\"button\\\" aria-expanded=\\\"false\\\">Menu</button>\"\n        },\n        {\n          \"page_index\": 0,\n          \"selector\": \"#send\",\n          \"after_html\": \"<button id=\\\"send\\\" type=\\\"button\\\" aria-labelledby=\\\"send-label\\\">Send</button>\"\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 2945,
+  "completion_tokens": 364,
+  "recorded_at": "2026-12-08T19:00:24.464265Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Incorrect ARIA usage\nWCAG 4.1.2 | impact critical | kinds: aria-hidden-focus, aria-required-attr, aria-roles, ari"
+}

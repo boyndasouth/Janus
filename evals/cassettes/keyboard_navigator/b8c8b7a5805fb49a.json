@@ -1,0 +1,12 @@
+{
+  "key": "b8c8b7a5805fb49ab1b6be283e59971d758cbbd058dba47e56bf331401b24fbc",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": [\n    {\n      \"kind\": \"illogical_focus_order\",\n      \"quote\": \"1 | #save | buton | Save settings | visible\\n2 | #menu | button | Menu | visible\\n3 | #weekly | checkbox | Weekly digest | visible\\n4 | #send | button | Send | visible\\n5 | #promo > p > a | a | see the offer | visible\\n6 | #monthly | checkbox | Monthly summary | visible\\n7 | #filters | button | Filters | visible\",\n      \"selectors\": [\n        \"#save\",\n        \"#menu\",\n        \"#weekly\",\n        \"#send\",\n        \"#promo > p > a\",\n        \"#monthly\",\n        \"#filters\"\n      ],\n      \"title\": \"Illogical focus order across page controls\",\n      \"user_impact\": \"Keyboard users experience a confusing and unpredictable focus sequence, jumping back and forth between unrelated sections of the page (such as moving from a weekly checkbox to a send button, down to a promo link, and back up to a monthly checkbox), making navigation disorienting and inefficient.\",\n      \"severity\": \"serious\"\n    }\n  ]\n}",
+  "prompt_tokens": 901,
+  "completion_tokens": 269,
+  "recorded_at": "2026-12-08T19:00:04.445926Z",
+  "request_preview": "Page: <origin>/18-aria-misuse.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n1 | #save | buton | Save settings | visible\n2 | #menu | button | Menu | visible\n3"
+}

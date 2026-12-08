@@ -1,0 +1,12 @@
+{
+  "key": "2298011aac01b470841cc4162f8688007b6bacde9ed8eee599fec6b74851ef33",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c4\",\n      \"patch_type\": \"attr\",\n      \"rationale\": \"Add an aria-label to distinguish the main navigation landmark from other navigation landmarks on the page.\",\n      \"attr_edits\": [\n        {\n          \"page_index\": 0,\n          \"selector\": \"#nav-main\",\n          \"set\": {\n            \"aria-label\": \"Main\"\n          }\n        }\n      ]\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 2202,
+  "completion_tokens": 130,
+  "recorded_at": "2026-12-08T19:03:50.262442Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c4] Duplicate unlabeled navigation landmarks\nWCAG none (best practice) | impact moderate | kinds: landmark-unique\nAll"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "bd0bace26279229f95d47f96eeecdfc4017aabb846e0d5ffc1b8cf40c763a29c",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"clusters\":[{\"title\":\"Incorrect ARIA usage\",\"root_cause\":\"ARIA attributes, roles, or values are applied incorrectly or missing required information, causing invalid markup and potential assistive technology confusion.\",\"evidence_ids\":[\"axe:p0:aria-hidden-focus\",\"axe:p0:aria-required-attr\",\"axe:p0:aria-roles\",\"axe:p0:aria-valid-attr-value\",\"axe:p0:aria-valid-attr\"]},{\"title\":\"Illogical keyboard focus order\",\"root_cause\":\"The tab order of interactive elements does not follow a logical sequence, leading to unpredictable navigation for keyboard users.\",\"evidence_ids\":[\"kb:p0:j0\"]}]}",
+  "prompt_tokens": 899,
+  "completion_tokens": 560,
+  "recorded_at": "2026-12-08T19:00:07.429326Z",
+  "request_preview": "Site: <origin>/18-aria-misuse.html\nPages audited:\npage 0: <origin>/18-aria-misuse.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:aria-hidden-focus] axe/aria-hidden-focus | violation | serious | SC 4.1.2 | page 0 | 1x | targets: #promo | ARIA hidden element must not be focusable or con"
+}

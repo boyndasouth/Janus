@@ -1,0 +1,12 @@
+{
+  "key": "dd9ab63d1a6eccff160b8f016ad469ec254d9a8260aeb4bd101ed62a6e614070",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"fixes\": [\n    {\n      \"cluster_id\": \"c3\",\n      \"patch_type\": \"css\",\n      \"rationale\": \"Add a visible focus outline with an explicit outline-style to ensure the focus indicator is rendered for iframes.\",\n      \"css\": \"#map-frame:focus-visible, #weather-frame:focus-visible { outline: 3px solid #1a1a1a !important; outline-style: solid !important; outline-offset: 2px; }\"\n    }\n  ],\n  \"cannot_fix\": []\n}",
+  "prompt_tokens": 2537,
+  "completion_tokens": 132,
+  "recorded_at": "2026-12-08T19:04:07.589797Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c3] Iframes have no visible focus indicator\nWCAG 2.4.7 | impact serious | kinds: invisible_focus\nAllowed patch_type: "
+}

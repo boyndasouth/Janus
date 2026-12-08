@@ -1,0 +1,12 @@
+{
+  "key": "91b62e005b139d0fc0983120a8e77b342cbd19bd572a441a96c2b8dd8ec0326c",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"issues\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"user_impact\": 4,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Positive tabindex values break natural focus order and disorient keyboard users, but can be fixed by removing the attribute or resetting it to 0.\",\n      \"rationale_length\": 158\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"user_impact\": 5,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Duplicate ARIA IDs break screen reader associations entirely, but fixing it is a straightforward one-line ID update per element.\",\n      \"rationale_length\": 136\n    },\n    {\n      \"cluster_id\": \"c3\",\n      \"user_impact\": 3,\n      \"fix_effort\": \"medium\",\n      \"rationale\": \"Incorrect list markup makes it harder for screen reader users to understand content structure, requiring a markup change in the component.\",\n      \"rationale_length\": 149\n    },\n    {\n      \"cluster_id\": \"c4\",\n      \"user_impact\": 3,\n      \"fix_effort\": \"low\",\n      \"rationale\": \"Invalid autocomplete values prevent assistive tech from auto-filling form fields, but the fix is just updating the attribute value.\",\n      \"rationale_length\": 139\n    }\n  ],\n  \"merges\": []\n}",
+  "prompt_tokens": 993,
+  "completion_tokens": 341,
+  "recorded_at": "2026-12-08T19:01:34.268536Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Misuse of tabindex causing focus order issues | impact serious | candidate | SC 2.4.3,4.1.2 | reach 1 | sources axe,keyboard,aria | evidence axe:p0:tabindex,kb:p0:0,kb:p0:j0,aria:p0:j0 | root cause: Positi"
+}

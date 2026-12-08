@@ -1,0 +1,12 @@
+{
+  "key": "9f71fa46646309f7a244359f887d8d64a5e84ecb114d938c6ec26dedd410a4bb",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"fixes\": [{\"cluster_id\": \"c1\", \"patch_type\": \"attr\", \"rationale\": \"Add descriptive aria-labels to the ambiguous links to clarify their destinations for screen reader users.\", \"attr_edits\": [{\"page_index\": 0, \"selector\": \"html > body > main > nav > a:nth-of-type(10)\", \"set\": {\"aria-label\": \"Partner site - External link\"}}, {\"page_index\": 0, \"selector\": \"html > body > main > nav > a:nth-of-type(8)\", \"set\": {\"aria-label\": \"Private - Secret documents page\"}}]}], \"cannot_fix\": []}",
+  "prompt_tokens": 2511,
+  "completion_tokens": 150,
+  "recorded_at": "2026-12-08T19:08:12.405857Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Vague or Ambiguous Link Text\nWCAG 2.4.4 | impact moderate | kinds: ambiguous_link_text\nAllowed patch_type: html, "
+}

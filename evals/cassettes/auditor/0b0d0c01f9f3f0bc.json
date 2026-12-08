@@ -1,0 +1,12 @@
+{
+  "key": "0b0d0c01f9f3f0bc8a2d9af4736536183721ab71be03e21d68d81bcf6c418329",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"clusters\":[{\"title\":\"Misuse of tabindex causing focus order issues\",\"root_cause\":\"Positive tabindex values and placing non‑interactive elements in the tab order cause focus to jump out of logical sequence and create confusing navigation for keyboard and screen‑reader users.\",\"evidence_ids\":[\"axe:p0:tabindex\",\"kb:p0:0\",\"kb:p0:j0\",\"aria:p0:j0\"]},{\"title\":\"Duplicate ID values used with ARIA\",\"root_cause\":\"The same ID is used for multiple elements that are referenced by ARIA attributes, violating uniqueness requirements.\",\"evidence_ids\":[\"axe:p0:duplicate-id-aria:review\"]},{\"title\":\"Incorrect list markup\",\"root_cause\":\"Lists contain elements other than <li>, <script>, or <template>, and <li> elements exist outside of a <ul> or <ol> parent.\",\"evidence_ids\":[\"axe:p0:list\",\"axe:p0:listitem\"]},{\"title\":\"Invalid autocomplete attribute usage\",\"root_cause\":\"The autocomplete attribute on the #full-name field is not set to a recognized value or is applied to an inappropriate element.\",\"evidence_ids\":[\"axe:p0:autocomplete-valid\"]}]}",
+  "prompt_tokens": 1035,
+  "completion_tokens": 1031,
+  "recorded_at": "2026-12-08T19:01:33.021275Z",
+  "request_preview": "Site: <origin>/19-lists-tabindex-ids.html\nPages audited:\npage 0: <origin>/19-lists-tabindex-ids.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:autocomplete-valid] axe/autocomplete-valid | violation | serious | SC 1.3.5 | page 0 | 1x | targets: #full-name | autocomplete attribute must "
+}

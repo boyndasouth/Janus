@@ -1,0 +1,12 @@
+{
+  "key": "92620a3ce1f75b0e65b8018f9fcf36be7614b7b18974a61f7e899c824f177f9d",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"executive_summary\":[{\"text\":\"The automated scan of 1 page found 2 issues, giving an initial score of 32.\",\"refs\":[\"scan\"]},{\"text\":\"The Incorrect ARIA usage (c1) was fixed and passed re‑testing in the browser, removing all violations.\",\"refs\":[\"c1\",\"c1-a2\"]},{\"text\":\"The Illogical keyboard focus order (c2) remains and requires a human design change.\",\"refs\":[\"c2\"]},{\"text\":\"After the verified fix, the automated score rose to 100.\",\"refs\":[\"c1-a2\",\"scan\"]}],\"issue_explanations\":[{\"cluster_id\":\"c1\",\"plain_language\":\"Screen‑reader users could have been misled by ARIA attributes that did not match element roles, affecting navigation on the audited page.\",\"refs\":[\"c1\",\"axe:p0:aria-roles\",\"axe:p0:aria-valid-attr\"]},{\"cluster_id\":\"c2\",\"plain_language\":\"Keyboard‑only users may encounter a focus order that does not follow the visual layout, making navigation confusing on the audited page.\",\"refs\":[\"c2\",\"kb:p0:j0\"]}],\"next_steps\":[{\"text\":\"Adjust the page layout or component order to achieve a logical keyboard focus sequence.\",\"refs\":[\"c2\"]},{\"text\":\"Conduct manual keyboard‑only testing to confirm the focus order after redesign.\",\"refs\":[\"c2\"]},{\"text\":\"Run a full automated audit again to ensure no new ARIA issues appear.\",\"refs\":[\"scan\"]},{\"text\":\"Document the changes made for ARIA attributes and focus order for future maintenance.\",\"refs\":[\"c1\",\"c2\"]},{\"text\":\"Establish a regular accessibility testing schedule before each release.\",\"refs\":[\"scan\"]}]}",
+  "prompt_tokens": 1298,
+  "completion_tokens": 1298,
+  "recorded_at": "2026-12-08T19:00:54.956320Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (1): <origin>/18-aria-misuse.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 1; need a person: 1; not attempted: 0\nAutomated-check score as found: 32. With the verified fixes applied: 100.\n\nIssues (statu"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "521978f3771e5e952f645e08a94be7e17dded5641b84064643c1a008ff520bac",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"clusters\":[{\"title\":\"Vague or Ambiguous Link Text\",\"root_cause\":\"Links are implemented with generic or ambiguous text such as \\\"Partner site\\\" and \\\"Private\\\" without providing surrounding context or accessible descriptions to explain their destination.\",\"evidence_ids\":[\"aria:p0:j0\",\"aria:p0:j1\"]},{\"title\":\"Non-Descriptive Heading\",\"root_cause\":\"A heading element uses truncated or incomplete text (\\\"Post a\\\") that does not adequately describe the section's purpose for users navigating by headings.\",\"evidence_ids\":[\"aria:p2:j0\"]}]}",
+  "prompt_tokens": 817,
+  "completion_tokens": 122,
+  "recorded_at": "2026-12-08T19:08:05.135882Z",
+  "request_preview": "Site: <origin>/index.html\nPages audited:\npage 0: <origin>/\npage 1: <origin>/about.html\npage 2: <origin>/blog/a.html\npage 3: <origin>/contact.html\n\nAutomated findings across all pages (evidence):\n[aria:p0:j0] aria/ambiguous_link_text | candidate | moderate | SC 2.4.4 | page 0 | 1x | targets: html > b"
+}

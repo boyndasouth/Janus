@@ -1,0 +1,12 @@
+{
+  "key": "ec458f356b420de8712767bab153024e2e9d12ab9526e851745c69d0826154a5",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":5,\"fix_effort\":\"medium\",\"rationale\":\"Incorrect ARIA attributes and roles can completely block screen reader users from understanding or operating key components.\"},{\"cluster_id\":\"c2\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"An illogical focus order makes keyboard navigation confusing and frustrating, though users can still eventually reach all elements.\"}],\"merges\":[]}",
+  "prompt_tokens": 772,
+  "completion_tokens": 93,
+  "recorded_at": "2026-12-08T19:00:16.804465Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Incorrect ARIA usage | impact critical | violation | SC 4.1.2 | reach 1 | sources axe | evidence axe:p0:aria-hidden-focus,axe:p0:aria-required-attr,axe:p0:aria-roles,axe:p0:aria-valid-attr-value,axe:p0:ari"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "a58e0a8ae7d9c0713dd6694d776bc61710f8db17ddb39640493b4c0b379c3997",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": []\n}",
+  "prompt_tokens": 1069,
+  "completion_tokens": 16,
+  "recorded_at": "2026-12-08T18:59:53.886404Z",
+  "request_preview": "Page: <origin>/18-aria-misuse.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- banner:\n  - paragraph: \"Fixture 18: newsletter settings\"\n- main:\n  - heading \"Newsletter settings\" [level=1]\n  - paragraph: Save settings\n"
+}

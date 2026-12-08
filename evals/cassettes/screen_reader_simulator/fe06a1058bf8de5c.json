@@ -1,0 +1,12 @@
+{
+  "key": "fe06a1058bf8de5c68ca7895c0a9c1e66eb8a85d9230d2bf55ab32611e1c1efc",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"findings\":[],\"judgments\":[{\"kind\":\"aria_misuse\",\"quote\":\"- note: \\\"Opening hours: 9–5\\\"\",\"selectors\":[\"#ok-focus | note | Opening hours: 9–5\"],\"severity\":\"moderate\",\"title\":\"Improper use of interactive focus on static note\",\"user_impact\":\"Screen reader users encounter a static text note that is placed in the tab order, which can cause confusion since it is not an interactive control like a link or button.\",\"title\":\"Improper use of interactive focus on static note\"}]}",
+  "prompt_tokens": 1298,
+  "completion_tokens": 113,
+  "recorded_at": "2026-12-08T19:01:20.099216Z",
+  "request_preview": "Page: <origin>/19-lists-tabindex-ids.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- banner:\n  - navigation \"Main\":\n    - link \"Steps\":\n      - /url: \"#steps\"\n    - link \"Help\":\n      - /url: \"#help-text\"\n    - link "
+}

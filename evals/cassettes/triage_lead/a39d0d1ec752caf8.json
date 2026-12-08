@@ -1,0 +1,12 @@
+{
+  "key": "a39d0d1ec752caf81d3a565b4feacc553242a845bfdd7f7f81623aa6d72cb043",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":4,\"fix_effort\":\"low\",\"rationale\":\"Missing <title> makes the page indistinguishable in tabs and screen‑reader lists, hindering navigation; adding a title tag is a one‑line change.\"},{\"cluster_id\":\"c2\",\"user_impact\":4,\"fix_effort\":\"low\",\"rationale\":\"The map iframe has no title, so screen‑reader users cannot know its purpose; adding a title attribute is trivial.\"},{\"cluster_id\":\"c3\",\"user_impact\":4,\"fix_effort\":\"low\",\"rationale\":\"When keyboard focus lands on either iframe there is no visual cue, leaving keyboard users unsure of context; applying a focus outline via CSS resolves it.\"},{\"cluster_id\":\"c4\",\"user_impact\":3,\"fix_effort\":\"medium\",\"rationale\":\"Multiple navigation landmarks share the same name, confusing screen‑reader users; assigning unique aria‑labels or IDs requires a small markup update.\"},{\"cluster_id\":\"c5\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"The viewport meta disables user scaling, preventing users who rely on zoom from reading content; removing the restriction is a simple meta change.\"},{\"cluster_id\":\"c6\",\"user_impact\":5,\"fix_effort\":\"medium\",\"rationale\":\"An interactive element is nested inside another, which can cause assistive tech to misinterpret clicks and keyboard handling; restructuring the markup separates the controls.\"},{\"cluster_id\":\"c7\",\"user_impact\":3,\"fix_effort\":\"medium\",\"rationale\":\"Link text '(info)' provides no context about its destination, making it ambiguous for screen‑reader users; replacing it with descriptive text is a modest content edit.\"}],\"merges\":[]}",
+  "prompt_tokens": 1302,
+  "completion_tokens": 1108,
+  "recorded_at": "2026-12-08T19:03:40.894130Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Page has no title | impact serious | violation | SC 2.4.2 | reach 1 | sources axe | evidence axe:p0:document-title | root cause: The <html> document has no <title> element, so users cannot identify the pag"
+}

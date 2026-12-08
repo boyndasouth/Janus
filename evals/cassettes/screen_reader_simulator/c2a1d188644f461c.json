@@ -1,0 +1,12 @@
+{
+  "key": "c2a1d188644f461cd3924d8afacba426b19260ba5d7a070895455dfe71a88652",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": [\n    {\n      \"kind\": \"heading_not_descriptive\",\n      \"quote\": \"Post a\",\n      \"selectors\": [],\n      \"title\": \"Heading is incomplete and not descriptive\",\n      \"user_impact\": \"Screen reader users browsing by headings hear 'Post a', which is cut off and fails to describe the section's purpose.\",\n      \"severity\": \"moderate\"\n    }\n  ]\n}",
+  "prompt_tokens": 919,
+  "completion_tokens": 107,
+  "recorded_at": "2026-12-08T19:08:02.518227Z",
+  "request_preview": "Page: <origin>/blog/a.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- main:\n  - heading \"Post a\" [level=1]\n  - paragraph: Blog post.\n</page_data>\n\nFocusable elements, one per line as \"selector | role | accessible nam"
+}
