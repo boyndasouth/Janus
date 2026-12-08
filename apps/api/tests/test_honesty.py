@@ -47,6 +47,9 @@ def test_banned_phrases_are_found(text: str) -> None:
         "Compliance with the ADA is a legal question.",
         "The form is accessible by keyboard after the fix.",
         "fully tested by keyboard",
+        "1 issue is partly fixed: the fix was re-tested for some findings, "
+        "and the rest need a person.",
+        "partly fixed; still open: label-title-only: no automatic fix yet",
     ],
 )
 def test_allowed_wording(text: str) -> None:

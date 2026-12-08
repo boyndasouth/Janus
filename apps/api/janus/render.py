@@ -121,6 +121,7 @@ def render_scan(state: ScanState, *, max_attempts: int = 3) -> str:
 
 _LABEL = {
     "verified": "VERIFIED",
+    "partly_fixed": "PARTLY FIXED",
     "needs_human": "NEEDS HUMAN",
     "not_attempted": "NOT ATTEMPTED",
     "rejected": "REJECTED",
@@ -182,6 +183,12 @@ def _item_lines(item: RemediationItem, titles: dict[str, str], max_attempts: int
         lines.append(f"      verifier: {v.status}: {v.reason[:300]}")
     if item.status != "verified" and item.reason:
         lines.append(f"      why: {item.reason[:300]}")
+    if item.status == "partly_fixed":
+        lines += [
+            f"      finding {f.kind}: {f.status.replace('_', ' ')}"
+            + (f" ({f.reason[:120]})" if f.reason and f.status != "verified" else "")
+            for f in item.findings
+        ]
     if item.combined_ok is True:
         lines.append("      re-audit with all verified fixes applied: still passes")
     return lines
@@ -197,13 +204,14 @@ def render_remediation(state: ScanState, max_attempts: int) -> list[str]:
     lines = [
         "",
         f"Remediation ({len(items)} selected: {count['verified']} verified, "
-        f"{count['needs_human']} need a human, {count['not_attempted']} not attempted; "
+        + (f"{count['partly_fixed']} partly fixed, " if count["partly_fixed"] else "")
+        + f"{count['needs_human']} need a human, {count['not_attempted']} not attempted; "
         f"{state.fix_rounds} fix round(s)):",
     ]
     if state.remediation_stopped:
         lines.append(f"  ! stopped early: {state.remediation_stopped}")
     titles = {c.id: c.title for c in state.clusters}
-    order = {"verified": 0, "needs_human": 1, "not_attempted": 2, "rejected": 3, "pending": 4}
+    order = {s: n for n, s in enumerate(_LABEL)}
     for item in sorted(items, key=lambda i: order[i.status]):
         lines += _item_lines(item, titles, max_attempts)
     return lines

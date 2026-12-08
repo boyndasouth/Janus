@@ -1058,3 +1058,86 @@ async def test_stray_json_tail_is_ignored_and_fixes_are_still_verified(
     assert "llm.invalid_output" not in events.types()
     verified = [i for i in state.remediation.values() if i.status == "verified"]
     assert verified and all(i.last and i.last.verification for i in verified)
+
+
+def with_open_finding(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every fixable issue also holds a finding with no automatic fix (as when the Triage Lead
+    merges one in, fixture 17)."""
+    import janus.flows.scan_flow as scan_flow
+    from janus.models.remediation import FindingOutcome
+
+    real = scan_flow.plan_cluster
+
+    def plan(*args: Any, **kw: Any) -> Any:
+        item = real(*args, **kw)
+        if item.status == "pending":
+            item.untargeted.append(
+                FindingOutcome(
+                    evidence_id=f"{item.cluster_id}:open", kind="label-title-only",
+                    page_index=0, status="not_attempted", reason="no automatic fix yet",
+                )
+            )  # fmt: skip
+        return item
+
+    monkeypatch.setattr(scan_flow, "plan_cluster", plan)
+
+
+async def test_verified_fix_with_an_open_finding_is_partly_fixed(
+    fixture_base_url: str, tool_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with_open_finding(monkeypatch)
+    events = Events()
+    state = await run_scan(
+        f"{fixture_base_url}/01-form-labels.html",
+        settings=flow_settings(tool_settings),
+        page_budget=1,
+        emit=events,
+        router=AgentScriptRouter(),
+    )
+    partly = [i for i in state.remediation.values() if i.status == "partly_fixed"]
+    assert partly and not [i for i in state.remediation.values() if i.status == "verified"]
+    for item in partly:
+        assert item.reason and "still open: label-title-only: no automatic fix yet" in item.reason
+        found = {f.kind: f.status for f in item.findings}
+        assert found["label-title-only"] == "not_attempted"
+        assert "verified" in found.values()
+        assert item.combined_ok is True  # re-audited with the other fixes
+    payloads = [p for t, _, p in events.items if t == "fix.partly_fixed"]
+    assert {p["cluster_id"] for p in payloads} == {i.cluster_id for i in partly}
+    assert all(p["open_kinds"] == ["label-title-only"] for p in payloads)
+    assert state.final_audit and state.final_audit.ran and state.score_after is not None
+    report = state.report
+    assert report is not None
+    issues = {i.cluster_id: i for i in report.issues}
+    assert {issues[i.cluster_id].status for i in partly} == {"partly_fixed"}
+    assert {f.cluster_id for f in report.verified_fixes} >= {i.cluster_id for i in partly}
+    assert {n.cluster_id for n in report.needs_human} >= {i.cluster_id for i in partly}
+    assert "PARTLY FIXED" in render_scan(state, max_attempts=3)
+
+
+async def test_partly_fixed_issue_that_fails_the_combined_reaudit_needs_a_human(
+    fixture_base_url: str, tool_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import janus.flows.scan_flow as scan_flow
+
+    with_open_finding(monkeypatch)
+    real = scan_flow.reaudit_page
+
+    async def conflicting(load: Any, fixes: Any, **kw: Any) -> Any:
+        result = await real(load, fixes, **kw)
+        result.failed = {f.cluster_id: "the fixes conflict" for f in fixes}
+        return result
+
+    monkeypatch.setattr(scan_flow, "reaudit_page", conflicting)
+    state = await run_scan(
+        f"{fixture_base_url}/01-form-labels.html",
+        settings=flow_settings(tool_settings),
+        page_budget=1,
+        emit=Events(),
+        router=AgentScriptRouter(),
+    )
+    downgraded = [i for i in state.remediation.values() if i.combined_ok is False]
+    assert downgraded and all(i.status == "needs_human" for i in downgraded)
+    assert not [i for i in state.remediation.values() if i.status == "partly_fixed"]
+    for item in downgraded:
+        assert not [f for f in item.findings if f.status == "verified"]

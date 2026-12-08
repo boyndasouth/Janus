@@ -63,7 +63,15 @@ from janus.core.failures import (
 from janus.core.honesty import HonestyError
 from janus.core.persist import NullRecorder, ScanRecorder
 from janus.core.ssrf import Resolver, UrlRejectedError, system_resolver
-from janus.flows.remediate import alt_values, cluster_counts, fix_on_page, fix_pages, with_merged
+from janus.flows.remediate import (
+    alt_values,
+    cluster_counts,
+    fix_on_page,
+    fix_pages,
+    open_findings,
+    outcome_of,
+    with_merged,
+)
 from janus.llm.client import EmitFn
 from janus.llm.errors import (
     BudgetExceededError,
@@ -86,6 +94,7 @@ from janus.models.remediation import (
     FixAuthorOutput,
     RemediationItem,
     RemediationStatus,
+    Verification,
 )
 from janus.models.report import CriticResult, Report, ReportDraft
 from janus.models.scan import PageResult, ScanState
@@ -575,10 +584,12 @@ class ScanFlow(Flow[ScanState]):
         for t in state.triaged:
             if not t.selected:
                 continue
-            state.remediation[t.cluster_id] = plan_cluster(
+            item = plan_cluster(
                 with_merged(by_id, t), evidence, alt_values=alts,
                 max_pages=settings.verify_max_pages_per_fix,
             )  # fmt: skip
+            item.findings = outcome_of(item, evidence)
+            state.remediation[t.cluster_id] = item
 
         pending = [i for i in state.remediation.values() if i.status == "pending"]
         urls = {p.page_index: p.url for p in state.pages if p.status == "audited"}
@@ -643,6 +654,29 @@ class ScanFlow(Flow[ScanState]):
     def _settle(self, item: RemediationItem, status: RemediationStatus, reason: str) -> None:
         item.status = status
         item.reason = reason
+        evidence = {e.id: e for p in self.state.pages for e in p.evidence}
+        item.findings = outcome_of(item, evidence)
+
+    def _partly_fixed(self, item: RemediationItem, verification: Verification) -> bool:
+        """Settle as partly_fixed when the fix verified for some findings and the rest need a
+        person or have no automatic fix. A rejected finding never makes an issue partly fixed."""
+        found = verification.findings
+        if any(f.status == "rejected" for f in found):
+            return False
+        verified = [f for f in found if f.status == "verified"]
+        if verification.status == "verified":
+            if not open_findings(item):
+                return False
+        elif verification.status != "needs_human" or not verified:
+            return False
+        open_parts = [f for f in found if f.status != "verified"] + open_findings(item)
+        kinds = list(dict.fromkeys(f.kind for f in verified))
+        notes = list(dict.fromkeys(f"{f.kind}: {f.reason}" for f in open_parts))
+        self._settle(
+            item, "partly_fixed",
+            f"fix verified for {', '.join(kinds)}; still open: {'; '.join(notes)}",
+        )  # fmt: skip
+        return True
 
     def _fix_blocker(self) -> tuple[str, bool] | None:
         """Why no Fix Author call may start now: (reason, is a budget stop)."""
@@ -894,12 +928,8 @@ class ScanFlow(Flow[ScanState]):
                     evidence_dir=settings.evidence_dir / state.scan_id,
                 )
             last.verification = verification
-            if verification.status == "verified" and item.human_kinds:
-                self._settle(
-                    item, "needs_human",
-                    f"fix verified for {', '.join(item.kinds)}, but "
-                    f"{', '.join(item.human_kinds)} still needs a human",
-                )  # fmt: skip
+            if self._partly_fixed(item, verification):
+                pass  # every human_kinds entry is an open finding (fixability.plan_cluster)
             elif verification.status == "rejected" and len(item.attempts) >= max_attempts:
                 self._settle(
                     item, "needs_human",
@@ -918,6 +948,15 @@ class ScanFlow(Flow[ScanState]):
                 await self._event(
                     "fix.needs_human", "verifier",
                     {"cluster_id": item.cluster_id, "reason": item.reason},
+                )  # fmt: skip
+            elif item.status == "partly_fixed":
+                verified = [f.kind for f in item.findings if f.status == "verified"]
+                still = [f.kind for f in item.findings if f.status != "verified"]
+                await self._event(
+                    "fix.partly_fixed", "verifier",
+                    {"cluster_id": item.cluster_id,
+                     "verified_kinds": list(dict.fromkeys(verified)),
+                     "open_kinds": list(dict.fromkeys(still)), "reason": item.reason},
                 )  # fmt: skip
 
         await asyncio.gather(*(one(i) for i in waiting))
@@ -941,7 +980,9 @@ class ScanFlow(Flow[ScanState]):
         state, settings = self.state, self.deps.settings
         audited = [p for p in state.pages if p.status == "audited"]
         state.score_before = site_score([p.evidence for p in audited])
-        verified = [i for i in state.remediation.values() if i.status == "verified"]
+        verified = [
+            i for i in state.remediation.values() if i.status in ("verified", "partly_fixed")
+        ]
         if not verified:
             state.final_audit = FinalAudit(ran=False, skipped_reason="no verified fixes")
             return

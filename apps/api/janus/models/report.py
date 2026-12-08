@@ -157,7 +157,7 @@ class CriticReview(BaseModel):
 
 # ---- the report (code) --------------------------------------------------------------------
 
-IssueStatus = Literal["fixed_verified", "needs_human", "not_attempted", "open"]
+IssueStatus = Literal["fixed_verified", "partly_fixed", "needs_human", "not_attempted", "open"]
 
 
 class CriticResult(BaseModel):
@@ -169,6 +169,14 @@ class CriticResult(BaseModel):
     dropped: list[str] = []
     """Claim ids replaced by deterministic text because they stayed flagged."""
     note: str | None = None
+
+
+class ReportFinding(BaseModel):
+    """One finding of an issue and what happened to it."""
+
+    kind: str
+    status: Literal["verified", "needs_human", "not_attempted", "rejected"]
+    reason: str = ""
 
 
 class ReportIssue(BaseModel):
@@ -185,6 +193,8 @@ class ReportIssue(BaseModel):
     refs: list[str]
     after: ClusterAfter | None = None
     """Findings on the re-audited pages at detection vs with all verified fixes applied."""
+    findings: list[ReportFinding] = []
+    """Per finding (kind), when the issue was selected for fixing."""
 
 
 class ReportFix(BaseModel):
@@ -196,6 +206,8 @@ class ReportFix(BaseModel):
     """e.g. "page 0 axe:label: 1 → 0"."""
     wording_review: list[str] = []
     evidence: list[str] = []
+    still_open: list[str] = []
+    """For a partly fixed issue: the findings the fix left for a person ("kind: why")."""
 
 
 class NeedsHuman(BaseModel):
