@@ -50,7 +50,7 @@ jobs:
       - name: Install dependencies
         run: uv sync
       - name: Full eval, replayed (models from the committed run, no provider calls)
-        run: uv run python ../../evals/run_evals.py --full --mini-site --replay --out /tmp/full.json
+        run: uv run python ../../evals/run_evals.py --full --mini-site --cost-scan --replay --out /tmp/full.json
       - name: Gate, and compare with the committed run
         run: python3 ../../scripts/check_eval_gate.py --baseline ../../evals/results/latest.json /tmp/full.json
       - name: Keep the results
