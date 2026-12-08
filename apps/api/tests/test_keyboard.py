@@ -242,6 +242,8 @@ async def test_tabs_inside_one_native_control_are_not_a_trap(
     result = await _walk_html(NATIVE_PARTS, browser, fixture_base_url, tool_settings)
     assert result.ended_by == "wrapped"
     assert [s.selector for s in result.stops] == ["#d", "#v", "#after"]
+    # Tabs inside a control are not counted: the Keyboard Navigator read gaps as a jump.
+    assert [s.index for s in result.stops] == [0, 1, 2]
     assert not [i for i in result.issues if i.kind == "focus_trap"]
 
 
