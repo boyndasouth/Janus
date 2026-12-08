@@ -38,6 +38,10 @@ security checks come last on purpose, right before the repo becomes public.
 - [ ] Run the `keepalive` workflow once by hand and check it passes.
 
 ## 4. Production checks
+- [ ] When the `partly_fixed` change ships, deploy in this order: the web (Vercel) first, then
+      `bash scripts/migrate_prod.sh` (migration 0003), then `bash scripts/deploy.sh` on the VM
+      ([DECISIONS.md §9](DECISIONS.md)). The dev Supabase project needs 0003 too
+      (`docker compose --profile tools run --rm migrate`).
 - [ ] On the VM, set `USER_AGENT=JanusBot/0.1 (+https://janus-liard.vercel.app/bot)` in
       `.env.prod` (it still points at `/how-it-works`), redeploy, and open `/bot` on Vercel.
 - [ ] Phone walkthrough of the live site (the Milestone 6 DoD item still open).

@@ -1164,6 +1164,51 @@ worker, Chromium (~1 GB per scan) and Redis.
   verifiable (16 of 22), expectation match 0.857 (0.786 without `same_as`); recall, precision,
   false verifies and honesty unchanged. No other fixture had such a merge.
 
+### Each finding gets its own outcome; issues can be "partly fixed" _(2026-12-08)_
+- **Problem:** an issue's status was all-or-nothing. A verified fix in an issue that also held
+  a finding no patch could change (`human_kinds`: fixture 09's heading judgment, 13's merged
+  "Read more", 17's merged `label-title-only`) settled the whole issue `needs_human`. The
+  Fixes tab said "Verified" while the Issues tab said "Needs a human", the verified fix was left
+  out of the combined re-audit and `score_after`, and the eval could not grade a seed by what
+  happened to it.
+- **Decision (owner's choice of a 5th status):** every finding of an issue gets a
+  `FindingOutcome` (verified / needs_human / not_attempted / rejected, with a reason), and an
+  issue whose fix verified while other findings stay open settles `partly_fixed`.
+  - Plan time (`fixability.plan_cluster`): untargeted findings are recorded, not dropped: needs
+    a person, no automatic fix yet, covered by an axe finding (takes that finding's outcome),
+    or on a page beyond the per-issue fix limit (dropped silently before).
+  - Verifier (`tools/verify.py`): each targeted finding gets its own outcome. A rejected patch
+    rejects all of them (a patch is still accepted or rejected as a whole); a page with an
+    alt-text (Vision) finding makes all of its findings need a person, so a wrong-alt image
+    can't hide behind a verified sibling; judgments and undetermined checks need a person.
+  - Flow (`scan_flow._partly_fixed`): `partly_fixed` when the attempt verified and findings
+    stay open, or when the attempt needs a person but some findings verified and none was
+    rejected. `partly_fixed` issues join the combined re-audit and drop to `needs_human` if it
+    fails, like verified ones. New event `fix.partly_fixed`.
+  - Report/CLI/API/web: per-finding lines only for `partly_fixed` issues (so reports of other
+    fixtures keep their cassette keys); open findings go to "Needs a human"; `ClusterOut.findings`;
+    migration `0003_partly_fixed.sql` widens `issue_clusters.status`.
+- **Alternative not taken:** report verified fixes inside a `needs_human` issue with no new
+  status. It keeps the contradiction between tabs, and the score would still ignore the fix.
+- **Eval grading change:** a seed is graded by the outcome of the findings it matches. If it
+  matches several, it is `verified` only when all are; otherwise it takes the worst (rejected →
+  needs_human → not_attempted), and a rejected finding grades as `needs_human`, the issue-level
+  outcome it leads to. Unlisted findings fall back to the issue's status (a `partly_fixed`
+  issue grades as `needs_human`). The old grading stays published as
+  `expectation_match_issue_level`. New: `partly_fixed_issues`, `finding_verified_rate`.
+- **Cost:** fixtures 09, 13 and 17's reports changed input: 11 real requests, 6 old cassettes
+  deleted (unused in a logged full replay). No Fix Author cassette changed.
+- **Eval effect** (full replay, same recordings): expectation match 0.964 (54 of 56), 0.857 at
+  issue level (48 of 56, unchanged), 0.893 without `same_as`; 3 partly fixed issues; findings
+  verified 0.634 (26 of 41). The 6 seeds that now match (f09 ×3, f13 icon link, f17 radio,
+  f17 title-only) were predicted before the run; `f05-no-main-region` and
+  `f12-banner-link-contrast` still miss, as expected. Fix rates (0.593 / 0.727), recall,
+  precision, false verifies and honesty unchanged.
+- **Deploy order:** the web build must tolerate an unknown status first (its badge lookup
+  crashed on one). So: deploy the web (Vercel), then `scripts/migrate_prod.sh` (0003), then
+  `scripts/deploy.sh`. Without 0003 the worker's writes of `partly_fixed` rows fail the old check
+  constraint (seen on the dev project).
+
 ## 10. Frontend
 
 - **Decision:** Next.js 16 (App Router) in the compose `web` service, types generated from
