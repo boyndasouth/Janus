@@ -1,0 +1,63 @@
+# Nightly full eval (SPEC §11): every fixture plus the mini-site, replayed from the recorded
+# model replies. Free and keyless: no provider is called, and a missing recording fails the run.
+# The run must reproduce evals/results/latest.json (timings aside); a difference means code
+# changed what a recorded scan does without the committed results being regenerated.
+# A real-LLM full eval stays manual (CLAUDE.md, Evals).
+name: nightly-eval
+
+on:
+  schedule:
+    - cron: "23 4 * * *" # 04:23 UTC daily (scheduled runs use the default branch)
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-eval
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  full-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Same base as apps/api/Dockerfile: Python 3.12 + Chromium preinstalled.
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.65.2-noble
+      options: --shm-size=1g
+    env:
+      UV_PYTHON_DOWNLOADS: never
+      UV_PYTHON: python3.12
+      UV_FROZEN: "1"
+      UV_CACHE_DIR: /tmp/uv-cache
+      UV_LINK_MODE: copy
+      PYTHONUNBUFFERED: "1"
+      FIXTURES_DIR: ${{ github.workspace }}/fixtures
+      CREWAI_DISABLE_TELEMETRY: "true"
+      LITELLM_LOCAL_MODEL_COST_MAP: "true"
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/0.11.33/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+      - uses: actions/cache@v6
+        with:
+          path: /tmp/uv-cache
+          key: uv-${{ runner.os }}-${{ hashFiles('apps/api/uv.lock') }}
+      - name: Install dependencies
+        run: uv sync
+      - name: Full eval, replayed (models from the committed run, no provider calls)
+        run: uv run python ../../evals/run_evals.py --full --mini-site --replay --out /tmp/full.json
+      - name: Gate, and compare with the committed run
+        run: python3 ../../scripts/check_eval_gate.py --baseline ../../evals/results/latest.json /tmp/full.json
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: nightly-eval
+          path: /tmp/full.json
+          if-no-files-found: ignore
+          retention-days: 14
