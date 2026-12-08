@@ -84,3 +84,13 @@ describe("ResultTabs", () => {
     expect(screen.getByRole("tabpanel").textContent).toContain("The report is written when the scan finishes.");
   });
 });
+
+describe("an issue status the page doesn't know", () => {
+  it("shows a neutral badge with the status spelled out instead of crashing", async () => {
+    const { IssueList } = await import("@/components/results/IssueList");
+    const newer = { ...cluster, status: "some_new_status" } as unknown as Cluster;
+    render(<IssueList clusters={[newer]} />);
+    expect(screen.getByText("some new status")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: cluster.title })).toBeTruthy();
+  });
+});

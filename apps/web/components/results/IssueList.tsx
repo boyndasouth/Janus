@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/StatusBadge";
 import type { Cluster } from "@/lib/types";
 
-import { CLUSTER_STATUS, IMPACT_ORDER, pagePath, wcagLabel } from "./labels";
+import { clusterStatus, IMPACT_ORDER, pagePath, wcagLabel } from "./labels";
 
 function byPriority(a: Cluster, b: Cluster): number {
   const pa = a.priority ?? 99;
@@ -17,7 +17,7 @@ export function IssueList({ clusters }: { clusters: Cluster[] }) {
   return (
     <ul className="grid gap-4 md:grid-cols-2">
       {[...clusters].sort(byPriority).map((c) => {
-        const status = CLUSTER_STATUS[c.status];
+        const status = clusterStatus(c.status);
         return (
           <li key={c.id} id={`issue-${c.id}`} tabIndex={-1} className="scroll-mt-24 rounded-sm border border-rule bg-surface p-4">
             <article aria-labelledby={`issue-title-${c.id}`}>
