@@ -148,6 +148,8 @@ class ScanMetrics(BaseModel):
     requests: int
     tokens: int
     seconds: float
+    pages_audited: int = 1
+    """Pages the scan audited (cost per page = tokens or seconds / pages_audited)."""
     requests_by_model: dict[str, int] = {}
     """Requests per served model (replayed ones count under the model that was recorded)."""
 
@@ -321,6 +323,7 @@ def scan_metrics(
         requests=usage.total.requests if usage else 0,
         tokens=usage.total.total_tokens if usage else 0,
         seconds=usage.elapsed_s if usage else 0.0,
+        pages_audited=max(1, len(state.pages)),
         requests_by_model={m: u.requests for m, u in usage.by_model.items()} if usage else {},
     )
 
@@ -366,7 +369,26 @@ def summarize(results: list[ScanMetrics]) -> dict[str, Any]:
         "attempted": attempted,
         "verified": sum(r.verified for r in results),
         "median_page_seconds": round(median(r.seconds for r in results), 1) if results else None,
+        **_five_page_estimate(results),
         "decline_retries": _decline_retries(results),
+    }
+
+
+SCAN_PAGES_FOR_COST = 5
+"""SPEC §11 tracks cost and latency per 5-page scan."""
+
+
+def _five_page_estimate(results: list[ScanMetrics]) -> dict[str, float | int | None]:
+    """Rough cost of a 5-page scan: 5 × the median cost per audited page. An estimate, not a
+    measurement: the eval scans 1–2 pages each, and part of a scan's cost (triage, report)
+    does not grow with pages. Seconds of a replayed run measure the tools only."""
+    if not results:
+        return {"est_tokens_per_5_page_scan": None, "est_seconds_per_5_page_scan": None}
+    tokens = median(r.tokens / r.pages_audited for r in results)
+    seconds = median(r.seconds / r.pages_audited for r in results)
+    return {
+        "est_tokens_per_5_page_scan": round(tokens * SCAN_PAGES_FOR_COST),
+        "est_seconds_per_5_page_scan": round(seconds * SCAN_PAGES_FOR_COST, 1),
     }
 
 

@@ -72,7 +72,9 @@ export function metricRows(run: EvalRun): MetricRow[] {
   add("Expectation match", "expectation_match", pct, "tracked", null, "fix outcomes as expected per fixture");
   if (!isReplayed(run)) {
     add("Median time per page", "median_page_seconds", (x) => `${x} s`, "tracked", null);
+    add("Time per 5-page scan (estimate)", "est_seconds_per_5_page_scan", (x) => `${x} s`, "tracked", null, "5 × the median time per audited page");
   }
+  add("Tokens per 5-page scan (estimate)", "est_tokens_per_5_page_scan", (x) => x.toLocaleString("en"), "tracked", null, "5 × the median tokens per audited page");
   add("LLM requests", "requests", String, "tracked", null);
   add("Tokens", "tokens", (x) => x.toLocaleString("en"), "tracked", null);
   return rows;

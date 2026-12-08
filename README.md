@@ -80,6 +80,7 @@ From [`evals/results/latest.json`](evals/results/latest.json): a full eval run o
 | Expectation match, issue level | 0.857 (48 of 56) | the same, graded by the status of the whole issue it was merged into |
 | Findings verified | 0.634 (26 of 41) | targeted findings whose fix was verified, in issues with a fix attempt |
 | Partly fixed issues | 3 | fix verified for some findings, the rest left for a person |
+| Tokens per 5-page scan | ~55,700 (estimate) | 5 × the median tokens per audited page; not a measured 5-page scan |
 
 What these numbers do and don't mean:
 
@@ -88,6 +89,7 @@ What these numbers do and don't mean:
 - **The gap between the two expectation-match numbers is a grading change, not a model improvement.** An issue can hold findings with different outcomes (a fix verified for the form labels, while a merged-in finding has no automatic fix). Such an issue now reads *partly fixed*, and each seed is graded by its own finding. Graded by the whole issue's status, as before, the match is 0.857; that number is published too. 6 seeds (fixtures 09, 13, 17) differ between the two; the fixes, models and replies are the same. Separately, two seeds that duplicate another seed are graded by the seed they duplicate when the Triage Lead merges them (`fix.same_as`); without that rule the match is 0.893.
 - **Replay means repeatable, not representative.** The replayed run reproduces one set of real replies exactly. Real runs of the same model vary.
 - CI replays three fixtures (smoke) on every code push and pull request, and fails on any honesty violation, any false verify, an unmatched expectation, or a verifiable fix rate under 0.70.
+- A nightly workflow replays the full eval (every fixture and the mini-site, no live calls) and fails if it doesn't reproduce these committed numbers.
 
 **Real sites (dated snapshots from single runs, 3 pages each, production, 2026-12-07):**
 

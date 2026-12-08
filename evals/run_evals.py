@@ -8,6 +8,10 @@ fixtures/expected.yaml. Writes evals/results/latest.json.
     docker compose run --rm -e LLM_CASSETTE_MODE=record_missing api \\
         uv run python /evals/run_evals.py --full
 
+    # nightly (CI): the full run replayed with the models it was recorded with; no provider
+    # calls, no keys. Compare with the committed run: scripts/check_eval_gate.py --baseline
+    uv run python /evals/run_evals.py --full --mini-site --replay --out /tmp/full.json
+
 Exit codes: 0 ok, 1 honesty violations, 2 a cassette is missing (re-record).
 """
 
@@ -76,9 +80,26 @@ async def _quiet_emit(
     )
 
 
-def eval_settings(smoke: bool) -> Settings:
+def recorded_models(path: Path) -> dict[str, Any]:
+    """The models a committed run used (its `models` block), so a replay asks for the same
+    ones without any configuration or keys."""
+    models = json.loads(path.read_text(encoding="utf-8"))["models"]
+    return {
+        "llm_primary_model": models["primary"],
+        "llm_fallback_models": list(models["fallbacks"]),
+        "llm_vision_model": models["vision"],
+        "llm_vision_fallback_models": list(models.get("vision_fallbacks", [])),
+    }
+
+
+def eval_settings(smoke: bool, replay_of: Path | None = None) -> Settings:
     base = Settings()
     update: dict[str, Any] = {"ssrf_dev_allow_hosts": [*base.ssrf_dev_allow_hosts, "127.0.0.1"]}
+    if replay_of is not None:
+        update |= recorded_models(replay_of) | {
+            "llm_cassette_mode": "replay",
+            "evidence_dir": Path(tempfile.gettempdir()) / "janus-eval-evidence",
+        }
     if smoke:
         update |= {
             "llm_primary_model": "gemini/recorded",
@@ -92,7 +113,11 @@ def eval_settings(smoke: bool) -> Settings:
 
 
 async def run(
-    pages: list[str], smoke: bool, mini_site: bool = False, settings: Settings | None = None
+    pages: list[str],
+    smoke: bool,
+    mini_site: bool = False,
+    settings: Settings | None = None,
+    offline: bool = False,
 ) -> list[ScanMetrics]:
     settings = settings or eval_settings(smoke)
     expected = load_expected(fixtures_dir() / "expected.yaml")
@@ -108,7 +133,7 @@ async def run(
                 settings=settings,
                 page_budget=budget,
                 emit=_quiet_emit,
-                router=_NoNetwork() if smoke else None,
+                router=_NoNetwork() if smoke or offline else None,
             )
         text = render_scan(state, max_attempts=1 + settings.fix_max_retries)
         name = page if root == fixtures_dir() else MINI_SITE[0]
@@ -157,15 +182,35 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--mini-site", action="store_true", help="Also scan the mini-site (2 pages, crawl planner)."
     )
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="With --full: replay from cassettes with the models of --recorded, never calling a "
+        "provider (a missing cassette fails the run).",
+    )
+    parser.add_argument(
+        "--recorded",
+        type=Path,
+        default=HERE / "results" / "latest.json",
+        help="The committed run whose models --replay uses.",
+    )
     parser.add_argument("--out", type=Path, default=HERE / "results" / "latest.json")
     args = parser.parse_args(argv)
+    if args.replay and not args.full:
+        parser.error("--replay goes with --full (--smoke always replays)")
 
     expected = load_expected(fixtures_dir() / "expected.yaml")
     pages = args.pages or (SMOKE_PAGES if args.smoke else sorted(expected))
-    settings = eval_settings(args.smoke)
+    settings = eval_settings(args.smoke, args.recorded if args.replay else None)
     try:
         results = asyncio.run(
-            run(pages, smoke=args.smoke, mini_site=args.mini_site, settings=settings)
+            run(
+                pages,
+                smoke=args.smoke,
+                mini_site=args.mini_site,
+                settings=settings,
+                offline=args.replay,
+            )
         )
     except CassetteMissError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -178,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
             "primary": settings.llm_primary_model,
             "fallbacks": settings.llm_fallback_models,
             "vision": settings.llm_vision_model,
+            "vision_fallbacks": settings.llm_vision_fallback_models,
         },
         "cassette_mode": settings.llm_cassette_mode,
         "summary": summary,

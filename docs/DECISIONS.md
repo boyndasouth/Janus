@@ -1403,6 +1403,39 @@ worker, Chromium (~1 GB per scan) and Redis.
 - Not in CI: `scripts/e2e_web.sh` (needs a live Supabase project), real-LLM evals, and the Docker image build (prod images are built on the VM).
 - **Minutes:** measured locally, backend pytest takes ~3.6 min. The estimate is ~10 min for backend (image pull, uv sync, tests, evals), ~3 min for web and under 1 min for secrets, about 14 runner-minutes per run. `cancel-in-progress` and `paths-ignore` for docs keep the count down. That is unlimited on a public repo, and roughly 140 runs/month inside a private repo's 2,000 free minutes.
 
+### Nightly eval (`.github/workflows/nightly-eval.yml`) _(2026-12-08)_
+- **Decision:** the nightly full eval (SPEC §11) is a **replay**, not real LLM calls. Every
+  fixture and the mini-site are scanned with `run_evals.py --full --mini-site --replay`, which
+  takes the model names from the committed `latest.json` (its `models` block, now including the
+  vision fallbacks) and uses the `_NoNetwork` router, so no provider can be called and no keys
+  are needed. A missing recording fails the run.
+- **What it checks:** `check_eval_gate.py --baseline evals/results/latest.json` applies the hard
+  gates (honesty 0, false verifies 0, verifiable fix rate at target, and new: at least one model
+  request) and requires the run to reproduce the committed one: every summary metric and every
+  seed's outcome, timings aside. The smoke gate's "every expectation matched" is left out because
+  full runs have known misses (f05, f12).
+- **Why:** pytest and the smoke eval cover 3 fixtures; the other 14 and the mini-site could drift
+  silently when code changes what a recorded scan does (a new prompt input misses a cassette, a
+  verifier change flips an outcome). The nightly run catches both, for free.
+- **Found while building it:** a full replay without the dev `.env` ran with no models
+  configured, so every scan fell back to code (0 requests, every fix "not attempted") and the
+  script still exited 0. Hence the model names from the committed run and the new
+  "no model requests" gate.
+- **Alternative not taken:** a real-LLM nightly. It needs provider keys in GitHub secrets and
+  ~143 requests a night against free-tier quotas, and its results vary from run to run; it stays
+  manual.
+- **Minutes:** a local full replay takes ~10 min. On a public repo that is free; private, it is
+  ~300 of the 2,000 monthly minutes. GitHub pauses scheduled workflows after 60 days without
+  repository activity.
+
+### Cost per 5-page scan (estimate) _(2026-12-08)_
+- SPEC §11 tracks median tokens and seconds per 5-page scan. The eval scans 1–2 pages each, so
+  `summarize` reports `est_tokens_per_5_page_scan` / `est_seconds_per_5_page_scan`: 5 × the
+  median cost per audited page. It is labelled an estimate everywhere: part of a scan's cost
+  (triage, report) does not grow with pages, and a replay's seconds measure only the tools
+  (/how-it-works hides them for replayed runs). Current run: ~55,700 tokens.
+- A measured figure would need a 5-page eval site recorded with real requests; not done.
+
 ## Appendix A: pinned versions and dependencies
 
 ### Pinned versions (checked against PyPI / npm / MCR on 2026-12-01) _(M1, 2026-12-01)_
