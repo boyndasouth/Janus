@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- SEEDED f20-viewport-zoom: zoom is turned off -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <!-- SEEDED f20-no-title: the page has no <title> -->
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    nav a { margin-right: 1rem; }
+    iframe { border: 1px solid #555; width: 20rem; height: 6rem; }
+    :focus { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <!-- SEEDED f20-landmark-unique: two navigation landmarks with no name to tell them apart -->
+    <nav id="nav-main">
+      <a href="#events">Events</a>
+      <a href="#map">Map</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Town festival</h1>
+
+    <h2 id="events">Events</h2>
+    <p>Music on the square from 6 pm; the market opens at 10 am.</p>
+
+    <h2 id="map">Map</h2>
+    <!-- SEEDED f20-frame-title: an iframe with no title -->
+    <iframe id="map-frame" srcdoc="<p>Square, market hall and car park</p>"></iframe>
+
+    <!-- SEEDED f20-nested-interactive: a link inside a button -->
+    <p><button id="tickets" type="button">Tickets <a href="#tickets-info">(info)</a></button></p>
+    <p id="tickets-info">Tickets are free.</p>
+
+    <!-- control: a titled iframe -->
+    <iframe id="weather-frame" title="Weather forecast" srcdoc="<p>Sunny, 21 °C</p>"></iframe>
+  </main>
+  <footer>
+    <nav id="nav-footer">
+      <a href="#events">Events</a>
+      <a href="#top">Back to top</a>
+    </nav>
+  </footer>
+</body>
+</html>

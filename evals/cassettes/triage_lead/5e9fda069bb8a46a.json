@@ -1,0 +1,12 @@
+{
+  "key": "5e9fda069bb8a46a3fcd0895ebf7bb65d21c6dabd87e6e22bf8f8d66cdc72b4e",
+  "agent": "triage_lead",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"issues\":[{\"cluster_id\":\"c1\",\"user_impact\":3,\"fix_effort\":\"low\",\"rationale\":\"Link text like “Partner site” or “Private” gives no context, making navigation difficult; adding clear, descriptive text or aria‑labels resolves it with a simple change.\"},{\"cluster_id\":\"c2\",\"user_impact\":2,\"fix_effort\":\"medium\",\"rationale\":\"A truncated heading such as “Post a” does not convey section purpose, requiring a content edit to provide a full, descriptive heading.\"}],\"merges\":[]}",
+  "prompt_tokens": 815,
+  "completion_tokens": 613,
+  "recorded_at": "2026-12-08T19:08:10.993904Z",
+  "request_preview": "Issue clusters (reach = number of pages affected; impact and WCAG criteria are computed):\n[c1] Vague or Ambiguous Link Text | impact moderate | candidate | SC 2.4.4 | reach 1 | sources aria | evidence aria:p0:j0,aria:p0:j1 | root cause: Links are implemented with generic or ambiguous text such as \"P"
+}

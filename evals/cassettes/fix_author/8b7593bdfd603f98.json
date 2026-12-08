@@ -1,0 +1,12 @@
+{
+  "key": "8b7593bdfd603f98cc82e18567ca6223a3308a466e2f169bd4cf2e80096fb506",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"fixes\": [], \"cannot_fix\": [{\"cluster_id\": \"c6\", \"reason\": \"Cannot fix nested interactive controls without removing the link or button, which breaks the requirements.\"}]}",
+  "prompt_tokens": 2229,
+  "completion_tokens": 40,
+  "recorded_at": "2026-12-08T19:03:48.560563Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c6] Nested interactive controls in #tickets\nWCAG 4.1.2 | impact serious | kinds: nested-interactive\nAllowed patch_typ"
+}

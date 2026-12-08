@@ -1,0 +1,12 @@
+{
+  "key": "d59c5fe49e91ba1d0629f5d92e976a60bd8e132493c31876af7921529052e6b4",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"fixes\":[{\"cluster_id\":\"c2\",\"patch_type\":\"attr\",\"rationale\":\"Make the ID unique so ARIA references are unambiguous.\",\"attr_edits\":[{\"page_index\":0,\"selector\":\".hint:nth-child(5)\",\"set\":{\"id\":\"field-hint-1\"},\"remove\":[]} ]},{\"cluster_id\":\"c1\",\"patch_type\":\"attr\",\"rationale\":\"Remove tabindex from interactive and static elements to restore natural focus order.\",\"attr_edits\":[{\"page_index\":0,\"selector\":\"#help\",\"remove\":[\"tabindex\"]},{\"page_index\":0,\"selector\":\"#ok-focus\",\"remove\":[\"tabindex\"]} ]},{\"cluster_id\":\"c4\",\"patch_type\":\"attr\",\"rationale\":\"Correct the autocomplete attribute to a recognized value.\",\"attr_edits\":[{\"page_index\":0,\"selector\":\"#full-name\",\"set\":{\"autocomplete\":\"name\"},\"remove\":[]} ]},{\"cluster_id\":\"c3\",\"patch_type\":\"html\",\"rationale\":\"Replace the div inside the list with an li and replace the stray li with a paragraph.\",\"html_edits\":[{\"page_index\":0,\"selector\":\"#steps-list\",\"after_html\":\"<ul id=\\\"steps-list\\\"><li>Choose a plan</li><li id=\\\"step-2\\\">Fill in the form</li><li>Confirm by email</li></ul>\"},{\"page_index\":0,\"selector\":\"#orphan\",\"after_html\":\"<p id=\\\"orphan\\\">Members get a newsletter every month.</p>\"}]}],\"cannot_fix\":[]}",
+  "prompt_tokens": 3546,
+  "completion_tokens": 1396,
+  "recorded_at": "2026-12-08T19:01:38.734648Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c2] Duplicate ID values used with ARIA\nWCAG 4.1.2 | impact critical | kinds: duplicate-id-aria\nAllowed patch_type: at"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "21944cdf26ca2c930c082602508d0a1bc95576d8df1835d3312894f4a77b4c4b",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": [\n    {\n      \"kind\": \"illogical_focus_order\",\n      \"quote\": \"3 | #weekly | checkbox | Weekly digest | visible\\n4 | #send | button | Send | visible\\n5 | #promo > p > a | a | see the offer | visible\\n6 | #monthly | checkbox | Monthly summary | visible\",\n      \"selectors\": [\n        \"#weekly\",\n        \"#send\",\n        \"#promo > p > a\",\n        \"#monthly\"\n      ],\n      \"title\": \"Illogical focus order across page controls\",\n      \"user_impact\": \"Keyboard users experience a confusing and unpredictable focus sequence, jumping back and forth between unrelated sections of the page, making navigation disorienting and inefficient.\",\n      \"severity\": \"serious\"\n    }\n  ]\n}",
+  "prompt_tokens": 1220,
+  "completion_tokens": 191,
+  "recorded_at": "2026-12-08T19:00:05.364695Z",
+  "request_preview": "Your previous reply did not match the required JSON schema.\nValidation error:\n- judgments.0.quote: String should have at most 300 characters\n\nReply again with only the corrected JSON object. Do not add commentary."
+}

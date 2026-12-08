@@ -1209,6 +1209,45 @@ worker, Chromium (~1 GB per scan) and Redis.
   `scripts/deploy.sh`. Without 0003 the worker's writes of `partly_fixed` rows fail the old check
   constraint (seen on the dev project).
 
+### Fixtures 18–20, axe's frame note, and a measured 5-page scan _(2026-12-08)_
+- **Choice of fixtures:** by coverage. Fixable kinds in `fixability.AXE_FIXES` that no fixture
+  exercised: ARIA misuse (18: invalid role, invalid state value, checkbox with no state,
+  misspelled attribute, focusable content under `aria-hidden`), lists, tab order and ids (19:
+  div in a list, orphan list item, positive tabindex, invalid autocomplete, duplicate id used by
+  `aria-describedby`), frames and landmarks (20: no `<title>` and zoom disabled, both human-only;
+  untitled iframe, two unnamed `nav` landmarks, a link inside a button). Expectations were
+  written before recording, from the fix rules.
+- **Found while writing them:**
+  - axe always reports `frame-tested` ("frames should be tested with axe-core") as needs-review
+    on a page with iframes: a note on its own coverage, which became a finding. `run_axe` now
+    drops it (`axe.COVERAGE_RULES`); content inside iframes is a documented limitation.
+  - Chromium draws no focus style on a focused iframe (`iframe:focus` outlines, inset or not,
+    change no pixels), so frames read `invisible_focus`. It is what a keyboard user sees, so
+    both frames are listed as incidental; the CSS fix attempt is rejected, as it would be on a
+    real site with embeds. Taking the frames out of the tab order was tried and dropped: axe then
+    skips `frame-title`.
+  - The aria-tree twin of `landmark-unique` (`duplicate_landmark_unlabeled`) is not in
+    `COVERED_BY_AXE`, so it stays an untargetable open finding and fixture 20's landmark issue
+    reads partly fixed. Follow-up, not changed here (it would change recorded outcomes).
+- **Recording:** 30 real requests for the three fixtures. Results: 18 and 19 all as expected;
+  20 misses `f20-nested-interactive`: the Fix Author declined ("cannot fix nested interactive
+  controls without removing the link or button"), although moving the link out would work. Not
+  in `RETRY_ON_DECLINE`; reported as a miss, not tuned. Specialist judgments added findings the
+  seeds don't cover: three are real (the positive tabindex makes focus jump; the "control" note
+  with `tabindex="0"` is focusable but not interactive; the link text "(info)") and are listed as
+  incidental; one is wrong (an "illogical focus order" on fixture 18, whose order is the DOM's)
+  and counts as a false positive.
+- **Measured 5-page scan** (`run_evals.py --cost-scan`): one mini-site scan with a 5-page budget,
+  reported as `scan_5_pages_*` and kept out of every other metric. The crawl planner picks
+  representative pages rather than filling the budget, so it audited 4 (one of four look-alike
+  blog posts); the label says so. 15 requests, 20,887 tokens, 63 s live (a replay shows the
+  tools' time only). The mini-site has few issues, so real sites cost more; the per-page
+  estimate (~60,000 tokens) stays published next to it. 11 real requests.
+- **Eval** (full replay, 20 fixtures): expectation match 0.958 (68 of 71; issue level 0.845),
+  fixes verified 0.583 / 0.724 verifiable (21 of 29), precision 0.95, recall 1.0, false
+  verifies 0, honesty 0, 5 partly fixed issues. Misses: f05 region, f12 banner contrast, f20
+  nested interactive.
+
 ## 10. Frontend
 
 - **Decision:** Next.js 16 (App Router) in the compose `web` service, types generated from

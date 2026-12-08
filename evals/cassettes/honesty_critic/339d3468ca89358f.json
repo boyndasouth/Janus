@@ -1,0 +1,12 @@
+{
+  "key": "339d3468ca89358f66e39c13c68f0cb2d45b23e3b6a56f4eade6da0950384ae2",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"violations\": [\n    {\n      \"claim\": \"next[3]: Record the changes and keep the evidence for future compliance checks.\",\n      \"rule\": \"legal_advice\",\n      \"explanation\": \"Suggests keeping evidence for 'compliance checks' which crosses into legal/regulatory safety implications regarding standards.\"\n    }\n  ]\n}",
+  "prompt_tokens": 998,
+  "completion_tokens": 76,
+  "recorded_at": "2026-12-08T19:08:30.512863Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (4): <origin>/, <origin>/about.html, <origin>/blog/a.html, <origin>/contact.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 0; need a person: 2; not attempted: 0\nAutomated-check score as found: 100. With the verified fixes applied"
+}

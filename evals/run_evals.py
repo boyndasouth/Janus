@@ -10,7 +10,7 @@ fixtures/expected.yaml. Writes evals/results/latest.json.
 
     # nightly (CI): the full run replayed with the models it was recorded with; no provider
     # calls, no keys. Compare with the committed run: scripts/check_eval_gate.py --baseline
-    uv run python /evals/run_evals.py --full --mini-site --replay --out /tmp/full.json
+    uv run python /evals/run_evals.py --full --mini-site --cost-scan --replay --out /tmp/full.json
 
 Exit codes: 0 ok, 1 honesty violations, 2 a cassette is missing (re-record).
 """
@@ -43,6 +43,9 @@ HERE = Path(__file__).resolve().parent
 SMOKE_PAGES = ["01-form-labels.html", "03-focus-trap-modal.html", "04-div-button-images.html"]
 MINI_SITE = ("site/index.html", 2)
 """The mini-site start page and page budget (as recorded: `cli scan … --pages 2`)."""
+COST_SCAN_PAGES = 5
+"""SPEC §11 tracks tokens and seconds per 5-page scan: one mini-site scan with this budget,
+reported on its own (`scan_5_pages_*`) and kept out of every other metric."""
 
 
 def fixtures_dir() -> Path:
@@ -141,6 +144,30 @@ async def run(
     return results
 
 
+async def cost_scan(settings: Settings, offline: bool) -> ScanMetrics:
+    """One 5-page scan of the mini-site, measured for cost (tokens, requests, seconds)."""
+    site = fixtures_dir() / Path(MINI_SITE[0]).parent
+    with serve(site) as base:
+        state = await run_scan(
+            f"{base}/{Path(MINI_SITE[0]).name}",
+            settings=settings,
+            page_budget=COST_SCAN_PAGES,
+            emit=_quiet_emit,
+            router=_NoNetwork() if offline else None,
+        )
+    text = render_scan(state, max_attempts=1 + settings.fix_max_retries)
+    return scan_metrics(f"{MINI_SITE[0]} ({COST_SCAN_PAGES} pages)", state, None, text)
+
+
+def cost_summary(m: ScanMetrics) -> dict[str, Any]:
+    return {
+        "scan_5_pages_audited": m.pages_audited,
+        "scan_5_pages_requests": m.requests,
+        "scan_5_pages_tokens": m.tokens,
+        "scan_5_pages_seconds": round(m.seconds, 1),
+    }
+
+
 def _table(results: list[ScanMetrics], summary: dict[str, Any]) -> str:
     lines = [
         f"{'page':<28} {'tried':>5} {'verif':>5} {'verifiable':>10} {'false':>5} "
@@ -183,6 +210,11 @@ def main(argv: list[str] | None = None) -> int:
         "--mini-site", action="store_true", help="Also scan the mini-site (2 pages, crawl planner)."
     )
     parser.add_argument(
+        "--cost-scan",
+        action="store_true",
+        help=f"Also measure one {COST_SCAN_PAGES}-page scan of the mini-site (scan_5_pages_*).",
+    )
+    parser.add_argument(
         "--replay",
         action="store_true",
         help="With --full: replay from cassettes with the models of --recorded, never calling a "
@@ -212,10 +244,15 @@ def main(argv: list[str] | None = None) -> int:
                 offline=args.replay,
             )
         )
+        cost = (
+            asyncio.run(cost_scan(settings, offline=args.smoke or args.replay))
+            if args.cost_scan
+            else None
+        )
     except CassetteMissError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    summary = summarize(results)
+    summary = summarize(results) | (cost_summary(cost) if cost else {})
     out = {
         "mode": "smoke" if args.smoke else "full",
         "ran_at": datetime.now(UTC).isoformat(timespec="seconds"),

@@ -1,0 +1,12 @@
+{
+  "key": "3a0bc27b364c36722f005a1764b30304dd9c4aaf3588bc16c1c21a29e23a71ec",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": []\n}",
+  "prompt_tokens": 916,
+  "completion_tokens": 16,
+  "recorded_at": "2026-12-08T19:07:44.693667Z",
+  "request_preview": "Page: <origin>/about.html\n\nAutomated accessibility-tree findings (evidence):\n(no findings)\n\nAccessibility tree (Playwright ARIA snapshot):\n<page_data>\n- main:\n  - heading \"About\" [level=1]\n  - paragraph: About us.\n</page_data>\n\nFocusable elements, one per line as \"selector | role | accessible name\":"
+}

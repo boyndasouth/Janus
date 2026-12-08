@@ -1,0 +1,12 @@
+{
+  "key": "e736da5fe7e9d3b04bef3f24595a9e38de8ee8f7c3fbf09815f1d9bb44361202",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"executive_summary\": [\n    {\n      \"text\": \"Automated checks found 2 total issues across 4 audited pages (<origin>/, <origin>/about.html, <origin>/blog/a.html, <origin>/contact.html).\",\n      \"refs\": [\n        \"scan\"\n      ]\n    },\n    {\n      \"text\": \"The automated-check score as found was 100, while the score with verified fixes applied was not measured.\",\n      \"refs\": [\n        \"scan\"\n      ]\n    },\n    {\n      \"text\": \"Out of 2 issues selected for fixing, 0 were verified in a browser, and 2 still need a person.\",\n      \"refs\": [\n        \"scan\",\n        \"c1\",\n        \"c2\"\n      ]\n    }\n  ],\n  \"issue_explanations\": [\n    {\n      \"cluster_id\": \"c1\",\n      \"plain_language\": \"Vague or ambiguous link text makes it difficult for screen reader users to understand where a link leads out of context.\",\n      \"refs\": [\n        \"c1\",\n        \"aria:p0:j0\",\n        \"aria:p0:j1\"\n      ]\n    },\n    {\n      \"cluster_id\": \"c2\",\n      \"plain_language\": \"A non-descriptive heading fails to properly outline the page structure, which affects users who navigate by headings.\",\n      \"refs\": [\n        \"c2\",\n        \"aria:p2:j0\"\n      ]\n    }\n  ],\n  \"next_steps\": [\n    {\n      \"text\": \"Have a person inspect and resolve the vague or ambiguous link text issue [c1].\",\n      \"refs\": [\n        \"c1\",\n        \"c1-a1\"\n      ]\n    },\n    {\n      \"text\": \"Have a person locate and update the non-descriptive heading since the accessibility tree did not identify the element automatically [c2].\",\n      \"refs\": [\n        \"c2\"\n      ]\n    }\n  ]\n}",
+  "prompt_tokens": 1221,
+  "completion_tokens": 544,
+  "recorded_at": "2026-12-08T19:08:32.101167Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (4): <origin>/, <origin>/about.html, <origin>/blog/a.html, <origin>/contact.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 0; need a person: 2; not attempted: 0\nAutomated-check score as found: 100. With"
+}

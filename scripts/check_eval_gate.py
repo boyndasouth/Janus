@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-TIMING_KEYS = {"median_page_seconds", "est_seconds_per_5_page_scan"}
+TIMING_KEYS = {"median_page_seconds", "est_seconds_per_5_page_scan", "scan_5_pages_seconds"}
 
 
 def problems(summary: dict[str, object], full: bool = False) -> list[str]:

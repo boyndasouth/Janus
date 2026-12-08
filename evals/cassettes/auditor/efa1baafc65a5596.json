@@ -1,0 +1,12 @@
+{
+  "key": "efa1baafc65a559688f8bfb11f4821f299271469d27f536dde696202937ea0e2",
+  "agent": "auditor",
+  "family": "text",
+  "served_model": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+  "provider": "openrouter",
+  "content": "{\"clusters\": [{\"title\": \"Page has no title\", \"root_cause\": \"The <html> document has no <title> element, so users cannot identify the page from browser tabs, bookmarks, or screen reader page lists.\", \"evidence_ids\": [\"axe:p0:document-title\"]}, {\"title\": \"Map iframe lacks an accessible name\", \"root_cause\": \"The #map-frame iframe has no title attribute or other accessible name, so screen reader users cannot identify its purpose.\", \"evidence_ids\": [\"axe:p0:frame-title\"]}, {\"title\": \"Iframes have no visible focus indicator\", \"root_cause\": \"The #map-frame and #weather-frame iframes show no visible focus change when keyboard-focused, so keyboard users cannot tell which frame currently has focus.\", \"evidence_ids\": [\"kb:p0:0\", \"kb:p0:1\"]}, {\"title\": \"Duplicate unlabeled navigation landmarks\", \"root_cause\": \"Multiple navigation landmarks on the page do not have unique accessible names, making it hard for screen reader users to distinguish between them.\", \"evidence_ids\": [\"axe:p0:landmark-unique\", \"aria:p0:0\"]}, {\"title\": \"Viewport meta disables zooming\", \"root_cause\": \"The meta[name='viewport'] tag disables user scaling, preventing users from zooming or resizing content for readability.\", \"evidence_ids\": [\"axe:p0:meta-viewport\"]}, {\"title\": \"Nested interactive controls in #tickets\", \"root_cause\": \"An interactive control is placed inside another interactive control within #tickets, which can confuse assistive technology and keyboard users.\", \"evidence_ids\": [\"axe:p0:nested-interactive\"]}, {\"title\": \"Ambiguous link text '(info)'\", \"root_cause\": \"The link inside #tickets uses only '(info)' as its visible text, which provides no context about its destination to screen reader users.\", \"evidence_ids\": [\"aria:p0:j0\"]}]}",
+  "prompt_tokens": 1016,
+  "completion_tokens": 3483,
+  "recorded_at": "2026-12-08T19:03:37.550335Z",
+  "request_preview": "Site: <origin>/20-frames-landmarks.html\nPages audited:\npage 0: <origin>/20-frames-landmarks.html\n\nAutomated findings across all pages (evidence):\n[axe:p0:document-title] axe/document-title | violation | serious | SC 2.4.2 | page 0 | 1x | targets: html | Documents must have <title> element to aid in "
+}

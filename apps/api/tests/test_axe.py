@@ -51,7 +51,18 @@ async def test_seeded_issue_detected(
 def test_review_seeds_are_not_reported_as_plain_violations_only_by_accident() -> None:
     """`review: true` is for rules axe can only report as needs review on these pages."""
     review = {i.id for _, i in cases("axe") if i.review}
-    assert review == {"f15-autoplay-audio", "f15-video-no-captions", "f17-multiple-labels"}
+    assert review == {
+        "f15-autoplay-audio",
+        "f15-video-no-captions",
+        "f17-multiple-labels",
+        "f19-duplicate-id-aria",
+    }
+
+
+async def test_axe_coverage_notes_are_not_findings(axe_results: dict[str, AxeResult]) -> None:
+    """Fixture 20 has iframes: axe says "frames should be tested", a note on its own coverage."""
+    rules = {f.rule_id for f in axe_results["20-frames-landmarks.html"].incomplete}
+    assert "frame-tested" not in rules
 
 
 @pytest.mark.parametrize(

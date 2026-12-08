@@ -35,6 +35,13 @@ describe("eval results", () => {
     expect(replayed.map((r) => r.name)).not.toContain("Time per 5-page scan (estimate)");
   });
 
+  it("prefers the measured 5-page scan over the estimate", () => {
+    const summary = { est_tokens_per_5_page_scan: 61250, scan_5_pages_tokens: 48000, scan_5_pages_requests: 21, scan_5_pages_seconds: 140.2 };
+    const rows = Object.fromEntries(metricRows(latestEvals({ mode: "full", ran_at: "x", pages: [], cassette_mode: "off", summary })!).map((r) => [r.name, r.value]));
+    expect(rows).toMatchObject({ "Tokens per 5-page scan": "48,000", "LLM requests per 5-page scan": "21", "Time per 5-page scan": "140.2 s" });
+    expect(rows["Tokens per 5-page scan (estimate)"]).toBeUndefined();
+  });
+
   it("hides timings of replayed runs (they measure the tools only)", () => {
     const run = latestEvals({ mode: "full", ran_at: "x", pages: [], cassette_mode: "replay",
                               summary: { median_page_seconds: 4.1 } });  // prettier-ignore

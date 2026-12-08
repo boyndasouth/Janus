@@ -1,0 +1,12 @@
+{
+  "key": "89ae94aed870293a214136c0c59235d27110b4ef1bb899f110d1857594a72570",
+  "agent": "screen_reader_simulator",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"findings\":[{\"evidence_ids\":[\"aria:p0:0\"],\"title\":\"Navigation landmarks lack accessible names\",\"user_impact\":\"Screen reader users cannot differentiate between the two navigation regions, making it hard to know which links belong to which area.\",\"severity\":\"minor\"}],\"judgments\":[{\"kind\":\"ambiguous_link_text\",\"quote\":\"link \\\"(info)\\\"\",\"selectors\":[\"#tickets > a\"],\"title\":\"Link text '(info)' is ambiguous\",\"user_impact\":\"Screen reader reads only '(info)', providing no context about the link destination, which can confuse users.\",\"severity\":\"minor\"}]}",
+  "prompt_tokens": 1282,
+  "completion_tokens": 948,
+  "recorded_at": "2026-12-08T19:02:22.135024Z",
+  "request_preview": "Page: <origin>/20-frames-landmarks.html\n\nAutomated accessibility-tree findings (evidence):\n[aria:p0:0] aria/duplicate_landmark_unlabeled | best_practice | minor | SC none (best practice) | page 0 | 1x | targets: - | 2 'navigation' landmarks without labels to tell them apart. (name: \"navigation\")\n\nAc"
+}

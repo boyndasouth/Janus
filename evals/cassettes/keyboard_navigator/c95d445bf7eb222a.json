@@ -1,0 +1,12 @@
+{
+  "key": "c95d445bf7eb222a2c7ed9cb6be6a8561a14b2ac153aaaba4679c34b4a3a067b",
+  "agent": "keyboard_navigator",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"findings\": [],\n  \"judgments\": []\n}",
+  "prompt_tokens": 817,
+  "completion_tokens": 16,
+  "recorded_at": "2026-12-08T19:07:48.914364Z",
+  "request_preview": "Page: <origin>/about.html\n\nAutomated keyboard findings (evidence):\n(no findings)\n\nTab order recorded by the walk, one stop per line as\n\"index | selector | role | accessible name | focus indicator\":\n<page_data>\n(no focusable elements reached)\n</page_data>\n\n1. For each finding worth reporting, write o"
+}

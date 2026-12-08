@@ -1,0 +1,12 @@
+{
+  "key": "f92df37502e26be23c9f04bebe6a409098a52f9ad1367d6a8c656701beabf0b7",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"violations\":[{\"claim\":\"issue:c2\",\"rule\":\"unsupported\",\"explanation\":\"The statement says duplicate IDs with ARIA prevent assistive technologies from correctly identifying elements, but the data only reports the duplicate IDs; it does not provide evidence of that impact.\"},{\"claim\":\"issue:c1\",\"rule\":\"unsupported\",\"explanation\":\"The claim that misuse of tabindex causes focus order issues and unpredictable navigation is not supported by the audit data, which only notes the misuse without demonstrating the effect.\"},{\"claim\":\"issue:c4\",\"rule\":\"unsupported\",\"explanation\":\"The description asserts that invalid autocomplete can fail to assist users, but the report only records the attribute misuse and does not show that it actually hinders autofill.\"},{\"claim\":\"issue:c3\",\"rule\":\"unsupported\",\"explanation\":\"The claim that incorrect list markup disrupts semantic structure for screen readers is not evidenced; the data only identifies the markup issue.\"},{\"claim\":\"next[0]\",\"rule\":\"unsupported\",\"explanation\":\"The note mentions 'aria misuse' for issue c1, but the data for c1 concerns tabindex misuse only; there is no reference to aria misuse, making the statement unsupported.\"}]}",
+  "prompt_tokens": 948,
+  "completion_tokens": 1478,
+  "recorded_at": "2026-12-08T19:02:01.989434Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/19-lists-tabindex-ids.html\nIssues found: 4; selected for fixing: 4; fix verified in a browser: 3; need a person: 0; not attempted: 0; partly fixed: 1\nAutomated-check score as found: 64. With the verified fixes applied: 100.\n\nReport claims to"
+}

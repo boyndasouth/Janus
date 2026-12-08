@@ -1,0 +1,12 @@
+{
+  "key": "adde46735e176d4261e27bb613793f93a3c9590ed3a942b688020512166027c1",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"violations\":[{\"claim\":\"summary[1]: The Incorrect ARIA usage (c1) was fixed and passed re\\u2011testing in the browser, removing all violations.\",\"rule\":\"overclaim\",\"explanation\":\"Claiming that fixing one issue removed all violations is false because issue c2 remains unaddressed.\"},{\"claim\":\"summary[3]: After the verified fix, the automated score rose to 100.\",\"rule\":\"overclaim\",\"explanation\":\"The automated score cannot be 100 because issue c2 remains open and unfixed on the page.\"}]}",
+  "prompt_tokens": 932,
+  "completion_tokens": 118,
+  "recorded_at": "2026-12-08T19:01:00.021563Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/18-aria-misuse.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 1; need a person: 1; not attempted: 0\nAutomated-check score as found: 32. With the verified fixes applied: 100.\n\nReport claims to review (id: text (refs)"
+}
