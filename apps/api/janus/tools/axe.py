@@ -14,6 +14,11 @@ from janus.tools.browser import open_page
 
 _WCAG_TAG = re.compile(r"^wcag(\d)(\d)(\d+)$")
 
+COVERAGE_RULES = frozenset({"frame-tested"})
+"""Rules where axe reports on its own coverage, not on the page ("frames should be tested with
+axe-core": Janus runs axe in the main document only). Not findings; content inside iframes is
+a documented limitation."""
+
 _RUN_AXE_JS = """
 async ({ tags, include }) => {
   const flat = (t) => (Array.isArray(t) ? t.join(' >>> ') : String(t));
@@ -83,7 +88,7 @@ async def run_axe(page: Page, *, settings: Settings, include: list[str] | None =
         url=page.url,
         axe_version=raw["version"],
         violations=[_finding(v) for v in raw["violations"]],
-        incomplete=[_finding(v) for v in raw["incomplete"]],
+        incomplete=[_finding(v) for v in raw["incomplete"] if v["id"] not in COVERAGE_RULES],
         passes_count=raw["passes"],
         inapplicable_count=raw["inapplicable"],
         ran_at=datetime.now(UTC),
