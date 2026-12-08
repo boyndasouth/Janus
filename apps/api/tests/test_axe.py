@@ -26,10 +26,13 @@ async def axe_results(
     }
 
 
-def _hits(result: AxeResult, rule: str, selector: str | None) -> list[AxeFinding]:
+def _hits(
+    result: AxeResult, rule: str, selector: str | None, *, review: bool = False
+) -> list[AxeFinding]:
+    findings = result.violations + (result.incomplete if review else [])
     return [
         v
-        for v in result.violations
+        for v in findings
         if v.rule_id == rule and (selector is None or any(selector in n.target for n in v.nodes))
     ]
 
@@ -38,11 +41,17 @@ def _hits(result: AxeResult, rule: str, selector: str | None) -> list[AxeFinding
 async def test_seeded_issue_detected(
     axe_results: dict[str, AxeResult], page: str, issue: ExpectedIssue
 ) -> None:
-    hits = _hits(axe_results[page], issue.rule, issue.selector)
+    hits = _hits(axe_results[page], issue.rule, issue.selector, review=issue.review)
     found = {v.rule_id: [n.target for n in v.nodes] for v in axe_results[page].violations}
     assert hits, f"{issue.id}: expected axe '{issue.rule}' on {issue.selector}; got {found}"
     assert hits[0].wcag_sc == issue.wcag_sc
     assert hits[0].best_practice is (issue.wcag_sc == [])
+
+
+def test_review_seeds_are_not_reported_as_plain_violations_only_by_accident() -> None:
+    """`review: true` is for rules axe can only report as needs review on these pages."""
+    review = {i.id for _, i in cases("axe") if i.review}
+    assert review == {"f15-autoplay-audio", "f15-video-no-captions", "f17-multiple-labels"}
 
 
 @pytest.mark.parametrize(

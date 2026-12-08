@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 11 — Content rendered after load</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    .field { margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <!-- A single-page-app shell: the form only exists after a fetch and a second render pass.
+       Every seeded problem is in that late content, so a scan that checks the page too early
+       finds nothing. -->
+  <header><p>Fixture 11: sports centre</p></header>
+  <main id="app"><p id="loading">Loading…</p></main>
+  <script>
+    async function render() {
+      const data = await (await fetch('data/11-late-render.json')).json();
+      const app = document.getElementById('app');
+      app.innerHTML = `
+        <h1>${data.title}</h1>
+        <form action="#" onsubmit="return false">
+          <div class="field">
+            <!-- SEEDED f11-court-no-name: select with visible text beside it, not associated -->
+            <span>Court</span>
+            <select id="court">${data.courts.map((c) => `<option>${c}</option>`).join('')}</select>
+          </div>
+          <div class="field">
+            <label for="date">Date</label>
+            <input id="date" type="date">
+          </div>
+          <div id="actions"></div>
+        </form>`;
+      // A second pass, as frameworks do after hydration.
+      setTimeout(() => {
+        // SEEDED f11-icon-button: icon-only submit button with no accessible name
+        document.getElementById('actions').innerHTML =
+          '<button id="book" type="submit"><svg width="16" height="16" aria-hidden="true">' +
+          '<path d="M2 8l4 4 8-8" stroke="currentColor" fill="none"/></svg></button>';
+      }, 200);
+    }
+    render();
+  </script>
+</body>
+</html>

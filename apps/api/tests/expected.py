@@ -36,6 +36,8 @@ class ExpectedIssue(BaseModel):
     selector: str | None = None
     name: str | None = None
     count: int = 1
+    review: bool = False
+    """axe may report it as needs review (incomplete) instead of a violation."""
     wcag_sc: list[str] = []
     impact: str | None = None
     notes: str | None = None

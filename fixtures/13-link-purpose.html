@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 13 — Link purpose</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    a { color: #1a4fa0; }
+    /* SEEDED f13-link-in-text: no underline, and #3d3d3d vs #1a1a1a body text is about 1.5:1 */
+    p.notice a { color: #3d3d3d; text-decoration: none; }
+    .icon { display: inline-block; width: 16px; height: 16px; background: #1a4fa0; }
+  </style>
+</head>
+<body>
+  <header><p>Fixture 13: council news</p></header>
+  <main>
+    <h1>Council news</h1>
+    <article>
+      <h2>New bike lanes</h2>
+      <p>Three streets get protected lanes this spring.</p>
+      <!-- SEEDED f13-read-more: "Read more" three times, each to a different story -->
+      <a id="more-1" href="#bikes">Read more</a>
+    </article>
+    <article>
+      <h2>Budget vote</h2>
+      <p>The council votes on the budget next week.</p>
+      <a id="more-2" href="#budget">Read more</a>
+    </article>
+    <article>
+      <h2>Library hours</h2>
+      <p>Two branches open later on Thursdays.</p>
+      <a id="more-3" href="#library">Read more</a>
+    </article>
+
+    <p class="notice">Road works start on Monday. See the
+      <a id="roadworks" href="#roadworks">road works map</a> for closures.</p>
+
+    <!-- SEEDED f13-icon-link-no-name: an icon link with no text -->
+    <p><a id="rss" href="#rss"><span class="icon"></span></a></p>
+
+    <!-- control: descriptive link text, underlined in a text block -->
+    <p>Questions? <a id="contact" href="#contact">Contact the council office</a>.</p>
+  </main>
+</body>
+</html>

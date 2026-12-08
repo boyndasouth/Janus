@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 17 — Grouped form controls</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    .field { margin-bottom: 1rem; }
+    .q { font-weight: bold; display: block; }
+  </style>
+</head>
+<body>
+  <header><p>Fixture 17: event sign-up</p></header>
+  <main>
+    <h1>Sign up for the open day</h1>
+    <form action="#" onsubmit="return false">
+      <!-- NOT SEEDED (known gap): the question "Which day?" is plain text, not a fieldset legend
+           or a named radiogroup. Each radio has a label, so no automated check flags it, but a
+           screen reader user hears "Saturday, radio button" with no question. -->
+      <div class="field">
+        <span class="q">Which day?</span>
+        <input type="radio" id="sat" name="day" value="sat"> <label for="sat">Saturday</label>
+        <input type="radio" id="sun" name="day" value="sun"> <label for="sun">Sunday</label>
+      </div>
+
+      <!-- SEEDED f17-radio-no-label: radios inside a fieldset whose options are bare text -->
+      <fieldset>
+        <legend>Lunch</legend>
+        <input type="radio" id="veg" name="lunch" value="veg"> Vegetarian
+        <input type="radio" id="meat" name="lunch" value="meat"> Meat
+      </fieldset>
+
+      <!-- SEEDED f17-title-only: a field labelled only by its title attribute -->
+      <div class="field">
+        <input id="guests" type="number" min="0" title="Number of guests">
+      </div>
+
+      <!-- SEEDED f17-multiple-labels: two labels for one checkbox -->
+      <div class="field">
+        <label for="news">Send me news</label>
+        <input type="checkbox" id="news">
+        <label for="news">(monthly)</label>
+      </div>
+
+      <!-- control: a fieldset with a legend and labelled radios -->
+      <fieldset>
+        <legend>Parking</legend>
+        <input type="radio" id="park-yes" name="park"> <label for="park-yes">I need parking</label>
+        <input type="radio" id="park-no" name="park"> <label for="park-no">No parking</label>
+      </fieldset>
+
+      <button id="signup" type="submit">Sign up</button>
+    </form>
+  </main>
+</body>
+</html>

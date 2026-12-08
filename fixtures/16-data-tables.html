@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 16 — Data tables</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    table { border-collapse: collapse; margin-bottom: 1.5rem; }
+    th, td { border: 1px solid #555; padding: 0.25rem 0.5rem; }
+    .head { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header><p>Fixture 16: bus timetable</p></header>
+  <main>
+    <h1>Bus timetable</h1>
+
+    <!-- SEEDED f16-headers-attr: cells point at a header id that does not exist -->
+    <table id="route-1">
+      <caption>Route 1</caption>
+      <tr><th id="r1-stop">Stop</th><th id="r1-time">Departs</th></tr>
+      <tr><td headers="r1-stop">Station</td><td id="r1-bad" headers="r1-depart">07:10</td></tr>
+      <tr><td headers="r1-stop">Market</td><td headers="r1-time">07:18</td></tr>
+    </table>
+
+    <!-- SEEDED f16-scope-invalid: scope="column" is not a valid value -->
+    <table id="route-2">
+      <caption>Route 2</caption>
+      <tr><th id="r2-stop" scope="column">Stop</th><th scope="col">Departs</th></tr>
+      <tr><td>Harbour</td><td>08:00</td></tr>
+      <tr><td>Hospital</td><td>08:12</td></tr>
+    </table>
+
+    <!-- SEEDED f16-empty-header: a header cell with no text -->
+    <table id="route-3">
+      <caption>Route 3</caption>
+      <tr><th id="r3-empty"></th><th scope="col">Weekdays</th><th scope="col">Weekends</th></tr>
+      <tr><th scope="row">First bus</th><td>06:30</td><td>08:00</td></tr>
+      <tr><th scope="row">Last bus</th><td>23:10</td><td>22:00</td></tr>
+    </table>
+
+    <!-- control: a correct table -->
+    <table id="route-4">
+      <caption>Route 4</caption>
+      <tr><th scope="col">Stop</th><th scope="col">Departs</th></tr>
+      <tr><td>Park</td><td>09:00</td></tr>
+    </table>
+  </main>
+</body>
+</html>

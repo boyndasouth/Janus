@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture 12 — Cookie banner</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 2rem; }
+    a { color: #1a4fa0; }
+    #onetrust-banner-sdk {
+      position: fixed; left: 0; right: 0; bottom: 0; padding: 1rem;
+      background: #fff; border-top: 1px solid #555;
+    }
+    #onetrust-banner-sdk .more { color: #b0b0b0; }
+  </style>
+</head>
+<body>
+  <!-- A OneTrust-style banner that does not hold focus (unlike fixtures/edge/consent-banner.html).
+       axe audits it as it is; the scan hides it only for the keyboard walk and screenshots. -->
+  <header><p>Fixture 12: town museum</p></header>
+  <main>
+    <h1>Town museum</h1>
+    <p>Open every day except Monday.</p>
+    <p><a id="visit" href="#visit-detail">Plan your visit</a></p>
+  </main>
+  <div id="onetrust-consent-sdk">
+    <section id="onetrust-banner-sdk" aria-label="Cookie consent">
+      <p>We use cookies to count visits.
+        <!-- SEEDED f12-banner-link-contrast: #b0b0b0 on white = 2.15:1 -->
+        <a class="more" id="cookie-more" href="#cookies">Cookie details</a></p>
+      <button id="cookie-accept">Accept all</button>
+      <button id="cookie-reject">Reject all</button>
+      <!-- SEEDED f12-banner-close-no-name: icon-only close button -->
+      <button id="cookie-close"><svg width="16" height="16" aria-hidden="true"><path d="M0 0L16 16M16 0L0 16" stroke="currentColor"/></svg></button>
+    </section>
+  </div>
+</body>
+</html>
