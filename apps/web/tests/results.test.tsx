@@ -44,6 +44,7 @@ const cluster: Cluster = {
   priority: 1,
   status: "fixed_verified",
   status_reason: null,
+  findings: [],
   proposals: [proposal(1, "rejected"), proposal(2, "verified")],
 };
 

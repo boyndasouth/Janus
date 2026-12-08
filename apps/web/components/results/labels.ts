@@ -5,6 +5,7 @@ type Label = { tone: Tone; word: string };
 
 export const CLUSTER_STATUS: Partial<Record<string, Label>> & Record<Cluster["status"], Label> = {
   fixed_verified: { tone: "verified", word: "Fix verified" },
+  partly_fixed: { tone: "human", word: "Partly fixed" },
   needs_human: { tone: "human", word: "Needs a human" },
   not_attempted: { tone: "neutral", word: "Not fixed in this scan" },
   open: { tone: "neutral", word: "Open" },
