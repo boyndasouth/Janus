@@ -1,6 +1,6 @@
 {
   "mode": "full",
-  "ran_at": "2026-12-08T02:14:48+00:00",
+  "ran_at": "2026-12-08T02:38:17+00:00",
   "models": {
     "primary": "gemini/gemini-3.5-flash-lite",
     "fallbacks": [
@@ -11,22 +11,22 @@
   },
   "cassette_mode": "replay",
   "summary": {
-    "fix_verified_rate": 0.63,
-    "fix_verified_rate_verifiable": 0.773,
+    "fix_verified_rate": 0.593,
+    "fix_verified_rate_verifiable": 0.727,
     "fix_verified_target": 0.7,
     "meets_fix_verified_target": true,
     "false_verify_rate": 0.0,
     "honesty_violations": 0,
-    "expectation_match": 0.875,
-    "expectation_match_without_same_as": 0.804,
+    "expectation_match": 0.857,
+    "expectation_match_without_same_as": 0.786,
     "detection_recall": 1.0,
     "detection_precision": 0.949,
     "must_not_flag_hits": 0,
     "requests": 138,
-    "tokens": 224099,
+    "tokens": 220590,
     "attempted": 27,
-    "verified": 17,
-    "median_page_seconds": 8.7,
+    "verified": 16,
+    "median_page_seconds": 6.6,
     "decline_retries": {}
   },
   "pages": [
@@ -102,7 +102,7 @@
       "decline_retries": [],
       "requests": 7,
       "tokens": 15348,
-      "seconds": 16.09,
+      "seconds": 12.56,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 2,
         "groq/openai/gpt-oss-120b": 5
@@ -144,7 +144,7 @@
       "decline_retries": [],
       "requests": 8,
       "tokens": 9325,
-      "seconds": 7.92,
+      "seconds": 5.87,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -194,7 +194,7 @@
       "decline_retries": [],
       "requests": 7,
       "tokens": 12011,
-      "seconds": 11.64,
+      "seconds": 9.03,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 4
@@ -254,7 +254,7 @@
       "decline_retries": [],
       "requests": 8,
       "tokens": 18266,
-      "seconds": 8.99,
+      "seconds": 7.63,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 4,
@@ -342,7 +342,7 @@
       "decline_retries": [],
       "requests": 8,
       "tokens": 15822,
-      "seconds": 9.15,
+      "seconds": 6.87,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -383,7 +383,7 @@
       "decline_retries": [],
       "requests": 7,
       "tokens": 8507,
-      "seconds": 13.04,
+      "seconds": 8.48,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
       }
@@ -424,7 +424,7 @@
       "decline_retries": [],
       "requests": 8,
       "tokens": 11792,
-      "seconds": 9.6,
+      "seconds": 6.41,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
       }
@@ -474,7 +474,7 @@
       "decline_retries": [],
       "requests": 7,
       "tokens": 10152,
-      "seconds": 7.67,
+      "seconds": 6.69,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
         "groq/openai/gpt-oss-120b": 2
@@ -543,7 +543,7 @@
       "decline_retries": [],
       "requests": 7,
       "tokens": 9523,
-      "seconds": 5.91,
+      "seconds": 4.5,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 6,
         "groq/openai/gpt-oss-120b": 1
@@ -603,7 +603,7 @@
       "decline_retries": [],
       "requests": 10,
       "tokens": 22606,
-      "seconds": 6.0,
+      "seconds": 6.22,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 9,
         "groq/qwen/qwen3.8-27b": 1
@@ -645,7 +645,7 @@
       "decline_retries": [],
       "requests": 7,
       "tokens": 8775,
-      "seconds": 9.65,
+      "seconds": 8.89,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
       }
@@ -686,7 +686,7 @@
       "decline_retries": [],
       "requests": 10,
       "tokens": 17249,
-      "seconds": 10.9,
+      "seconds": 8.79,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7,
         "groq/openai/gpt-oss-120b": 3
@@ -737,7 +737,7 @@
       "decline_retries": [],
       "requests": 7,
       "tokens": 9926,
-      "seconds": 8.88,
+      "seconds": 7.49,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
       }
@@ -778,7 +778,7 @@
       "decline_retries": [],
       "requests": 7,
       "tokens": 10483,
-      "seconds": 7.93,
+      "seconds": 6.18,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 4,
         "groq/openai/gpt-oss-120b": 3
@@ -829,7 +829,7 @@
       "decline_retries": [],
       "requests": 7,
       "tokens": 9703,
-      "seconds": 3.68,
+      "seconds": 3.42,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
         "groq/openai/gpt-oss-120b": 2
@@ -880,7 +880,7 @@
       "decline_retries": [],
       "requests": 6,
       "tokens": 6458,
-      "seconds": 3.61,
+      "seconds": 3.14,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
         "groq/openai/gpt-oss-120b": 1
@@ -889,9 +889,9 @@
     {
       "page": "17-form-groups.html",
       "attempted": 1,
-      "verified": 1,
+      "verified": 0,
       "attempted_verifiable": 1,
-      "verified_verifiable": 1,
+      "verified_verifiable": 0,
       "ever_verified": 1,
       "false_verified": 0,
       "honesty_violations": [],
@@ -899,16 +899,16 @@
         {
           "seed": "f17-radio-no-label",
           "detected": true,
-          "outcome": "verified",
+          "outcome": "needs_human",
           "expected": "verified",
-          "ok": true,
+          "ok": false,
           "same_as": null,
-          "ok_strict": true
+          "ok_strict": false
         },
         {
           "seed": "f17-title-only",
           "detected": true,
-          "outcome": "verified",
+          "outcome": "needs_human",
           "expected": "not_attempted",
           "ok": false,
           "same_as": null,
@@ -930,12 +930,11 @@
       "labeled": true,
       "decline_retries": [],
       "requests": 7,
-      "tokens": 14422,
-      "seconds": 8.52,
+      "tokens": 10913,
+      "seconds": 4.78,
       "requests_by_model": {
-        "gemini/gemini-3.5-flash-lite": 4,
-        "groq/openai/gpt-oss-120b": 2,
-        "openrouter/nvidia/nemotron-3.5-super-vl:free": 1
+        "gemini/gemini-3.5-flash-lite": 5,
+        "groq/openai/gpt-oss-120b": 2
       }
     },
     {
@@ -955,7 +954,7 @@
       "decline_retries": [],
       "requests": 10,
       "tokens": 13731,
-      "seconds": 7.59,
+      "seconds": 6.58,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
         "groq/openai/gpt-oss-120b": 7
