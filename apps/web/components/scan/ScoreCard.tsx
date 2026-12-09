@@ -31,7 +31,7 @@ export function ScoreCard({
 }: {
   before: number | null;
   after: number | null;
-  counts: { verified: number; rejected: number; needs_human: number };
+  counts: { verified: number; partly_fixed?: number; rejected: number; needs_human: number };
   finished: boolean;
 }) {
   const reduced = useReducedMotion();
@@ -55,6 +55,7 @@ export function ScoreCard({
       </dl>
       <div className="flex flex-wrap gap-2 border-t border-rule p-4">
         <Badge tone="verified">{counts.verified} verified</Badge>
+        {(counts.partly_fixed ?? 0) > 0 && <Badge tone="human">{counts.partly_fixed} partly fixed</Badge>}
         <Badge tone="rejected">{counts.rejected} rejected</Badge>
         <Badge tone="human">{counts.needs_human} need a person</Badge>
       </div>

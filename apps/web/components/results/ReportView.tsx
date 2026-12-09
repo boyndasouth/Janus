@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/StatusBadge";
 import type { Report } from "@/lib/types";
 
-import { clusterStatus, pagePath, wcagLabel } from "./labels";
+import { clusterStatus, FINDING_STATUS, pagePath, wcagLabel } from "./labels";
 
 type Claim = Report["summary"][number];
 
@@ -82,6 +82,16 @@ export function ReportView({ report }: { report: Report }) {
                 </p>
                 <p className="mt-1">{i.explanation}</p>
                 {i.reason && i.status !== "fixed_verified" && <p className="text-sm text-ink-soft">{i.reason}</p>}
+                {i.status === "partly_fixed" && i.findings.length > 0 && (
+                  <ul className="mt-1 list-disc pl-5 text-sm">
+                    {i.findings.map((f, n) => (
+                      <li key={n}>
+                        <span className="font-mono text-xs">{f.kind}</span>: {(FINDING_STATUS[f.status] ?? { word: f.status }).word.toLowerCase()}
+                        {f.reason && f.status !== "verified" ? ` (${f.reason})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             );
           })}
@@ -95,6 +105,7 @@ export function ReportView({ report }: { report: Report }) {
               <li key={f.fix_id}>
                 {titles[f.cluster_id] ?? f.cluster_id}: {f.patch_type} change, {f.attempts}{" "}
                 {f.attempts === 1 ? "attempt" : "attempts"}; re-checked with {f.checks.join(", ") || "browser checks"}.
+                {f.still_open.length > 0 && ` Still open for a person: ${f.still_open.join("; ")}.`}
               </li>
             ))}
           </ul>

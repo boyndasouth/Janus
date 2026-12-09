@@ -1,14 +1,20 @@
 import type { Cluster, Report } from "@/lib/types";
 
-import { wcagLabel } from "./labels";
+import { openFindings, wcagLabel } from "./labels";
+
+/** Issues routed to a person, plus the open parts of partly fixed ones (without a report). */
+export function humanItems(clusters: Cluster[]): { cluster_id: string; title: string; reason: string }[] {
+  return clusters.flatMap((c) => {
+    if (c.status === "needs_human") return [{ cluster_id: c.id, title: c.title, reason: c.status_reason ?? "" }];
+    if (c.status !== "partly_fixed") return [];
+    const open = openFindings(c.findings);
+    return [{ cluster_id: c.id, title: c.title, reason: open.length ? `Partly fixed; still open: ${open.join("; ")}` : c.status_reason ?? "" }];
+  });
+}
 
 /** Everything a person still has to do: issues routed to a human, plus the manual checklist. */
 export function NeedsHuman({ clusters, report }: { clusters: Cluster[]; report: Report | null }) {
-  const items =
-    report?.needs_human ??
-    clusters
-      .filter((c) => c.status === "needs_human")
-      .map((c) => ({ cluster_id: c.id, title: c.title, reason: c.status_reason ?? "" }));
+  const items = report?.needs_human ?? humanItems(clusters);
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <section aria-labelledby="human-issues">

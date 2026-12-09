@@ -95,3 +95,41 @@ describe("an issue status the page doesn't know", () => {
     expect(screen.getByRole("heading", { name: cluster.title })).toBeTruthy();
   });
 });
+
+describe("a partly fixed issue", () => {
+  const partly: Cluster = {
+    ...cluster,
+    status: "partly_fixed",
+    status_reason: "fix verified for label; still open: label-title-only: no automatic fix yet",
+    findings: [
+      { evidence_id: "e1", kind: "label", page_index: 0, status: "verified", reason: "the finding is gone after the patch" },
+      { evidence_id: "e2", kind: "label-title-only", page_index: 0, status: "not_attempted", reason: "no automatic fix yet" },
+    ],
+  };
+
+  it("lists each finding with its own outcome on the Issues tab", async () => {
+    const { IssueList } = await import("@/components/results/IssueList");
+    render(<IssueList clusters={[partly]} />);
+    expect(screen.getByText("Partly fixed")).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Findings in this issue" });
+    const items = within(list).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual([
+      "Fix verifiedlabelthe finding is gone after the patch",
+      "Not fixed in this scanlabel-title-onlyno automatic fix yet",
+    ]);
+  });
+
+  it("puts only the open findings on the Needs a human tab, and counts it", async () => {
+    const { NeedsHuman } = await import("@/components/results/NeedsHuman");
+    render(<NeedsHuman clusters={[partly, cluster]} report={null} />);
+    expect(screen.getByText("Partly fixed; still open: label-title-only: no automatic fix yet")).toBeTruthy();
+    expect(screen.queryByText(/label: the finding is gone/)).toBeNull();
+    render(<ResultTabs clusters={[partly, cluster]} report={null} reportState="pending" />);
+    expect(screen.getByRole("tab", { name: "Needs a human (1)" })).toBeTruthy();
+  });
+
+  it("says on the Fixes tab why a verified fix did not settle the whole issue", () => {
+    render(<FixList clusters={[partly]} />);
+    expect(screen.getByText(/Issue: Partly fixed\./)).toBeTruthy();
+  });
+});
