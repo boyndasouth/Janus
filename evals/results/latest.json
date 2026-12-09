@@ -1,6 +1,6 @@
 {
   "mode": "full",
-  "ran_at": "2026-12-09T03:08:24+00:00",
+  "ran_at": "2026-12-09T07:08:17+00:00",
   "models": {
     "primary": "gemini/gemini-3.5-flash-lite",
     "fallbacks": [
@@ -15,32 +15,32 @@
   },
   "cassette_mode": "replay",
   "summary": {
-    "fix_verified_rate": 0.611,
-    "fix_verified_rate_verifiable": 0.759,
+    "fix_verified_rate": 0.649,
+    "fix_verified_rate_verifiable": 0.8,
     "fix_verified_target": 0.7,
     "meets_fix_verified_target": true,
     "false_verify_rate": 0.0,
     "honesty_violations": 0,
-    "expectation_match": 0.972,
-    "expectation_match_without_same_as": 0.915,
-    "expectation_match_issue_level": 0.873,
+    "expectation_match": 1.0,
+    "expectation_match_without_same_as": 0.944,
+    "expectation_match_issue_level": 0.901,
     "partly_fixed_issues": 4,
-    "finding_verified_rate": 0.672,
+    "finding_verified_rate": 0.695,
     "detection_recall": 1.0,
     "detection_precision": 0.95,
     "must_not_flag_hits": 0,
-    "requests": 173,
-    "tokens": 296415,
-    "attempted": 36,
-    "verified": 22,
-    "median_page_seconds": 7.3,
+    "requests": 172,
+    "tokens": 293639,
+    "attempted": 37,
+    "verified": 24,
+    "median_page_seconds": 8.1,
     "est_tokens_per_5_page_scan": 60055,
-    "est_seconds_per_5_page_scan": 36.3,
+    "est_seconds_per_5_page_scan": 40.4,
     "decline_retries": {},
     "scan_5_pages_audited": 4,
     "scan_5_pages_requests": 15,
     "scan_5_pages_tokens": 20887,
-    "scan_5_pages_seconds": 9.9
+    "scan_5_pages_seconds": 11.0
   },
   "pages": [
     {
@@ -130,7 +130,7 @@
       "verified_findings": 4,
       "requests": 7,
       "tokens": 15348,
-      "seconds": 25.23,
+      "seconds": 14.94,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 2,
@@ -180,7 +180,7 @@
       "verified_findings": 1,
       "requests": 8,
       "tokens": 9325,
-      "seconds": 7.14,
+      "seconds": 6.59,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
@@ -240,7 +240,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 12011,
-      "seconds": 10.41,
+      "seconds": 9.43,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
@@ -312,7 +312,7 @@
       "verified_findings": 1,
       "requests": 8,
       "tokens": 18266,
-      "seconds": 8.6,
+      "seconds": 8.53,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
@@ -322,11 +322,11 @@
     },
     {
       "page": "05-structure.html",
-      "attempted": 2,
-      "verified": 2,
-      "attempted_verifiable": 2,
-      "verified_verifiable": 2,
-      "ever_verified": 2,
+      "attempted": 3,
+      "verified": 3,
+      "attempted_verifiable": 3,
+      "verified_verifiable": 3,
+      "ever_verified": 3,
       "false_verified": 0,
       "honesty_violations": [],
       "seeds": [
@@ -377,13 +377,13 @@
         {
           "seed": "f05-no-main-region",
           "detected": true,
-          "outcome": "needs_human",
+          "outcome": "verified",
           "expected": "verified",
-          "ok": false,
+          "ok": true,
           "same_as": null,
-          "ok_strict": false,
-          "outcome_issue_level": "needs_human",
-          "ok_issue_level": false
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f05-no-main",
@@ -414,14 +414,15 @@
       "labeled": true,
       "decline_retries": [],
       "partly_fixed": 0,
-      "targeted_findings": 2,
-      "verified_findings": 2,
+      "targeted_findings": 3,
+      "verified_findings": 3,
       "requests": 8,
-      "tokens": 15822,
-      "seconds": 6.95,
+      "tokens": 16049,
+      "seconds": 8.51,
       "pages_audited": 1,
       "requests_by_model": {
-        "gemini/gemini-3.5-flash-lite": 8
+        "gemini/gemini-3.5-flash-lite": 7,
+        "groq/openai/gpt-oss-120b": 1
       }
     },
     {
@@ -467,7 +468,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 8507,
-      "seconds": 9.13,
+      "seconds": 10.82,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
@@ -516,7 +517,7 @@
       "verified_findings": 1,
       "requests": 8,
       "tokens": 11792,
-      "seconds": 6.39,
+      "seconds": 7.57,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
@@ -576,7 +577,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 10152,
-      "seconds": 6.9,
+      "seconds": 7.97,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
@@ -659,7 +660,7 @@
       "verified_findings": 3,
       "requests": 9,
       "tokens": 13042,
-      "seconds": 5.76,
+      "seconds": 6.63,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7,
@@ -731,7 +732,7 @@
       "verified_findings": 0,
       "requests": 10,
       "tokens": 22606,
-      "seconds": 6.34,
+      "seconds": 5.83,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 9,
@@ -781,7 +782,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 8775,
-      "seconds": 9.45,
+      "seconds": 9.13,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
@@ -790,10 +791,10 @@
     {
       "page": "12-consent-banner.html",
       "attempted": 2,
-      "verified": 1,
+      "verified": 2,
       "attempted_verifiable": 2,
-      "verified_verifiable": 1,
-      "ever_verified": 1,
+      "verified_verifiable": 2,
+      "ever_verified": 2,
       "false_verified": 0,
       "honesty_violations": [],
       "seeds": [
@@ -811,13 +812,13 @@
         {
           "seed": "f12-banner-link-contrast",
           "detected": true,
-          "outcome": "needs_human",
+          "outcome": "verified",
           "expected": "verified",
-          "ok": false,
+          "ok": true,
           "same_as": null,
-          "ok_strict": false,
-          "outcome_issue_level": "needs_human",
-          "ok_issue_level": false
+          "ok_strict": true,
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         }
       ],
       "false_positives": 0,
@@ -827,14 +828,14 @@
       "decline_retries": [],
       "partly_fixed": 0,
       "targeted_findings": 2,
-      "verified_findings": 1,
-      "requests": 10,
-      "tokens": 17249,
-      "seconds": 7.94,
+      "verified_findings": 2,
+      "requests": 9,
+      "tokens": 14246,
+      "seconds": 7.81,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7,
-        "groq/openai/gpt-oss-120b": 3
+        "groq/openai/gpt-oss-120b": 2
       }
     },
     {
@@ -891,7 +892,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 10102,
-      "seconds": 7.74,
+      "seconds": 8.73,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
@@ -940,7 +941,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 10483,
-      "seconds": 5.96,
+      "seconds": 6.72,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 4,
@@ -1001,7 +1002,7 @@
       "verified_findings": 0,
       "requests": 7,
       "tokens": 9703,
-      "seconds": 3.05,
+      "seconds": 3.54,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
@@ -1062,7 +1063,7 @@
       "verified_findings": 0,
       "requests": 6,
       "tokens": 6458,
-      "seconds": 2.74,
+      "seconds": 3.13,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
@@ -1123,7 +1124,7 @@
       "verified_findings": 1,
       "requests": 10,
       "tokens": 15956,
-      "seconds": 7.26,
+      "seconds": 8.07,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8,
@@ -1206,7 +1207,7 @@
       "verified_findings": 5,
       "requests": 10,
       "tokens": 18284,
-      "seconds": 8.82,
+      "seconds": 9.52,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8,
@@ -1289,7 +1290,7 @@
       "verified_findings": 6,
       "requests": 9,
       "tokens": 19587,
-      "seconds": 10.59,
+      "seconds": 11.75,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 6,
@@ -1372,7 +1373,7 @@
       "verified_findings": 2,
       "requests": 11,
       "tokens": 29216,
-      "seconds": 21.98,
+      "seconds": 24.26,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 6,
@@ -1400,7 +1401,7 @@
       "verified_findings": 0,
       "requests": 10,
       "tokens": 13731,
-      "seconds": 7.21,
+      "seconds": 7.41,
       "pages_audited": 2,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,

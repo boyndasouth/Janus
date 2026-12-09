@@ -1,0 +1,12 @@
+{
+  "key": "71cb00c9fe039ea9919e74ee4d17f8a5e2422a0f79bc6119953467ee9074d832",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\n  \"violations\": [\n    {\n      \"claim\": \"summary[3]: The fixes removed all violations: button‑name count 1→0 and colour‑contrast count 1→0.\",\n      \"rule\": \"overclaim\",\n      \"explanation\": \"Automated tools cannot establish that all violations have been removed, only that specific automated checks passed.\"\n    },\n    {\n      \"claim\": \"next[1]: Run another automated scan on the production URL to confirm the score remains at 100.\",\n      \"rule\": \"overclaim\",\n      \"explanation\": \"Suggests that a score of 100 means the page is fully accessible or free of issues, which automated scores do not guarantee.\"\n    }\n  ]\n}",
+  "prompt_tokens": 969,
+  "completion_tokens": 164,
+  "recorded_at": "2026-12-09T07:03:55.423490Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/12-consent-banner.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 2; need a person: 0; not attempted: 0\nAutomated-check score as found: 69. With the verified fixes applied: 100.\n\nReport claims to review (id: text (re"
+}

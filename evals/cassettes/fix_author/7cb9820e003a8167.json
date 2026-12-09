@@ -1,0 +1,12 @@
+{
+  "key": "7cb9820e003a81674fbc4ef33653cdd1c42f8aa64cd585965c55444836ea2107",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"fixes\":[{\"cluster_id\":\"c1\",\"patch_type\":\"attr\",\"rationale\":\"Add an accessible name so the button can be identified by screen readers.\",\"attr_edits\":[{\"page_index\":0,\"selector\":\"#cookie-close\",\"set\":{\"aria-label\":\"Close\"}}]},{\"cluster_id\":\"c2\",\"patch_type\":\"css\",\"rationale\":\"Increase link colour contrast against the background.\",\"css\":\"#cookie-more { color: #000000; }\"}],\"cannot_fix\":[]}",
+  "prompt_tokens": 2510,
+  "completion_tokens": 453,
+  "recorded_at": "2026-12-09T07:03:19.201354Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c1] Missing Button Names\nWCAG 4.1.2 | impact critical | kinds: button-name\nAllowed patch_type: html, attr\nRoot cause:"
+}
