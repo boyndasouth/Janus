@@ -34,7 +34,7 @@ def test_plan_records_why_each_finding_is_not_targeted() -> None:
             ev("kb:p0:0", "keyboard", "focus_trap", ["#dlg"]),
             ev("axe:p0:image-alt", "axe", "image-alt", ["#no-alt"]),
             ev("aria:p0:1", "aria", "unnamed_form_control", []),
-            ev("aria:p0:2", "aria", "duplicate_landmark_unlabeled", []),
+            ev("aria:p0:2", "aria", "aria_misuse", []),
             ev("axe:p2:label", "axe", "label", ["#z"], page=2),
         ]
     }
@@ -138,6 +138,18 @@ def test_a_covered_duplicate_takes_the_outcome_of_the_axe_finding() -> None:
     assert got["axe:p0:label"][0] == "verified"
     assert got["aria:p0:1"][0] == "verified"
     assert "same problem as the axe label, select-name finding" in got["aria:p0:1"][1]
+
+
+def test_unnamed_duplicate_landmarks_are_covered_by_axe_landmark_unique() -> None:
+    """Fixture 20: the accessibility tree reports two unnamed navigation landmarks with no
+    selector; axe's landmark-unique reports the same per element."""
+    items = {
+        "axe:p0:landmark-unique": ev("axe:p0:landmark-unique", "axe", "landmark-unique", ["#nav"]),
+        "aria:p0:2": ev("aria:p0:2", "aria", "duplicate_landmark_unlabeled", []),
+    }
+    got = _by_id(_settled(items, _verified("axe:p0:landmark-unique"), status="verified"))
+    assert got["aria:p0:2"][0] == "verified"
+    assert "same problem as the axe landmark-unique finding" in got["aria:p0:2"][1]
 
 
 def test_open_findings_stay_open_and_a_failed_reaudit_withdraws_verified() -> None:
