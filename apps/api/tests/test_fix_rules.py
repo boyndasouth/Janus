@@ -215,6 +215,36 @@ def test_wrong_page_is_not_shown() -> None:
     assert "was not shown" in errors_for(out, ctx)
 
 
+CONTENT = '<div class="content wide"><h1>City services</h1></div>'
+
+
+def test_simple_selector_naming_one_shown_element_maps_to_it() -> None:
+    # fixture 05: axe reports the bare `div`, the model writes `div.content`
+    ctx = context(snap("div", CONTENT))
+    out = fix(
+        "html", **html("div.content", '<main class="content wide"><h1>City services</h1></main>')
+    )
+    assert validate_output(out, ctx) == []
+    assert out.fixes[0].html_edits[0].selector == "div"
+    assert validate_output(fix("attr", **attr(".wide.content", set={"lang": "en"})), ctx) == []
+
+
+@pytest.mark.parametrize(
+    "selector",
+    ["div.other", "section.content", "#content", "main > div.content", "div.content:hover"],
+)
+def test_selector_that_does_not_name_the_shown_element_is_not_mapped(selector: str) -> None:
+    ctx = context(snap("div", CONTENT))
+    out = fix("attr", **attr(selector, set={"lang": "en"}))
+    assert "was not shown" in errors_for(out, ctx)
+
+
+def test_selector_naming_two_shown_elements_is_not_mapped() -> None:
+    ctx = context(snap("#a", '<p id="a" class="x">A</p>'), snap("#b", '<p id="b" class="x">B</p>'))
+    assert "was not shown" in errors_for(fix("attr", **attr("p.x", set={"lang": "en"})), ctx)
+    assert validate_output(fix("attr", **attr("p#b", set={"lang": "en"})), ctx) == []
+
+
 def test_ambiguous_selector_and_incomplete_element() -> None:
     ctx = context(snap("button", "", matches=2), snap("html", '<html lang="en">', complete=False))
     assert "matches 2 elements" in errors_for(
