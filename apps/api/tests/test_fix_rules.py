@@ -510,7 +510,7 @@ def test_plan_routes_unfixable_without_ai() -> None:
             ev("axe:p0:image-alt", "axe", "image-alt", ["#no-alt"]),
             ev("axe:p0:blink", "axe", "blink", ["blink"]),
             ev("aria:p0:0", "aria", "no_main_landmark", []),
-            ev("aria:p0:1", "aria", "duplicate_landmark_unlabeled", []),
+            ev("aria:p0:1", "aria", "aria_misuse", []),
         ]
     }
     trap = plan_cluster(cluster(ids=("kb:p0:0",)), items, alt_values={}, max_pages=2)

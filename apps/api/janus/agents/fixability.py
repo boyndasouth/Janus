@@ -172,6 +172,7 @@ COVERED_BY_AXE: dict[str, str] = {
     "skipped_heading_level": "heading-order",
     "no_main_landmark": "landmark-one-main",
     "missing_h1": "page-has-heading-one",
+    "duplicate_landmark_unlabeled": "landmark-unique",
 }
 
 

@@ -1,0 +1,12 @@
+{
+  "key": "2386a3db2d33757ec048b8f8d5877977fc3bbfed3f516860de35ae087643695f",
+  "agent": "honesty_critic",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"violations\": []}",
+  "prompt_tokens": 1310,
+  "completion_tokens": 5,
+  "recorded_at": "2026-12-09T01:54:12.718958Z",
+  "request_preview": "Scan facts (computed by code):\nPages audited (1): <origin>/20-frames-landmarks.html\nIssues found: 7; selected for fixing: 7; fix verified in a browser: 2; need a person: 5; not attempted: 0\nAutomated-check score as found: 63. With the verified fixes applied: 72.\n\nReport claims to review (id: text (r"
+}
