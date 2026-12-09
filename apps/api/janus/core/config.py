@@ -136,6 +136,8 @@ class Settings(BaseSettings):
     """Longest visible text next to a form control offered as a label source."""
     fix_max_diff_chars: int = 600
     fix_max_css_chars: int = 800
+    fix_max_style_rules: int = 4
+    """Page rules (setting colour / outline / shadow) shown per element a CSS fix may change."""
     fix_feedback_chars: int = 600
     """Cap on the rejection reason fed back to the Fix Author."""
     fix_round_reserve_s: float = 45.0

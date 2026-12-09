@@ -54,6 +54,29 @@ async def test_long_element_is_opening_tag_only(
     assert dialog.outer_html.endswith(">") and "<h2" not in dialog.outer_html
 
 
+async def test_style_rules_list_a_page_rule_that_beats_the_own_selector(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    url = f"{fixture_base_url}/12-consent-banner.html"
+    async with open_page(url, browser=browser, settings=tool_settings) as session:
+        [link] = await element_snapshots(session.page, 0, ["#cookie-more"], settings=tool_settings)
+    # `#onetrust-banner-sdk .more` (id + class) beats `#cookie-more`; `a { color }` does not
+    assert [(r.selector, r.declarations) for r in link.style_rules] == [
+        ("#onetrust-banner-sdk .more", "color: rgb(176, 176, 176)")
+    ]
+
+
+async def test_style_rules_skip_the_own_selector_and_weaker_rules(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    url = f"{fixture_base_url}/02-contrast.html"
+    async with open_page(url, browser=browser, settings=tool_settings) as session:
+        snaps = await element_snapshots(
+            session.page, 0, ["#low-contrast-text", "#footer-link"], settings=tool_settings
+        )
+    assert [s.style_rules for s in snaps] == [[], []]
+
+
 async def test_no_selectors(
     browser: Browser, fixture_base_url: str, tool_settings: Settings
 ) -> None:

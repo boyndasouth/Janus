@@ -4,7 +4,8 @@
 retry-once with the error text in the prompt. The rules:
 
 - target only (page, selector) pairs the model was shown, and only patch types allowed for the
-  issue kinds; an html edit only replaces an element it saw in full
+  issue kinds; an html edit only replaces an element it saw in full (a simple selector such as
+  `div.content` that names exactly one shown element is mapped to that element's selector)
 - an html edit is exactly one element (labels: wrap the input, or use aria-labelledby)
 - never hide a problem: no added aria-hidden, role=presentation/none, hidden, inert,
   tabindex=-1 on controls, hiding CSS; no removed images or controls
@@ -397,13 +398,22 @@ def _check_css(css: str, ctx: ClusterFixContext, max_css: int) -> list[str]:
         return [f"CSS too long ({len(css)} characters, max {max_css}); make a minimal change"]
     rules, errors = css_rules(css)
     shown = {selector for (_, selector) in ctx.snapshots}
+    # the page rules that set an element's styles, which a fix may change instead
+    page_rules = {
+        part.strip()
+        for snap in ctx.snapshots.values()
+        for rule in snap.style_rules
+        for part in rule.selector.split(",")
+    }
+    shown |= {_PSEUDO_TAIL.sub("", r).strip() for r in page_rules}
     for selectors, declarations in rules:
         for selector in selectors:
             base = _PSEUDO_TAIL.sub("", selector).strip()
-            if base not in shown:
+            if selector not in page_rules and base not in shown:
                 errors.append(
                     f"CSS selector {selector!r} must target a selector you were shown "
                     "(optionally with a pseudo-class such as :focus-visible)"
+                    + (" or a page rule listed for it" if page_rules else "")
                 )
         hidden = [name for name, rx in HIDING_CSS.items() if rx.search(declarations)]
         if hidden:
@@ -496,6 +506,55 @@ def _aria_label_has_text(draft: FixDraft, ctx: ClusterFixContext) -> list[str]:
     return errors
 
 
+_SIMPLE_SELECTOR = re.compile(r"^(?P<tag>[a-zA-Z][\w-]*)?(?P<rest>(?:[#.][\w-]+)*)$")
+
+
+def _selector_parts(selector: str) -> tuple[str | None, list[str], list[str]] | None:
+    """(tag, ids, classes) of a simple compound selector like `div.content`, else None."""
+    m = _SIMPLE_SELECTOR.match(selector.strip())
+    if m is None or not (m["tag"] or m["rest"]):
+        return None
+    parts = re.findall(r"([#.])([\w-]+)", m["rest"])
+    return (
+        m["tag"].lower() if m["tag"] else None,
+        [name for sign, name in parts if sign == "#"],
+        [name for sign, name in parts if sign == "."],
+    )
+
+
+def _names_element(selector: str, opening_html: str) -> bool:
+    parts = _selector_parts(selector)
+    elements = parse_fragment(opening_html).elements
+    if parts is None or not elements:
+        return False
+    tag, ids, classes = parts
+    el = elements[0]
+    return (
+        (tag is None or el.tag == tag)
+        and all(el.attrs.get("id") == i for i in ids)
+        and set(classes) <= set(el.attrs.get("class", "").split())
+    )
+
+
+def alias_selectors(draft: FixDraft, ctx: ClusterFixContext) -> None:
+    """Map an edit's selector to the shown one when it is a simple selector (tag, #id, .class)
+    that names exactly one element shown on that page, e.g. `div.content` for a `div` axe
+    reported. Models tend to "improve" a bare selector; the edit is applied at the shown
+    selector, which identifies the element the model saw."""
+    for edit in [*draft.html_edits, *draft.attr_edits]:
+        if (edit.page_index, edit.selector) in ctx.snapshots:
+            continue
+        named = [
+            selector
+            for (page, selector), snap in ctx.snapshots.items()
+            if page == edit.page_index
+            and snap.patchable
+            and _names_element(edit.selector, snap.outer_html)
+        ]
+        if len(named) == 1:
+            edit.selector = named[0]
+
+
 def split_errors(
     output: FixAuthorOutput, ctx: FixContext
 ) -> tuple[list[str], dict[str, list[str]]]:
@@ -512,6 +571,7 @@ def split_errors(
     for draft in output.fixes:
         cluster = ctx.clusters.get(draft.cluster_id)
         if cluster is not None:
+            alias_selectors(draft, cluster)
             errors = _check_draft(draft, cluster, ctx)
             if errors:
                 per_draft[draft.cluster_id] = [f"[{draft.cluster_id}] {e}" for e in errors]

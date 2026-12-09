@@ -1,0 +1,12 @@
+{
+  "key": "5e8219b319510e0536cb024f55b0cddb38e8c1273c2f578900492b45b4bbc0ae",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"cannot_fix\": [{\"cluster_id\": \"c4\", \"reason\": \"The html element can only be modified with attr edits, but adding a main landmark requires adding a <main> element which is an HTML structure change not possible via attribute edits alone.\"}]}",
+  "prompt_tokens": 2157,
+  "completion_tokens": 55,
+  "recorded_at": "2026-12-09T07:01:25.389966Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c4] Document should have one main landmark\nWCAG none (best practice) | impact moderate | kinds: landmark-one-main\nAll"
+}

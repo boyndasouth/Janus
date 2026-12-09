@@ -120,8 +120,21 @@ _APPLY_JS = (
         continue;
       }
       node = kids[0];
+      // targets inside the replaced element follow it to the same place in the replacement
+      // (the combined re-audit applies an outer fix before the fixes inside it)
+      const inside = (window[after] || window[before] || []).filter(
+        (m) => m && m !== el && el.contains(m));
       el.replaceWith(node);
       replaced.set(el, node);
+      for (const m of inside) {
+        let found = node;
+        const path = [];
+        for (let x = m; x !== el; x = x.parentElement) {
+          path.unshift([...x.parentElement.children].indexOf(x));
+        }
+        for (const i of path) found = found && found.children[i];
+        if (found && found.tagName === m.tagName) replaced.set(m, found);
+      }
     } else {
       for (const name of e.remove) el.removeAttribute(name);
       for (const [name, value] of Object.entries(e.set)) el.setAttribute(name, value);
@@ -830,6 +843,32 @@ class Reaudit:
     new: list[Found] = field(default_factory=list[Found])
 
 
+_DEPTHS_JS = """
+(key) => (window[key] || []).map((n) => {
+  if (!n) return null;
+  let depth = 0;
+  for (let x = n; x; x = x.parentElement) depth++;
+  return depth;
+})
+"""
+
+
+async def outer_first(
+    page: Page, fixes: list[FixOnPage], spans: list[list[int]]
+) -> list[FixOnPage]:
+    """Fixes ordered by the shallowest element they target, so a fix that replaces an element
+    is applied before the fixes inside it (which still find their targets in the
+    replacement). Fixes that don't overlap keep their order."""
+    depths = cast(list[int | None], await page.evaluate(_DEPTHS_JS, BEFORE))
+
+    def shallowest(n: int) -> int:
+        found = [d for i in spans[n] if i < len(depths) and (d := depths[i]) is not None]
+        return min(found, default=1 << 30)
+
+    order = sorted(range(len(fixes)), key=shallowest)
+    return [fixes[n] for n in order]
+
+
 async def reaudit_page(
     load: Callable[[], AbstractAsyncContextManager[PageSession]],
     fixes: list[FixOnPage],
@@ -856,7 +895,7 @@ async def reaudit_page(
         page = second.page
         await mark_targets(page, selectors, BEFORE)
         failed: dict[str, str] = {}
-        for fix in fixes:
+        for fix in await outer_first(page, fixes, spans):
             applied = await apply_patches(page, page_index, fix.edits, [fix.css] if fix.css else [])
             if applied.errors:
                 failed[fix.cluster_id] = (

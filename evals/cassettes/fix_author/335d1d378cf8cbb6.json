@@ -1,0 +1,12 @@
+{
+  "key": "335d1d378cf8cbb6214c9fc26c5e4eff1a92917f9a54fb0e25d92862053d073b",
+  "agent": "fix_author",
+  "family": "text",
+  "served_model": "gemini/gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "content": "{\"fixes\": [{\"cluster_id\": \"c2\", \"patch_type\": \"css\", \"rationale\": \"Increase the color contrast of the cookie details link to meet WCAG 1.4.3 minimum threshold by using a darker color matching the selector provided.\", \"css\": \"#onetrust-banner-sdk .more { color: rgb(34, 34, 34); }\"}], \"cannot_fix\": []}",
+  "prompt_tokens": 2300,
+  "completion_tokens": 94,
+  "recorded_at": "2026-12-09T07:03:30.809915Z",
+  "request_preview": "Write a fix for each issue below. Each issue lists the elements you may change (inside\n<page_data>), the patch types allowed for it, and the findings the fix must remove.\n\n### Issue [c2] Low Color Contrast\nWCAG 1.4.3 | impact serious | kinds: color-contrast\nAllowed patch_type: css\nRoot cause: Elemen"
+}

@@ -1,0 +1,12 @@
+{
+  "key": "3260aefe31cbe90453998622407fa5c9351026142191145df290f760b7199905",
+  "agent": "compliance_reporter",
+  "family": "text",
+  "served_model": "groq/openai/gpt-oss-120b",
+  "provider": "groq",
+  "content": "{\"executive_summary\":[{\"text\":\"The automated scan of 1 page reported 2 issues (c1, c2) with an initial score of 69.\",\"refs\":[\"scan\"]},{\"text\":\"Both issues were fixed and passed re‑testing in a browser, raising the automated score to 100.\",\"refs\":[\"c1\",\"c2\",\"c1-a1\",\"c2-a2\"]},{\"text\":\"No remaining issues require human review after the fixes were applied.\",\"refs\":[\"scan\"]},{\"text\":\"The fixes removed all violations: button‑name count 1→0 and colour‑contrast count 1→0.\",\"refs\":[\"c1\",\"c2\"]}],\"issue_explanations\":[{\"cluster_id\":\"c1\",\"plain_language\":\"Users who rely on assistive technology may not know what a button does because it has no accessible name, which can prevent them from completing the consent action.\",\"refs\":[\"axe:p0:button-name\",\"aria:p0:0\"]},{\"cluster_id\":\"c2\",\"plain_language\":\"Insufficient colour contrast makes text hard to read for users with low vision, potentially obscuring the consent information.\",\"refs\":[\"axe:p0:color-contrast\"]}],\"next_steps\":[{\"text\":\"Verify that the same button‑name and colour‑contrast fixes (c1-a1, c2-a2) are deployed to the live site.\",\"refs\":[\"c1-a1\",\"c2-a2\"]},{\"text\":\"Run another automated scan on the production URL to confirm the score remains at 100.\",\"refs\":[\"scan\"]},{\"text\":\"Perform manual accessibility testing (keyboard navigation, screen‑reader checks) to catch issues automated tools miss.\",\"refs\":[\"scan\"]},{\"text\":\"Document the button‑label and colour‑contrast changes in the design system for future reference.\",\"refs\":[\"c1\",\"c2\"]},{\"text\":\"Add regular automated audits to the CI pipeline to detect regressions early.\",\"refs\":[\"scan\"]}]}",
+  "prompt_tokens": 1202,
+  "completion_tokens": 1015,
+  "recorded_at": "2026-12-09T07:03:48.554520Z",
+  "request_preview": "Scan facts (computed by code; use these numbers exactly):\nPages audited (1): <origin>/12-consent-banner.html\nIssues found: 2; selected for fixing: 2; fix verified in a browser: 2; need a person: 0; not attempted: 0\nAutomated-check score as found: 69. With the verified fixes applied: 100.\n\nIssues (st"
+}

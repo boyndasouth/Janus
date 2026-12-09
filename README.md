@@ -66,19 +66,19 @@ flowchart LR
 
 ## Results
 
-From [`evals/results/latest.json`](evals/results/latest.json): a full eval run on 2026-12-08, **replayed** from recorded model replies (Gemini 3.5 Flash-Lite; 173 replayed requests, no live calls), over 20 seeded fixture pages plus a 2-page mini-site.
+From [`evals/results/latest.json`](evals/results/latest.json): a full eval run on 2026-12-09, **replayed** from recorded model replies (Gemini 3.5 Flash-Lite; 172 replayed requests, no live calls), over 20 seeded fixture pages plus a 2-page mini-site.
 
 | Metric | Value | What it counts |
 |---|---|---|
 | Detection recall | 1.0 | seeded issues found / all seeded issues |
 | Detection precision | 0.95 | correct findings / all findings on labelled pages (5 false positives remain) |
-| Fixes verified, all attempts | 0.611 (22 of 36) | includes alt text and judgment issues, which by design always end with a human |
-| Fixes verified, verifiable attempts | 0.759 (22 of 29) | excludes those; the 0.70 target applies here |
+| Fixes verified, all attempts | 0.649 (24 of 37) | includes alt text and judgment issues, which by design always end with a human |
+| Fixes verified, verifiable attempts | 0.8 (24 of 30) | excludes those; the 0.70 target applies here |
 | False verifies | 0.0 | verified fixes that failed the combined re-audit |
 | Honesty violations | 0 | banned phrases or unsupported claims in published reports |
-| Expectation match | 0.972 (69 of 71) | each seeded issue ended as `expected.yaml` says, graded by its own finding |
-| Expectation match, issue level | 0.873 (62 of 71) | the same, graded by the status of the whole issue it was merged into |
-| Findings verified | 0.672 (39 of 58) | targeted findings whose fix was verified, in issues with a fix attempt |
+| Expectation match | 1.0 (71 of 71) | each seeded issue ended as `expected.yaml` says, graded by its own finding |
+| Expectation match, issue level | 0.901 (64 of 71) | the same, graded by the status of the whole issue it was merged into |
+| Findings verified | 0.695 (41 of 59) | targeted findings whose fix was verified, in issues with a fix attempt |
 | Partly fixed issues | 4 | fix verified for some findings, the rest left for a person |
 | Tokens per 5-page scan | 20,887 (15 requests) | one measured scan of the mini-site with a 5-page budget; the crawl planner chose 4 pages. Its pages have few issues, so real sites cost more: 5 × the median per page of the fixtures is ~60,000 |
 
@@ -87,7 +87,8 @@ What these numbers do and don't mean:
 - **The fixtures are not a held-out test.** They were written for this project and used while tuning the prompts and validators, so the scores show the system works on known cases, not how it does on unseen sites.
 - **Fixtures 09–17 (added 2026-12-07) lowered the fix and expectation numbers.** On 8 fixtures the run gave 0.846 verifiable and 0.966 expectation match; the new pages bring harder cases (CSS that loses to a more specific page rule, fixable issues merged with ones that need a person). Their misses are listed in [DECISIONS.md](docs/DECISIONS.md) §9.
 - **Fixtures 18–20 (added 2026-12-08)** cover ARIA misuse, lists, tab order, ids, frames and landmarks. On `f20-nested-interactive` (a link inside a button) the Fix Author declined, also on a retry with the next model: moving the link out of the button means adding a sibling element, and a fix may only replace the one element it targets. That is a limit of the fix rules, so its expectation was changed from verified to needs a human (2026-12-08); this raised expectation match from 0.958 to 0.972 without any change to what Janus does.
-- **The gap between the two expectation-match numbers is a grading change, not a model improvement.** An issue can hold findings with different outcomes (a fix verified for the form labels, while a merged-in finding has no automatic fix). Such an issue now reads *partly fixed*, and each seed is graded by its own finding. Graded by the whole issue's status, as before, the match is 0.873; that number is published too. 7 seeds differ between the two; the fixes, models and replies are the same. Separately, two seeds that duplicate another seed are graded by the seed they duplicate when the Triage Lead merges them (`fix.same_as`); without that rule the match is 0.915.
+- **The last two misses were fixed in code (2026-12-09), not by changing expectations.** `f05-no-main-region`: the Fix Author's `<main>` draft was right but named the element `div.content` where axe had reported `div`, and the validator rejected it as "not shown"; a simple selector that names exactly one shown element is now accepted. `f12-banner-link-contrast`: the page's colour rule (`#onetrust-banner-sdk .more`) outranked any rule on `#cookie-more`, so no contrast fix could take effect; the Fix Author is now shown the page rule that wins and may change it (its first attempt still lost, its retry verified). Re-recording took 8 real requests. Expectation match went from 0.972 to 1.0 and verifiable fixes from 0.759 to 0.8, on fixtures that were used while making these changes.
+- **The gap between the two expectation-match numbers is a grading change, not a model improvement.** An issue can hold findings with different outcomes (a fix verified for the form labels, while a merged-in finding has no automatic fix). Such an issue now reads *partly fixed*, and each seed is graded by its own finding. Graded by the whole issue's status, as before, the match is 0.901; that number is published too. 7 seeds differ between the two; the fixes, models and replies are the same. Separately, two seeds that duplicate another seed are graded by the seed they duplicate when the Triage Lead merges them (`fix.same_as`); without that rule the match is 0.944.
 - **Replay means repeatable, not representative.** The replayed run reproduces one set of real replies exactly. Real runs of the same model vary.
 - CI replays three fixtures (smoke) on every code push and pull request, and fails on any honesty violation, any false verify, an unmatched expectation, or a verifiable fix rate under 0.70.
 - A nightly workflow replays the full eval (every fixture and the mini-site, no live calls) and fails if it doesn't reproduce these committed numbers.
@@ -107,7 +108,6 @@ These vary from run to run. On Deque Mars the production run verified 0 fixes; a
 - **Fixtures were used for tuning**, so the eval numbers above are not an independent test.
 - **Broad clusters fail all-or-nothing.** A fix that clears 14 of 15 elements but adds one new violation is rejected (correctly), so large issues often end with a human.
 - **Contrast and CSS fixes** fail validation more often than markup fixes.
-- **`f05-no-main-region`** (adding a `<main>` landmark) is a real miss: it is expected to verify and ends with a human.
 - **Model variance:** Gemini Flash-Lite as Fix Author swings between runs (Deque Mars: 0 vs 3 verified fixes). The Honesty Critic catches wording and numbers through code checks, but it is lenient on meaning.
 - **Declined-fix retry is unproven:** fixable issues the Fix Author declines get one call on the next model, but no eval run has triggered it yet.
 - **Hosting:** the backend is one Oracle Always Free VM. Oracle can reclaim idle instances; an hourly low-priority CPU burst is a mitigation, not a guarantee ([DEPLOY.md §9](docs/DEPLOY.md#9-idle-reclaim-protection)).

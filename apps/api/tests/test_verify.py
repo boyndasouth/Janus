@@ -482,3 +482,43 @@ async def test_combined_reaudit(
     assert result.after.keyboard is not None  # the re-audit runs every check
     alone = await reaudit_page(load, [good], page_index=0, settings=tool_settings)
     assert alone.failed == {} and alone.new == []
+
+
+async def test_combined_reaudit_applies_an_outer_fix_before_the_fix_inside_it(
+    browser: Browser, fixture_base_url: str, tool_settings: Settings
+) -> None:
+    """Fixture 05: the <main> fix replaces the content div with a copy that still holds the
+    old <h4>; the heading fix inside it must be applied after it, not undone by it."""
+    from janus.tools.browser import open_page
+    from janus.tools.verify import FixOnPage, reaudit_page
+
+    def load() -> Any:
+        return open_page(
+            f"{fixture_base_url}/05-structure.html", browser=browser, settings=tool_settings
+        )
+
+    main = (
+        '<main class="content"><h1>City services</h1><h4 id="skipped">Trash pickup</h4>'
+        '<p>Pickup schedules changed this month. To see the new schedule, <a id="cta-1" '
+        'href="#trash">click here</a>.</p><p>Permit applications are open. <a id="cta-2" '
+        'href="#permits">Click here</a> to apply.</p><p>Report a pothole: <a id="cta-3" '
+        'href="#potholes">click here</a>.</p><h2>Parks</h2><h3>Opening hours</h3><p>Parks '
+        'open at dawn. See the <a id="good-link" href="#parks">park opening hours</a>.</p>'
+        "</main>"
+    )
+    heading = FixOnPage(
+        cluster_id="c3",
+        edits=[html_edit("#skipped", "", '<h2 id="skipped">Trash pickup</h2>')],
+        css=None,
+        checks={"axe:heading-order"},
+        selectors=["#skipped"],
+    )
+    region = FixOnPage(
+        cluster_id="c5",
+        edits=[html_edit("div", "", main)],
+        css=None,
+        checks={"axe:region"},
+        selectors=["div"],
+    )
+    result = await reaudit_page(load, [heading, region], page_index=0, settings=tool_settings)
+    assert result.failed == {}, result.failed

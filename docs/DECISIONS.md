@@ -1270,6 +1270,47 @@ worker, Chromium (~1 GB per scan) and Redis.
   Expectation match 0.958 → 0.972 (69 of 71), issue level 0.859 → 0.873, without `same_as`
   0.901 → 0.915. Remaining misses: f05 region, f12 banner contrast.
 
+### The last two misses, fixed in the fix rules _(2026-12-09)_
+A free diagnosis (replaying the recorded runs) showed both misses came from Janus's own rules,
+not from bad drafts.
+- **f05 `<main>` region: a validator rule that was too literal.** axe reported the content
+  container as bare `div` (the only one on the page). The Fix Author's draft, turning it into
+  `<main class="content">` (6 changed characters), named it `div.content`, and the
+  shown-selectors-only rule rejected it twice. `alias_selectors` now maps a simple compound
+  selector (tag, `#id`, `.class`) to the shown selector when it names exactly one shown element
+  on that page (checked against the element's opening tag); anything else is still rejected.
+  The edit is applied at the shown selector, which identifies the element the model saw.
+- **Overlapping fixes in the combined re-audit.** With f05's fix applied, the re-audit
+  downgraded the heading fix: the `<main>` draft copies the old `<h4>`, and fixes were applied
+  in list order, so it undid the h4 → h2 change. `outer_first` now applies fixes by the depth of
+  their shallowest target, and marked targets inside a replaced element follow it to the same
+  place in the replacement. Fixes that don't overlap give the same result as before.
+- **f12 banner contrast: CSS fixes were unable to win.** The page's rule
+  `#onetrust-banner-sdk .more` (id + class) outranks any rule on the shown `#cookie-more` (id),
+  and the validator only allowed shown selectors, so all three attempts changed nothing; the
+  feedback ("still fails 1 → 1") didn't say why. Element snapshots now carry `style_rules`: for
+  each colour / outline / shadow style, the page rule that wins on the element (by
+  `!important`, specificity, then order; `:focus`/`:hover` rules count), listed only when it
+  outranks the element's own selector, at most `FIX_MAX_STYLE_RULES` (4). The Fix Author sees
+  them only for issues that allow CSS fixes, and the validator accepts their selectors. Changing
+  the page's own rule is the source-level fix a developer would make. Alternatives rejected:
+  allowing `!important` everywhere (hides the cause and is a code smell) and feeding back only a
+  better rejection reason (costs an attempt every time). Listing every matching rule was tried
+  first and narrowed: broad rules like `a { color }` would invite restyling every link.
+- **Prompt churn kept small:** the new line, and the validator's extra wording, appear only
+  when a winning page rule exists, so only fixtures 05 and 12 changed keys.
+- **Cost:** 8 real requests (05: 3; 12: 5, whose first attempt still targeted `#cookie-more`;
+  the retry changed the page rule and verified). 9 unused cassettes pruned after a logged full
+  replay. **Eval:** expectation match 0.972 → 1.0 (71 of 71), issue level 0.873 → 0.901,
+  without `same_as` 0.915 → 0.944; fixes verified 0.611 → 0.649 (24 of 37), verifiable
+  0.759 → 0.8 (24 of 30); findings verified 0.695; precision, recall, false verifies and
+  honesty unchanged. These fixtures were used while making the change, so this is not a
+  held-out result.
+- **Left as they are:** the 01 help button (`aria-label="Help ?"`: axe needs a person to judge a
+  symbol-only label), the 20 iframe focus outline (Chromium draws no focus style on iframes;
+  not a graded seed), and items that need a person by design (judgments, `<head>` fixes, the
+  07 traps).
+
 ## 10. Frontend
 
 - **Decision:** Next.js 16 (App Router) in the compose `web` service, types generated from
