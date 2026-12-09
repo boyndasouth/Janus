@@ -30,6 +30,12 @@ describe("describeEvent", () => {
     );
   });
 
+  it("says when a re-scan reuses the earlier scan's pages", () => {
+    const sample = SAMPLES["crawl.planned"];
+    const again = { ...sample, payload: { ...sample.payload, origin: "previous_scan" } } as ScanEvent;
+    expect(describeEvent(again)?.text).toBe("Re-scan: auditing the same 2 pages as the earlier scan: site.test, /contact.");
+  });
+
   it("says when the keyboard walk stopped at its time limit", () => {
     const sample = SAMPLES["tool.finished"];
     const early = { ...sample, payload: { ...sample.payload, ended_by: "time_limit" } } as ScanEvent;

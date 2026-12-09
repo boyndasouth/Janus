@@ -97,7 +97,9 @@ export function describeEvent(event: ScanEvent, titles: Titles = {}): Line | nul
         text: `${who}: ${TOOL_LABELS[event.payload.tool] ?? event.payload.tool} failed on ${pageLabel(event.payload.page)}. ${event.payload.message}`,
       };
     case "crawl.planned":
-      return { kind: "info", text: `${who} chose ${plural(event.payload.pages.length, "page")}: ${event.payload.pages.map(pageLabel).join(", ")}.` };
+      return event.payload.origin === "previous_scan"
+        ? { kind: "info", text: `Re-scan: auditing the same ${plural(event.payload.pages.length, "page")} as the earlier scan: ${event.payload.pages.map(pageLabel).join(", ")}.` }
+        : { kind: "info", text: `${who} chose ${plural(event.payload.pages.length, "page")}: ${event.payload.pages.map(pageLabel).join(", ")}.` };
     case "page.not_audited":
       return { kind: "human", text: `${pageLabel(event.payload.page)} was not audited. ${event.payload.message}` };
     case "page.detected":

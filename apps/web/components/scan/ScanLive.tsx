@@ -18,6 +18,7 @@ import { AgentList } from "./AgentList";
 import { CopyLink } from "./CopyLink";
 import { LiveRegion } from "./LiveRegion";
 import { QueueBanner } from "./QueueBanner";
+import { RescanActions } from "./RescanActions";
 import { ScoreCard } from "./ScoreCard";
 import { Timeline } from "./Timeline";
 
@@ -47,9 +48,12 @@ function host(url: string): string {
 export function ScanLive({
   scanId,
   slug: givenSlug,
+  earlierSlug = null,
 }: {
   scanId: string;
   slug: string | null;
+  /** A re-scan opened from the earlier scan's page: that scan's share code, for the compare link. */
+  earlierSlug?: string | null;
 }) {
   const [summary, setSummary] = useState<ScanSummary | null>(null);
   const [clusters, setClusters] = useState<Cluster[] | null>(null);
@@ -216,6 +220,8 @@ export function ScanLive({
           <ScoreCard before={scoreBefore} after={scoreAfter} counts={fixCounts(live)} finished={finished} />
         </div>
       </div>
+
+      {summary && finished && <RescanActions summary={summary} slug={slug} earlierSlug={earlierSlug} />}
 
       {summary && slug && summary.status !== "queued" && (
         <LiveResults scanId={scanId} slug={slug} clusters={clusters} final={finished} onExpired={() => void load()} />
