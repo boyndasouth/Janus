@@ -1,23 +1,27 @@
 """Scan creation and reads (SPEC §8).
 
 POST order: auth → SSRF validation (the worker validates again before crawling) → page budget
-→ 24 h cache (a hit is free) → rate limit → queue depth → insert + enqueue. Anything after the
-rate-limit check that fails refunds the request's rate-limit entry.
+→ re-scan checks, or the 24 h cache (a hit is free) → rate limit → queue depth → insert +
+enqueue. Anything after the rate-limit check that fails refunds the request's rate-limit entry.
+
+A re-scan (`rescan_of`) repeats a finished scan of the same URL the caller can read: it skips
+the cache (the point is a fresh look) but not the rate limit, and audits the same pages again.
 """
 
 from __future__ import annotations
 
 import logging
 import uuid
-from typing import Any, cast
+from typing import Annotated, Any, cast
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 
+from janus.compare import FindingRow, PageRow, compare_scans
 from janus.core import repo
 from janus.core.auth import AuthUser
 from janus.core.config import Settings
 from janus.core.db import create_scan
-from janus.core.errors import ApiError, error_responses, unavailable
+from janus.core.errors import ApiError, error_responses, not_found, unavailable
 from janus.core.queue import JOB_NAME
 from janus.core.ratelimit import (
     RateLimiter,
@@ -30,6 +34,7 @@ from janus.core.ssrf import validate_url
 from janus.core.storage import StorageError
 from janus.models.api import (
     ClusterOut,
+    CompareResponse,
     FindingOut,
     IssuesResponse,
     ProposalOut,
@@ -40,8 +45,9 @@ from janus.models.api import (
     VerificationOut,
 )
 from janus.models.report import Report
-from janus.routes.access import ReadableScan, summarize
+from janus.routes.access import ReadableScan, can_read, summarize
 from janus.routes.deps import OptionalUser, PoolDep, ResourcesDep
+from janus.tools.crawl import normalize_url
 
 router = APIRouter(prefix="/api/scans", tags=["scans"])
 log = logging.getLogger(__name__)
@@ -83,15 +89,20 @@ async def create_scan_route(
 ) -> ScanCreated:
     settings = resources.settings
     validated = await validate_url(body.url.strip(), settings=settings, resolver=resources.resolver)
-    pages = page_budget(settings, user, body.pages)
     user_id = user.id if user is not None and not user.is_anonymous else None
+    earlier = await _rescan_target(pool, body, user, validated.url)
+    pages = page_budget(settings, user, body.pages or (earlier["page_budget"] if earlier else None))
 
-    cached = await repo.find_cached_scan(
-        pool,
-        normalized_url=validated.url,
-        hours=settings.scan_cache_hours,
-        min_pages=pages,
-        user_id=user_id,
+    cached = (
+        None
+        if earlier is not None
+        else await repo.find_cached_scan(
+            pool,
+            normalized_url=validated.url,
+            hours=settings.scan_cache_hours,
+            min_pages=pages,
+            user_id=user_id,
+        )
     )
     if cached is not None:
         response.status_code = 200
@@ -141,6 +152,7 @@ async def create_scan_route(
             page_budget=pages,
             user_id=user_id,
             status="queued",
+            rescan_of=earlier["id"] if earlier else None,
         )
     except BaseException:
         await limiter.refund(ticket)
@@ -164,6 +176,27 @@ async def create_scan_route(
         queue_position=summary.queue_position if summary else None,
         estimated_start_seconds=summary.estimated_start_seconds if summary else None,
     )
+
+
+FINISHED = ("completed", "partial")
+
+
+async def _rescan_target(
+    pool: Any, body: ScanCreate, user: AuthUser | None, url: str
+) -> dict[str, Any] | None:
+    """The scan a re-scan repeats: readable by the caller, finished, and of the same URL."""
+    if body.rescan_of is None:
+        return None
+    row = await repo.get_scan(pool, str(body.rescan_of))
+    if row is None or not can_read(row, user, body.rescan_slug):
+        raise not_found("Scan to repeat")
+    if row["status"] not in FINISHED:
+        raise ApiError(422, "rescan_not_finished", "Only a finished scan can be scanned again.")
+    if row["normalized_url"] != url:
+        raise ApiError(
+            422, "rescan_different_site", "A re-scan must use the same URL as the scan it repeats."
+        )
+    return row
 
 
 @router.get("/{scan_id}", response_model=ScanSummary, responses=error_responses(401, 404, 422, 503))
@@ -265,4 +298,74 @@ async def get_report_route(scan: ReadableScan, pool: PoolDep) -> ReportResponse:
         raise ApiError(404, "report_not_ready", "The report is not ready yet.")
     return ReportResponse(
         report=Report.model_validate(row["body"]), critic_passes=row["critic_passes"]
+    )
+
+
+@router.get(
+    "/{scan_id}/compare",
+    response_model=CompareResponse,
+    responses=error_responses(401, 404, 422, 503),
+)
+async def compare_route(
+    scan: ReadableScan,
+    pool: PoolDep,
+    resources: ResourcesDep,
+    user: OptionalUser,
+    other: Annotated[uuid.UUID, Query(alias="with", description="The scan to compare with")],
+    with_slug: Annotated[
+        str | None, Query(max_length=64, description="Share slug of the other scan")
+    ] = None,
+) -> CompareResponse:
+    """Compare two finished scans of the same site (in either order: the older is `earlier`).
+    Matching is by code, with no AI calls."""
+    row = await repo.get_scan(pool, str(other))
+    if row is None or not can_read(row, user, with_slug):
+        raise not_found("Scan to compare with")
+    if row["id"] == scan["id"]:
+        raise ApiError(422, "compare_same_scan", "Choose a different scan to compare with.")
+    if row["normalized_url"] != scan["normalized_url"]:
+        raise ApiError(422, "compare_different_site", "Only scans of the same URL can be compared.")
+    if row["status"] not in FINISHED or scan["status"] not in FINISHED:
+        raise ApiError(422, "scan_not_finished", "Both scans must be finished to compare them.")
+    if not (row["findings_recorded"] and scan["findings_recorded"]):
+        raise ApiError(
+            422,
+            "scan_predates_comparison",
+            "One of these scans was made before findings were stored for comparison. "
+            "Scan the site again to compare.",
+        )
+    earlier, later = sorted([scan, row], key=lambda r: r["created_at"])
+
+    async def load(s: dict[str, Any]) -> tuple[list[PageRow], list[FindingRow]]:
+        pages = [
+            PageRow(url=normalize_url(p["url"]) or p["url"], status=p["status"])
+            for p in await repo.scan_pages(pool, s["id"])
+        ]
+        findings = [
+            FindingRow(
+                evidence_id=f["evidence_id"],
+                page_url=f["page_url"],
+                source=f["source"],
+                kind=f["kind"],
+                confidence=f["confidence"],
+                wcag_sc=list(f["wcag_sc"] or []),
+                impact=f["impact"],
+                selectors=[str(x) for x in cast(list[Any], f["selectors"] or [])],
+                instances=f["instances"],
+            )
+            for f in await repo.scan_findings(pool, s["id"])
+        ]
+        return pages, findings
+
+    pages_a, findings_a = await load(earlier)
+    pages_b, findings_b = await load(later)
+    result = compare_scans(pages_a, pages_b, findings_a, findings_b)
+    settings = resources.settings
+    return CompareResponse(
+        earlier=await summarize(pool, earlier, settings),
+        later=await summarize(pool, later, settings),
+        pages_compared=result.pages_compared,
+        pages_not_compared=result.pages_not_compared,
+        checked=result.checked,
+        may_differ=result.may_differ,
     )

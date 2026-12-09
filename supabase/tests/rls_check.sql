@@ -25,6 +25,10 @@ insert into public.fix_proposals (cluster_id, ref, attempt, patch_type)
 insert into public.verifications (proposal_id, status, violations_before, violations_after)
   select id, 'verified', 2, 0 from public.fix_proposals;
 
+-- Re-scan comparison rows (0004): one finding per scan.
+insert into public.findings (scan_id, evidence_id, page_index, page_url, source, kind, confidence)
+  select id, 'axe:p0:label', 0, start_url, 'axe', 'label', 'violation' from public.scans;
+
 do $$
 declare n int;
 begin
@@ -44,6 +48,8 @@ begin
   if n <> 1 then raise exception 'user A sees % clusters, expected 1', n; end if;
   select count(*) into n from public.verifications;
   if n <> 1 then raise exception 'user A sees % verifications, expected 1', n; end if;
+  select count(*) into n from public.findings;
+  if n <> 1 then raise exception 'user A sees % findings, expected 1', n; end if;
   reset role;
 
   -- anon sees nothing directly (share links go through the API)
@@ -51,6 +57,8 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
   select count(*) into n from public.scans;
   if n <> 0 then raise exception 'anon sees % scans, expected 0', n; end if;
+  select count(*) into n from public.findings;
+  if n <> 0 then raise exception 'anon sees % findings, expected 0', n; end if;
   reset role;
 
   -- constraint checks
@@ -78,6 +86,21 @@ begin
     raise exception 'second verification for one proposal accepted';
   exception when unique_violation then null;
   end;
+  begin
+    insert into public.findings (scan_id, evidence_id, page_index, page_url, source, kind,
+                                 confidence)
+      values ('10000000-0000-0000-0000-000000000001', 'axe:p0:label', 0, 'https://a.test/',
+              'axe', 'label', 'violation');
+    raise exception 'duplicate finding evidence_id accepted';
+  exception when unique_violation then null;
+  end;
+  -- deleting the scan a re-scan repeats keeps the re-scan
+  update public.scans set rescan_of = '10000000-0000-0000-0000-000000000003'
+   where id = '10000000-0000-0000-0000-000000000001';
+  delete from public.scans where id = '10000000-0000-0000-0000-000000000003';
+  select count(*) into n from public.scans
+   where id = '10000000-0000-0000-0000-000000000001' and rescan_of is null;
+  if n <> 1 then raise exception 're-scan lost or still points at a deleted scan'; end if;
 end $$;
 
 \echo RLS_CHECK_OK

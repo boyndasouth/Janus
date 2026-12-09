@@ -13,7 +13,8 @@ from typing import Any
 SCAN_COLUMNS = """
     s.id::text as id, s.user_id::text as user_id, s.start_url, s.normalized_url, s.status,
     s.page_budget, s.score_before, s.score_after, s.tokens_used, s.error, s.is_example,
-    s.share_slug, s.created_at, s.started_at, s.finished_at
+    s.share_slug, s.created_at, s.started_at, s.finished_at, s.rescan_of::text as rescan_of,
+    s.findings_recorded
 """
 ACTIVE_STATUSES = ("queued", "running")
 REUSABLE_STATUSES = ("queued", "running", "completed", "partial")
@@ -211,6 +212,32 @@ async def scan_issues(pool: Any, scan_id: str) -> list[dict[str, Any]]:
         row["selectors"] = _json(row["selectors"])
         row["detail"] = _json(row["detail"])
         row["fixes"] = by_cluster.get(row["id"], [])
+        out.append(row)
+    return out
+
+
+async def scan_pages(pool: Any, scan_id: str) -> list[dict[str, Any]]:
+    rows = await pool.fetch(
+        "select url, status from public.pages where scan_id = $1::uuid order by page_index",
+        scan_id,
+    )
+    return [_dict(r) for r in rows]
+
+
+async def scan_findings(pool: Any, scan_id: str) -> list[dict[str, Any]]:
+    rows = await pool.fetch(
+        """
+        select evidence_id, page_url, source, kind, confidence, wcag_sc, impact, selectors,
+               instances
+          from public.findings where scan_id = $1::uuid
+         order by page_index, evidence_id
+        """,
+        scan_id,
+    )
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        row = _dict(r)
+        row["selectors"] = _json(row["selectors"])
         out.append(row)
     return out
 

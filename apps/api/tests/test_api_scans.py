@@ -428,3 +428,113 @@ async def test_spoofed_forwarded_for_does_not_dodge_the_rate_limit(
             for _ in range(4)
         ]
     assert codes == [201, 201, 201, 429]
+
+
+# ---- re-scan and comparison ----------------------------------------------------------------
+
+
+async def _finish(db_pool: Any, scan_id: str, *, drop: str | None = None) -> None:
+    """Persist the test scan state (optionally without one finding) and mark it completed."""
+    state = scan_state(scan_id=scan_id)
+    if drop is not None:
+        first = state.pages[0]
+        kept = [e for e in first.evidence if e.id != drop]
+        state = state.model_copy(
+            update={"pages": [first.model_copy(update={"evidence": kept}), *state.pages[1:]]}
+        )
+    await PostgresRecorder(db_pool).sync(state, "final")
+    await db_pool.execute(
+        "update public.scans set status = 'completed', finished_at = now() where id = $1::uuid",
+        scan_id,
+    )
+
+
+async def test_rescan_repeats_a_finished_scan_and_skips_the_cache(
+    db_pool: Any, redis_client: Any
+) -> None:
+    ip = new_ip()
+    async with api(db_pool, redis_client) as (client, _):
+        url = new_url()
+        first = (
+            await client.post("/api/scans", json={"url": url, "pages": 3}, headers=anon(ip))
+        ).json()
+        body = {"url": url, "rescan_of": first["scan_id"], "rescan_slug": first["share_slug"]}
+        too_early = await client.post("/api/scans", json=body, headers=anon(ip))
+        await _finish(db_pool, first["scan_id"])
+        again = await client.post("/api/scans", json=body, headers=anon(ip))
+        cached = await client.post("/api/scans", json={"url": url, "pages": 3}, headers=anon(ip))
+        no_slug = await client.post(
+            "/api/scans", json={"url": url, "rescan_of": first["scan_id"]}, headers=anon(ip)
+        )
+        other_site = await client.post(
+            "/api/scans", json=body | {"url": new_url()}, headers=anon(ip)
+        )
+    assert too_early.status_code == 422
+    assert too_early.json()["error"]["code"] == "rescan_not_finished"
+    assert again.status_code == 201 and again.json()["cached"] is False
+    assert again.json()["scan_id"] != first["scan_id"] and again.json()["page_budget"] == 3
+    row = await repo.get_scan(db_pool, again.json()["scan_id"])
+    assert row is not None and row["rescan_of"] == first["scan_id"]
+    assert cached.status_code == 200 and cached.json()["cached"] is True  # plain POSTs still hit
+    assert no_slug.status_code == 404
+    assert other_site.status_code == 422
+    assert other_site.json()["error"]["code"] == "rescan_different_site"
+
+
+async def test_compare_two_scans_of_the_same_site(db_pool: Any, redis_client: Any) -> None:
+    ip = new_ip()
+    async with api(db_pool, redis_client) as (client, _):
+        url = new_url()
+        first = await _created_for(client, url, ip)
+        await _finish(db_pool, first["scan_id"])
+        second = await _created_for(
+            client, url, ip, rescan_of=first["scan_id"], rescan_slug=first["share_slug"]
+        )
+        await _finish(db_pool, second["scan_id"], drop="axe:p0:label")
+        path = f"/api/scans/{second['scan_id']}/compare"
+        q = {"slug": second["share_slug"], "with": first["scan_id"]}
+        compared = await client.get(path, params=q | {"with_slug": first["share_slug"]})
+        no_other_slug = await client.get(path, params=q)
+        same = await client.get(
+            path, params=q | {"with": second["scan_id"], "with_slug": second["share_slug"]}
+        )
+        other = await _created_for(client, new_url(), ip)
+        await _finish(db_pool, other["scan_id"])
+        different = await client.get(
+            path, params=q | {"with": other["scan_id"], "with_slug": other["share_slug"]}
+        )
+        old = await _created_for(
+            client, url, ip, rescan_of=first["scan_id"], rescan_slug=first["share_slug"]
+        )
+        await _finish(db_pool, old["scan_id"])
+        await db_pool.execute(
+            "update public.scans set findings_recorded = false where id = $1::uuid",
+            old["scan_id"],
+        )
+        predates = await client.get(
+            path, params=q | {"with": old["scan_id"], "with_slug": old["share_slug"]}
+        )
+    assert compared.status_code == 200, compared.json()
+    body = compared.json()
+    # either order: the older scan is "earlier"
+    assert body["earlier"]["id"] == first["scan_id"] and body["later"]["id"] == second["scan_id"]
+    assert body["later"]["rescan_of"] == first["scan_id"] and body["later"]["comparable"]
+    assert body["pages_compared"] == ["https://example.gov/0"]
+    assert [p["url"] for p in body["pages_not_compared"]] == ["https://example.gov/1"]
+    counts = body["checked"]["counts"]
+    # each test finding lists 1 of its 2 elements, so elements are counted, not matched
+    assert counts == {"no_longer_detected": 2, "new": 0, "still_detected": 4}
+    [gone] = body["checked"]["no_longer_detected"]
+    assert (gone["kind"], gone["selectors"], gone["count_only"]) == ("label", ["#email"], True)
+    assert no_other_slug.status_code == 404
+    codes = {r.json()["error"]["code"] for r in (same, different, predates)}
+    assert codes == {"compare_same_scan", "compare_different_site", "scan_predates_comparison"}
+
+
+async def _created_for(
+    client: httpx.AsyncClient, url: str, ip: str, **extra: Any
+) -> dict[str, Any]:
+    del ip  # each scan from its own visitor: the anonymous rate limit is 3 an hour
+    response = await client.post("/api/scans", json={"url": url} | extra, headers=anon(new_ip()))
+    assert response.status_code == 201, response.json()
+    return response.json()

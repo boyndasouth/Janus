@@ -843,6 +843,40 @@ fallback, because those are the keys available. The provider list stays env-driv
   `?slug=` (an owner's scan also has a slug).
 - OpenAPI documents the frame data as `ScanEventOut`, so the frontend gets a generated type.
 
+### Re-scan comparison (SPEC §2 stretch) _(2026-12-09)_
+- **Decision:** a re-scan (`POST /api/scans` with `rescan_of`) repeats a finished scan of the
+  same URL the caller can read, and `GET /api/scans/{id}/compare?with=` compares two finished
+  scans of the same URL, matched by code with no AI calls. Owner's choices: the re-scan
+  audits the earlier scan's pages; anyone who can read both scans (owner or share slugs) can
+  compare them; AI-influenced findings are shown apart from the totals.
+- **Findings are stored one by one** (`public.findings`, migration 0004), because the stored
+  clusters are made by the Triage Lead and their titles and grouping change between runs.
+  Matching key: normalized page URL, source and rule/kind, then element selector. When a scan
+  listed only some elements (axe truncates) or none (a missing landmark), the elements are
+  compared by count (`count_only`). An element whose selector changed reads as one no longer
+  detected and one new.
+- **Only pages audited in both scans are compared;** the others are listed, so a page the
+  later scan couldn't load never reads as "no longer detected".
+- **Kept out of the totals (`may_differ`):** vision findings, specialist judgments, and
+  candidate findings (a specialist may dismiss a candidate in one run and not in the other).
+  A fixture page scanned twice (replayed AI) gives 0 new and 0 no-longer-detected checked
+  findings (`test_rescan_of_an_unchanged_page_finds_the_same_checked_findings`).
+- **Wording:** a missing finding is "no longer detected" (the site changed), never "fixed":
+  Janus's fixes are proposals and are never assumed to be applied.
+- **Re-scan pages:** the earlier scan's audited pages that the new crawl finds again, so
+  robots.txt, the site boundary and SSRF checks still apply (`revisit_plan`;
+  `plan_origin = "previous_scan"`; no Crawl Planner request). If none is found, the scan plans
+  as usual. A re-scan skips the 24 h cache (a fresh look is the point) but not the rate limit;
+  its page budget defaults to the earlier scan's.
+- **Older scans** can't be compared: `scans.findings_recorded` (set by the snapshot) tells a
+  clean scan from one made before findings were stored, and the API answers
+  `scan_predates_comparison` instead of guessing from clusters.
+- **Alternatives rejected:** matching clusters by title or WCAG criterion (unstable between
+  runs); comparing scores only (hides what changed); asking an AI to match findings (costs
+  requests and can't be checked).
+- **What we'd change:** selector matching misses elements whose generated selectors shift when
+  the page changes around them; a content-based element fingerprint would do better.
+
 ## 7. Hosting: Oracle VM, Vercel, Supabase
 
 - **Decision:** the backend (Caddy, api, worker, Redis) runs on one Oracle Cloud Always Free

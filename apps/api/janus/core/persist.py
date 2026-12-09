@@ -1,5 +1,5 @@
 """Persist a scan's results while it runs (SPEC §7): pages, issue clusters, fix proposals,
-verifications, the report and scores.
+verifications, the report, scores, and every finding (for re-scan comparison).
 
 `PostgresRecorder.sync(state, stage)` writes an idempotent snapshot of `ScanState` in one
 transaction. Rows are keyed by the flow's own ids (`ref`), so the same call can run after every
@@ -28,6 +28,7 @@ from janus.core.storage import StorageError
 from janus.models.agents import IssueCluster, TriagedIssue
 from janus.models.remediation import Attempt, RemediationItem
 from janus.models.scan import PageResult, ScanState
+from janus.tools.crawl import normalize_url
 
 log = logging.getLogger(__name__)
 
@@ -203,6 +204,8 @@ async def write_snapshot(conn: Conn, state: ScanState) -> None:
             page.not_audited_reason,
         )
 
+    await _write_findings(conn, state)
+
     triaged = {t.cluster_id: t for t in state.triaged}
     refs = [c.id for c in state.clusters]
     # Clusters merged away or renumbered since the last snapshot (cascades to their proposals).
@@ -267,13 +270,66 @@ async def write_snapshot(conn: Conn, state: ScanState) -> None:
     await conn.execute(
         """
         update public.scans
-           set score_before = $2, score_after = $3, tokens_used = $4
+           set score_before = $2, score_after = $3, tokens_used = $4, findings_recorded = true
          where id = $1::uuid
         """,
         scan_id,
         state.score_before,
         state.score_after,
         state.tokens_used,
+    )
+
+
+def finding_rows(state: ScanState) -> list[tuple[Any, ...]]:
+    """One row per detected finding (re-scan comparison): its page URL normalized, and the
+    cluster it was grouped into."""
+    cluster_of = {eid: c.id for c in state.clusters for eid in c.evidence_ids}
+    return [
+        (
+            state.scan_id,
+            e.id,
+            e.page_index,
+            normalize_url(e.page_url) or e.page_url,
+            e.source,
+            e.kind,
+            e.confidence,
+            e.wcag_sc,
+            e.impact,
+            _json(e.selectors),
+            e.instances,
+            cluster_of.get(e.id),
+        )
+        for page in state.pages
+        for e in page.evidence
+    ]
+
+
+async def _write_findings(conn: Conn, state: ScanState) -> None:
+    rows = finding_rows(state)
+    await conn.execute(
+        """
+        delete from public.findings
+         where scan_id = $1::uuid and not (evidence_id = any($2::text[]))
+        """,
+        state.scan_id,
+        [r[1] for r in rows],
+    )
+    if not rows:
+        return
+    await conn.executemany(
+        """
+        insert into public.findings (scan_id, evidence_id, page_index, page_url, source, kind,
+                                     confidence, wcag_sc, impact, selectors, instances,
+                                     cluster_ref)
+        values ($1::uuid, $2, $3, $4, $5, $6, $7, $8::text[], $9, $10::jsonb, $11, $12)
+        on conflict (scan_id, evidence_id) do update
+           set page_index = excluded.page_index, page_url = excluded.page_url,
+               source = excluded.source, kind = excluded.kind,
+               confidence = excluded.confidence, wcag_sc = excluded.wcag_sc,
+               impact = excluded.impact, selectors = excluded.selectors,
+               instances = excluded.instances, cluster_ref = excluded.cluster_ref
+        """,
+        rows,
     )
 
 

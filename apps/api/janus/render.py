@@ -30,7 +30,10 @@ def _usage_line(name: str, u: Usage) -> str:
 def render_scan(state: ScanState, *, max_attempts: int = 3) -> str:
     lines = [f"Janus scan of {state.start_url}  [{scan_status(state)}]", ""]
 
-    planner = "Crawl Planner" if state.plan_origin == "crawl_planner" else "deterministic plan"
+    planner = {
+        "crawl_planner": "Crawl Planner",
+        "previous_scan": "the scan this one repeats",
+    }.get(state.plan_origin or "", "deterministic plan")
     audited = [p for p in state.pages if p.status == "audited"]
     not_audited = [p for p in state.pages if p.status == "not_audited"]
     lines.append(f"Pages audited ({len(audited)}, chosen by {planner}):")

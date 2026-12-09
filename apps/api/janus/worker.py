@@ -72,11 +72,26 @@ async def claim_scan(pool: Any, scan_id: str) -> dict[str, Any] | None:
         update public.scans
            set status = 'running', started_at = now(), heartbeat_at = now()
          where id = $1::uuid and status = 'queued'
-        returning start_url, page_budget
+        returning start_url, page_budget, rescan_of::text as rescan_of
         """,
         scan_id,
     )
     return dict(row) if row is not None else None
+
+
+async def revisit_pages(pool: Any, rescan_of: str | None) -> list[str]:
+    """The pages a re-scan audits again: those the scan it repeats audited, in order."""
+    if rescan_of is None:
+        return []
+    rows = await pool.fetch(
+        """
+        select url from public.pages
+         where scan_id = $1::uuid and status = 'audited'
+         order by page_index
+        """,
+        rescan_of,
+    )
+    return [r["url"] for r in rows]
 
 
 async def _heartbeat(pool: Any, scan_id: str, every_s: float) -> None:
@@ -102,6 +117,11 @@ async def run_scan_job(ctx: dict[str, Any], scan_id: str) -> str:
     if row is None:
         log.info("scan %s is not queued; skipping", scan_id)
         return "skipped"
+    try:
+        revisit = await revisit_pages(pool, row["rescan_of"])
+    except Exception as exc:  # noqa: BLE001 - the scan still runs, with a new page plan
+        log.warning("re-scan pages unavailable for %s: %s", scan_id, type(exc).__name__)
+        revisit = []
     beat = asyncio.create_task(_heartbeat(pool, scan_id, settings.worker_heartbeat_s))
     try:
         scan = await run_persisted_scan(
@@ -111,6 +131,7 @@ async def run_scan_job(ctx: dict[str, Any], scan_id: str) -> str:
             scan_id=scan_id,
             page_budget=row["page_budget"],
             store=state.storage,
+            revisit=revisit,
         )
     except Exception as exc:  # noqa: BLE001 - the runner already marked the row failed
         log.warning("scan %s failed (%s)", scan_id, type(exc).__name__)  # server log only

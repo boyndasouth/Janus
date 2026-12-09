@@ -587,6 +587,27 @@
         "title": "BudgetExceededPayload",
         "type": "object"
       },
+      "ChangeCounts": {
+        "properties": {
+          "new": {
+            "default": 0,
+            "title": "New",
+            "type": "integer"
+          },
+          "no_longer_detected": {
+            "default": 0,
+            "title": "No Longer Detected",
+            "type": "integer"
+          },
+          "still_detected": {
+            "default": 0,
+            "title": "Still Detected",
+            "type": "integer"
+          }
+        },
+        "title": "ChangeCounts",
+        "type": "object"
+      },
       "CheckResult": {
         "properties": {
           "after": {
@@ -901,6 +922,149 @@
         "title": "ClusterOut",
         "type": "object"
       },
+      "CompareResponse": {
+        "description": "What changed between two finished scans of the same site, matched by page, rule and\nelement. A finding missing from the later scan is \"no longer detected\": the site changed.\nJanus's own fixes are proposals and are never assumed to be applied.",
+        "properties": {
+          "checked": {
+            "$ref": "#/components/schemas/FindingChanges"
+          },
+          "earlier": {
+            "$ref": "#/components/schemas/ScanSummary"
+          },
+          "later": {
+            "$ref": "#/components/schemas/ScanSummary"
+          },
+          "may_differ": {
+            "$ref": "#/components/schemas/FindingChanges"
+          },
+          "pages_compared": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pages Compared",
+            "type": "array"
+          },
+          "pages_not_compared": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedPage"
+            },
+            "title": "Pages Not Compared",
+            "type": "array"
+          }
+        },
+        "required": [
+          "earlier",
+          "later",
+          "pages_compared",
+          "pages_not_compared",
+          "checked",
+          "may_differ"
+        ],
+        "title": "CompareResponse",
+        "type": "object"
+      },
+      "ComparedFinding": {
+        "description": "One rule on one page, and the elements in one category (no longer detected, new, or\nstill detected).",
+        "properties": {
+          "count_only": {
+            "title": "Count Only",
+            "type": "boolean"
+          },
+          "impact": {
+            "anyOf": [
+              {
+                "enum": [
+                  "minor",
+                  "moderate",
+                  "serious",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact"
+          },
+          "instances": {
+            "title": "Instances",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "page_url": {
+            "title": "Page Url",
+            "type": "string"
+          },
+          "selectors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selectors",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "wcag_sc": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Wcag Sc",
+            "type": "array"
+          }
+        },
+        "required": [
+          "page_url",
+          "source",
+          "kind",
+          "wcag_sc",
+          "impact",
+          "selectors",
+          "instances",
+          "count_only"
+        ],
+        "title": "ComparedFinding",
+        "type": "object"
+      },
+      "ComparedPage": {
+        "description": "A page that was not audited in both scans, so it is not compared.",
+        "properties": {
+          "earlier": {
+            "enum": [
+              "audited",
+              "not_audited",
+              "absent"
+            ],
+            "title": "Earlier",
+            "type": "string"
+          },
+          "later": {
+            "enum": [
+              "audited",
+              "not_audited",
+              "absent"
+            ],
+            "title": "Later",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "earlier",
+          "later"
+        ],
+        "title": "ComparedPage",
+        "type": "object"
+      },
       "CrawlPlannedEvent": {
         "description": "A `crawl.planned` event (the data of a `scan_event` SSE frame).",
         "properties": {
@@ -1150,6 +1314,39 @@
           "message"
         ],
         "title": "ErrorDetail",
+        "type": "object"
+      },
+      "FindingChanges": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ChangeCounts"
+          },
+          "new": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ComparedFinding"
+            },
+            "title": "New",
+            "type": "array"
+          },
+          "no_longer_detected": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ComparedFinding"
+            },
+            "title": "No Longer Detected",
+            "type": "array"
+          },
+          "still_detected": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ComparedFinding"
+            },
+            "title": "Still Detected",
+            "type": "array"
+          }
+        },
+        "title": "FindingChanges",
         "type": "object"
       },
       "FindingOut": {
@@ -3071,6 +3268,32 @@
             "description": "Pages to audit; capped at 5 anonymous / 15 signed in.",
             "title": "Pages"
           },
+          "rescan_of": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Re-scan: the finished scan of the same URL to repeat. Its pages are audited again (those the crawl still finds) and the 24 h cache is skipped.",
+            "title": "Rescan Of"
+          },
+          "rescan_slug": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share slug of `rescan_of`, when the caller does not own it.",
+            "title": "Rescan Slug"
+          },
           "url": {
             "examples": [
               "https://example.gov/"
@@ -3394,6 +3617,11 @@
       },
       "ScanSummary": {
         "properties": {
+          "comparable": {
+            "default": false,
+            "title": "Comparable",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3455,6 +3683,17 @@
               }
             ],
             "title": "Queue Position"
+          },
+          "rescan_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rescan Of"
           },
           "score_after": {
             "anyOf": [
@@ -4647,6 +4886,154 @@
           }
         ],
         "summary": "Get Scan Route",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/compare": {
+      "get": {
+        "description": "Compare two finished scans of the same site (in either order: the older is `earlier`).\nMatching is by code, with no AI calls.",
+        "operationId": "compare_route_api_scans__scan_id__compare_get",
+        "parameters": [
+          {
+            "description": "Scan id",
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "description": "Scan id",
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The scan to compare with",
+            "in": "query",
+            "name": "with",
+            "required": true,
+            "schema": {
+              "description": "The scan to compare with",
+              "format": "uuid",
+              "title": "With",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Share slug of the other scan",
+            "in": "query",
+            "name": "with_slug",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Share slug of the other scan",
+              "title": "With Slug"
+            }
+          },
+          {
+            "description": "Share slug (EventSource cannot send headers)",
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Share slug (EventSource cannot send headers)",
+              "title": "Slug"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-share-slug",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Share-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "validation_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Compare Route",
         "tags": [
           "scans"
         ]

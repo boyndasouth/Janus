@@ -42,6 +42,10 @@ security checks come last on purpose, right before the repo becomes public.
       `bash scripts/migrate_prod.sh` (migration 0003), then `bash scripts/deploy.sh` on the VM
       ([DECISIONS.md §9](DECISIONS.md)). The dev Supabase project needs 0003 too
       (`docker compose --profile tools run --rm migrate`).
+- [ ] When the re-scan comparison ships, run `bash scripts/migrate_prod.sh` (migration 0004)
+      **before** `bash scripts/deploy.sh`: the new API reads `scans.rescan_of` and
+      `findings_recorded` and fails without them, while the old API works with the migrated
+      database (the change only adds). The dev Supabase project needs 0004 too.
 - [ ] On the VM, set `USER_AGENT=JanusBot/0.1 (+https://janus-liard.vercel.app/bot)` in
       `.env.prod` (it still points at `/how-it-works`), redeploy, and open `/bot` on Vercel.
 - [ ] Phone walkthrough of the live site (the Milestone 6 DoD item still open).
