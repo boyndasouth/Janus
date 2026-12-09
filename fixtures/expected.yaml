@@ -693,7 +693,7 @@ pages:
         selector: "#tickets"
         wcag_sc: ["4.1.2"]
         impact: serious
-        fix: { expect: verified, reason: "move the link out of the button" }
+        fix: { expect: needs_human, reason: "separating the link from the button needs a sibling element; a fix may only replace the one element it targets (DECISIONS.md §9)" }
     incidental:
       - { detector: aria, rule: duplicate_landmark_unlabeled, reason: "same landmarks as f20-landmark-unique, found in the aria snapshot" }
       - { detector: keyboard, rule: invisible_focus, selector: "#map-frame", reason: "Chromium draws no focus style on a focused iframe; keyboard users see nothing" }
