@@ -1264,6 +1264,11 @@ worker, Chromium (~1 GB per scan) and Redis.
 - **Cost:** 5 real requests (3 for the retry experiment, deleted again; 2 for fixture 20's
   report). **Eval:** fixes verified 0.611 / 0.759 verifiable (22 of 29), expectation match
   0.958 (issue level 0.859), 4 partly fixed issues; everything else unchanged.
+- **Expectation changed (owner's decision, same day):** `f20-nested-interactive` now expects
+  `needs_human`, with the fix rules' limit as the reason, rather than loosening the one-element
+  rule for one fixture. Grading only: no recording changed, and Janus behaves as before.
+  Expectation match 0.958 → 0.972 (69 of 71), issue level 0.859 → 0.873, without `same_as`
+  0.901 → 0.915. Remaining misses: f05 region, f12 banner contrast.
 
 ## 10. Frontend
 
