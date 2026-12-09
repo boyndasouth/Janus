@@ -85,6 +85,7 @@ from janus.llm.ledger import TokenLedger
 from janus.models.agents import CrawlPlan, PageTarget, SpecialistReview, TriageDraft, VisionReview
 from janus.models.aria import AriaSnapshotResult
 from janus.models.axe import AxeResult
+from janus.models.crawl import CrawlResult
 from janus.models.dom import ElementSnapshot
 from janus.models.evidence import EvidenceItem
 from janus.models.keyboard import KeyboardWalkResult
@@ -103,7 +104,7 @@ from janus.tools.aria import aria_snapshot
 from janus.tools.axe import run_axe
 from janus.tools.browser import PageSession, open_page
 from janus.tools.consent import consent_banner_hidden
-from janus.tools.crawl import crawl
+from janus.tools.crawl import crawl, normalize_url
 from janus.tools.dom import element_snapshots
 from janus.tools.keyboard import keyboard_walk
 from janus.tools.verify import VERIFY_ERRORS, apply_and_retest, reaudit_page
@@ -300,9 +301,12 @@ class ScanFlow(Flow[ScanState]):
             ]
         )
         plan = fallback
-        origin: Literal["crawl_planner", "deterministic"] = "deterministic"
+        origin: Literal["crawl_planner", "deterministic", "previous_scan"] = "deterministic"
         agents = deps.agents
-        if (
+        again = revisit_plan(result, self.state.revisit)
+        if again is not None:
+            plan, origin = again, "previous_scan"
+        elif (
             agents is not None
             and result.selected
             and len(result.candidates) > 1
@@ -1225,3 +1229,25 @@ def _counts(result: object) -> dict[str, Any]:
 def origin_of(url: str) -> str:
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}"
+
+
+def revisit_plan(result: CrawlResult, revisit: list[str]) -> CrawlPlan | None:
+    """A re-scan's plan: the earlier scan's pages that this crawl found again (so robots.txt,
+    the site boundary and SSRF checks still apply), in their earlier order, up to the budget.
+    None when nothing is left to revisit: the scan plans its pages as usual."""
+    found = {c.url: c for c in result.candidates}
+    pages: list[PageTarget] = []
+    for url in revisit:
+        candidate = found.get(normalize_url(url) or url)
+        if candidate is None or any(p.url == candidate.url for p in pages):
+            continue
+        pages.append(
+            PageTarget(
+                url=candidate.url,
+                reason="re-scan: audited in the scan this one repeats",
+                template_guess=candidate.pattern,
+            )
+        )
+    if not pages:
+        return None
+    return CrawlPlan.model_construct(pages=pages[: result.page_budget])

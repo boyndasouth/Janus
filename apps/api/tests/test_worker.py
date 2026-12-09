@@ -26,6 +26,7 @@ from janus.worker import (
     purge_evidence,
     reconcile,
     requeue_orphans,
+    revisit_pages,
     run_scan_job,
     worker_options,
 )
@@ -301,6 +302,26 @@ async def test_reconcile_fails_stale_scans_and_requeues_orphans(
     # Running it again changes nothing: the job exists, the stale scan is already failed.
     assert orphan not in await requeue_orphans(db_pool, redis_client)
     assert stale not in await fail_stale_scans(db_pool, stale_after_s=90)
+
+
+async def test_revisit_pages_are_the_audited_pages_of_the_earlier_scan(db_pool: Any) -> None:
+    earlier = str(uuid.uuid4())
+    await create_scan(db_pool, scan_id=earlier, start_url="https://example.gov/", page_budget=3)
+    for index, url, status in [
+        (1, "https://example.gov/b", "audited"),
+        (0, "https://example.gov/", "audited"),
+        (2, "https://example.gov/c", "not_audited"),
+    ]:
+        await db_pool.execute(
+            "insert into public.pages (scan_id, page_index, url, status)"
+            " values ($1::uuid, $2, $3, $4)",
+            earlier, index, url, status,
+        )  # fmt: skip
+    assert await revisit_pages(db_pool, earlier) == [
+        "https://example.gov/",
+        "https://example.gov/b",
+    ]
+    assert await revisit_pages(db_pool, None) == []
 
 
 async def test_purge_without_storage_is_a_no_op(

@@ -21,8 +21,10 @@ from janus.cli import main
 from janus.core.config import Settings
 from janus.core.ssrf import UrlRejectedError
 from janus.flows.run import run_scan, scan_status
+from janus.flows.scan_flow import revisit_plan
 from janus.llm.quota import WATCHER
 from janus.llm.router import Family, chains, group_name, provider_of
+from janus.models.crawl import CrawlCandidate, CrawlResult, RobotsRules
 from janus.models.scan import ScanState
 from janus.render import render_scan
 from tests.llm_fakes import Events, model_response
@@ -368,6 +370,62 @@ async def test_site_uses_crawl_planner(site_base_url: str, tool_settings: Settin
     assert state.crawl is not None and state.crawl.robots.status == "ok"
     assert router.agents.count("crawl_planner") == 1
     assert all("private" not in p.url for p in state.pages)  # robots.txt Disallow respected
+
+
+@pytest.mark.browser
+async def test_rescan_audits_the_earlier_pages_again(
+    site_base_url: str, tool_settings: Settings
+) -> None:
+    first = await run_scan(
+        f"{site_base_url}/index.html",
+        settings=flow_settings(tool_settings),
+        page_budget=2,
+        emit=Events(),
+        router=AgentScriptRouter(),
+    )
+    earlier = [p.url for p in first.pages]
+    router = AgentScriptRouter()
+    again = await run_scan(
+        f"{site_base_url}/index.html",
+        settings=flow_settings(tool_settings),
+        page_budget=2,
+        emit=Events(),
+        router=router,
+        # in reverse order, plus a page robots.txt disallows: it is dropped, not audited
+        revisit=[*reversed(earlier), f"{site_base_url}/private/"],
+    )
+    assert again.plan_origin == "previous_scan"
+    assert [p.url for p in again.pages] == list(reversed(earlier))
+    assert "crawl_planner" not in router.agents  # no request spent on the plan
+    assert "the scan this one repeats" in render_scan(again)
+
+
+def _crawl_result(urls: list[str], budget: int = 2) -> CrawlResult:
+    candidates = [
+        CrawlCandidate(url=u, source="start" if n == 0 else "link", pattern=f"/p{n}")
+        for n, u in enumerate(urls)
+    ]
+    return CrawlResult(
+        start_url=urls[0], final_url=urls[0], registrable_domain="a.gov",
+        robots=RobotsRules(robots_url="https://a.gov/robots.txt", status="missing", rules=[],
+                           sitemaps=[]),
+        page_budget=budget, selected=candidates[:budget], candidates=candidates, skipped=[],
+    )  # fmt: skip
+
+
+def test_revisit_plan_keeps_found_pages_in_order_up_to_the_budget() -> None:
+    result = _crawl_result(["https://a.gov/", "https://a.gov/b", "https://a.gov/c"])
+    plan = revisit_plan(
+        result, ["https://A.gov/c#x", "https://a.gov/gone", "https://a.gov/c", "https://a.gov/"]
+    )
+    assert plan is not None
+    assert [p.url for p in plan.pages] == ["https://a.gov/c", "https://a.gov/"]
+    assert plan.pages[0].template_guess == "/p2"
+    assert revisit_plan(result, ["https://a.gov/gone"]) is None
+    assert revisit_plan(result, []) is None
+    one = revisit_plan(_crawl_result(["https://a.gov/", "https://a.gov/b"], budget=1),
+                       ["https://a.gov/b", "https://a.gov/"])  # fmt: skip
+    assert one is not None and [p.url for p in one.pages] == ["https://a.gov/b"]
 
 
 # ---- degradation -----------------------------------------------------------------------

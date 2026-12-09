@@ -33,6 +33,7 @@ async def run_persisted_scan(
     store: EvidenceStore | None = None,
     emit: EmitFn = emit_event,
     resolver: Resolver = system_resolver,
+    revisit: list[str] | None = None,
 ) -> ScanState:
     """Run the scan, persisting results after every flow step and once more at the end, then
     set the final status. On any failure (including cancellation) the row is marked failed
@@ -49,6 +50,7 @@ async def run_persisted_scan(
             fix=fix,
             resolver=resolver,
             recorder=recorder,
+            revisit=revisit,
         )
         await recorder.sync(state, "final")
     except BaseException as exc:

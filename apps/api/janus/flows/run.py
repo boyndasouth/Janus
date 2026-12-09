@@ -44,9 +44,11 @@ async def run_scan(
     router: CompletionRouter | None = None,
     resolver: Resolver = system_resolver,
     recorder: ScanRecorder | None = None,
+    revisit: list[str] | None = None,
 ) -> ScanState:
     """Audit `url` (up to `page_budget` pages), fix and verify the selected issues (unless
-    `fix` is False), and report. Raises UrlRejectedError."""
+    `fix` is False), and report. `revisit`: a re-scan's pages (those of the scan it repeats),
+    used instead of a new crawl plan. Raises UrlRejectedError."""
     scan_id = scan_id or str(uuid.uuid4())
     try:
         await validate_url(url, settings=settings, resolver=resolver)
@@ -88,7 +90,7 @@ async def run_scan(
             state = await _run_flow(
                 url, settings=settings, page_budget=page_budget, scan_id=scan_id, emit=emit,
                 agents=agents, no_llm=no_llm, fix=fix, ledger=ledger, resolver=resolver,
-                recorder=recorder,
+                recorder=recorder, revisit=revisit or [],
             )  # fmt: skip
         except Exception as exc:
             tracing.fail(root, describe_failure(exc).code)
@@ -131,6 +133,7 @@ async def _run_flow(
     ledger: TokenLedger,
     resolver: Resolver,
     recorder: ScanRecorder | None,
+    revisit: list[str],
 ) -> ScanState:
     started = time.monotonic()
     await emit(
@@ -162,6 +165,7 @@ async def _run_flow(
                     "ai_unavailable": no_llm is not None,
                     "ai_unavailable_reason": no_llm.message if no_llm else None,
                     "fix_enabled": fix,
+                    "revisit": revisit,
                 }
             )
     except Exception as exc:

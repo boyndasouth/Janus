@@ -48,7 +48,10 @@ class ScanState(BaseModel):
 
     crawl: CrawlResult | None = None
     crawl_plan: CrawlPlan | None = None
-    plan_origin: Literal["crawl_planner", "deterministic"] | None = None
+    plan_origin: Literal["crawl_planner", "deterministic", "previous_scan"] | None = None
+    revisit: list[str] = []
+    """A re-scan: the pages the earlier scan audited, audited again (those the crawl still
+    finds and allows), so the two scans can be compared page by page."""
 
     pages: list[PageResult] = []
     skipped_pages: list[str] = []
