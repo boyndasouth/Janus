@@ -203,6 +203,32 @@ async def test_share_link_opens_the_read_only_report(
         await ctx.close()
 
 
+async def test_rescan_and_compare(browser: Browser, scan: Scan, settings: Settings) -> None:
+    """Scan the same page again from the finished scan, then open the comparison (no change on a
+    fixture, so nothing is new and nothing is gone)."""
+    page = scan.page
+    await page.goto(f"{WEB}/scan/{scan.id}?slug={scan.slug}")
+    await page.get_by_role("button", name="Scan again").click()
+    await page.wait_for_url(re.compile(r"/scan/[0-9a-f-]+\?slug=.+&earlier_slug="), timeout=60_000)
+    assert scan.id not in page.url.split("?")[0]
+    await page.get_by_text("Completed", exact=True).first.wait_for(timeout=SCAN_TIMEOUT_MS)
+    link = page.get_by_role("link", name="Compare with the earlier scan")
+    href = await link.get_attribute("href")
+    assert href and f"with={scan.id}" in href and "with_slug=" in href, href
+    for dark in (False, True):
+        ctx = await context(browser, dark=dark)  # a fresh visitor with only the link
+        other = await ctx.new_page()
+        await other.goto(f"{WEB}{href}")
+        await other.get_by_role("heading", name="Automated checks").wait_for(timeout=60_000)
+        assert await other.locator("h1").inner_text() == "fixtures:8080"
+        new = other.get_by_role("region", name=re.compile("^New"))
+        assert "Nothing new was found." in await new.first.inner_text()
+        assert "fixed" not in (await other.locator("main").inner_text()).lower()
+        theme = "dark" if dark else "light"
+        await assert_axe_clean(other, settings, f"/scan/<id>/compare ({theme})")
+        await ctx.close()
+
+
 # ---- other pages -----------------------------------------------------------------------------
 
 
@@ -248,12 +274,14 @@ async def test_reduced_motion_stops_the_pulse(browser: Browser) -> None:
 
 
 async def test_rate_limit_message(browser: Browser, scan: Scan, settings: Settings) -> None:
-    # the flow used one of the 3 anonymous scans per hour; spend the other two from this host
+    # the flow and the re-scan used some of the 3 anonymous scans per hour; spend the rest
     async with httpx.AsyncClient(base_url=API_DIRECT, timeout=30) as api:
         for name in ("03-focus-trap-modal.html", "04-div-button-images.html"):
             r = await api.post(
                 "/api/scans", json={"url": f"http://fixtures:8080/{name}", "pages": 1}
             )
+            if r.status_code == 429:
+                break
             assert r.status_code in (200, 201), r.text
     ctx = await context(browser)
     page = await ctx.new_page()
