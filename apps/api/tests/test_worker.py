@@ -328,3 +328,51 @@ async def test_purge_without_storage_is_a_no_op(
     db_pool: Any, redis_client: Any, tool_settings: Settings
 ) -> None:
     assert await purge_evidence(_ctx(_settings(tool_settings), db_pool, redis_client)) == 0
+
+
+@pytest.mark.browser
+async def test_rescan_of_an_unchanged_page_finds_the_same_checked_findings(
+    db_pool: Any, redis_client: Any, tool_settings: Settings, fixture_base_url: str
+) -> None:
+    """Fixture 01 scanned, then re-scanned (replayed LLM): the same page, the crawl plan reused,
+    and every deterministic finding still detected; nothing new, nothing gone."""
+    from janus.compare import FindingRow, PageRow, compare_scans
+    from janus.core import repo
+
+    settings = _settings(
+        tool_settings,
+        llm_primary_model="gemini/recorded",
+        llm_cassette_mode="replay",
+        llm_cassette_dir=Settings(_env_file=None).llm_cassette_dir,  # pyright: ignore[reportCallIssue]
+    )
+    if not any(settings.llm_cassette_dir.glob("*/*.json")):
+        pytest.skip("no recorded cassettes")
+    url = f"{fixture_base_url}/01-form-labels.html"
+    first, again = str(uuid.uuid4()), str(uuid.uuid4())
+    ctx = _ctx(settings, db_pool, redis_client)
+    await create_scan(db_pool, scan_id=first, start_url=url, page_budget=1, status="queued")
+    assert await run_scan_job(ctx, first) == "completed"
+    await create_scan(
+        db_pool, scan_id=again, start_url=url, page_budget=1, status="queued", rescan_of=first
+    )
+    assert await run_scan_job(ctx, again) == "completed"
+
+    async def load(scan_id: str) -> tuple[list[PageRow], list[FindingRow]]:
+        pages = [PageRow(p["url"], p["status"]) for p in await repo.scan_pages(db_pool, scan_id)]
+        findings = [
+            FindingRow(
+                evidence_id=f["evidence_id"], page_url=f["page_url"], source=f["source"],
+                kind=f["kind"], confidence=f["confidence"], wcag_sc=list(f["wcag_sc"]),
+                impact=f["impact"], selectors=list(f["selectors"]), instances=f["instances"],
+            )
+            for f in await repo.scan_findings(db_pool, scan_id)
+        ]  # fmt: skip
+        return pages, findings
+
+    pages_a, findings_a = await load(first)
+    pages_b, findings_b = await load(again)
+    result = compare_scans(pages_a, pages_b, findings_a, findings_b)
+    counts = result.checked.counts
+    assert result.pages_compared == [p.url for p in pages_a] and not result.pages_not_compared
+    assert counts.still_detected > 0
+    assert (counts.no_longer_detected, counts.new) == (0, 0)

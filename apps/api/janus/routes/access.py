@@ -56,4 +56,9 @@ async def summarize(pool: Any, row: dict[str, Any], settings: Settings) -> ScanS
             poll_delay_s=settings.arq_poll_delay_s,
         )
     fields = {k: row[k] for k in ScanSummary.model_fields if k in row}
-    return ScanSummary(**fields, queue_position=position, estimated_start_seconds=eta)
+    return ScanSummary(
+        **fields,
+        queue_position=position,
+        estimated_start_seconds=eta,
+        comparable=bool(row.get("findings_recorded")),
+    )

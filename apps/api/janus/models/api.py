@@ -3,12 +3,14 @@ generated from the OpenAPI schema these produce (apps/api/openapi.json)."""
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from janus.models.axe import Impact
+from janus.models.compare import ComparedPage, FindingChanges
 from janus.models.remediation import (
     CheckResult,
     FindingStatus,
@@ -53,6 +55,16 @@ class ScanCreate(BaseModel):
         le=50,
         description="Pages to audit; capped at 5 anonymous / 15 signed in.",
     )
+    rescan_of: uuid.UUID | None = Field(
+        default=None,
+        description="Re-scan: the finished scan of the same URL to repeat. Its pages are audited "
+        "again (those the crawl still finds) and the 24 h cache is skipped.",
+    )
+    rescan_slug: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Share slug of `rescan_of`, when the caller does not own it.",
+    )
 
 
 class ScanCreated(BaseModel):
@@ -85,6 +97,10 @@ class ScanSummary(BaseModel):
     finished_at: datetime | None
     queue_position: int | None = None
     estimated_start_seconds: int | None = None
+    rescan_of: str | None = None
+    """The scan this one repeats (a re-scan), if any."""
+    comparable: bool = False
+    """Its findings were stored, so it can be compared with another scan of the same site."""
 
 
 class ScanPage(BaseModel):
@@ -164,3 +180,23 @@ class IssuesResponse(BaseModel):
 class ReportResponse(BaseModel):
     report: Report
     critic_passes: int
+
+
+# ---- re-scan comparison ----------------------------------------------------------------------
+
+
+class CompareResponse(BaseModel):
+    """What changed between two finished scans of the same site, matched by page, rule and
+    element. A finding missing from the later scan is "no longer detected": the site changed.
+    Janus's own fixes are proposals and are never assumed to be applied."""
+
+    earlier: ScanSummary
+    later: ScanSummary
+    pages_compared: list[str]
+    pages_not_compared: list[ComparedPage]
+    """Pages audited in only one of the scans (or in neither): their findings are left out."""
+    checked: FindingChanges
+    """Findings of the deterministic checks (axe, keyboard walk, accessibility tree)."""
+    may_differ: FindingChanges
+    """Vision, specialist-judgment and candidate findings: they can differ between two runs of
+    an unchanged page, so they are not in `checked`."""

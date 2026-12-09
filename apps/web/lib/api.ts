@@ -106,6 +106,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scans/{scan_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Route
+         * @description Compare two finished scans of the same site (in either order: the older is `earlier`).
+         *     Matching is by code, with no AI calls.
+         */
+        get: operations["compare_route_api_scans__scan_id__compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scans/{scan_id}/events": {
         parameters: {
             query?: never;
@@ -391,6 +412,24 @@ export interface components {
             /** Used */
             used?: number | null;
         };
+        /** ChangeCounts */
+        ChangeCounts: {
+            /**
+             * New
+             * @default 0
+             */
+            new: number;
+            /**
+             * No Longer Detected
+             * @default 0
+             */
+            no_longer_detected: number;
+            /**
+             * Still Detected
+             * @default 0
+             */
+            still_detected: number;
+        };
         /** CheckResult */
         CheckResult: {
             /** After */
@@ -519,6 +558,63 @@ export interface components {
             wcag_sc: string[];
         };
         /**
+         * CompareResponse
+         * @description What changed between two finished scans of the same site, matched by page, rule and
+         *     element. A finding missing from the later scan is "no longer detected": the site changed.
+         *     Janus's own fixes are proposals and are never assumed to be applied.
+         */
+        CompareResponse: {
+            checked: components["schemas"]["FindingChanges"];
+            earlier: components["schemas"]["ScanSummary"];
+            later: components["schemas"]["ScanSummary"];
+            may_differ: components["schemas"]["FindingChanges"];
+            /** Pages Compared */
+            pages_compared: string[];
+            /** Pages Not Compared */
+            pages_not_compared: components["schemas"]["ComparedPage"][];
+        };
+        /**
+         * ComparedFinding
+         * @description One rule on one page, and the elements in one category (no longer detected, new, or
+         *     still detected).
+         */
+        ComparedFinding: {
+            /** Count Only */
+            count_only: boolean;
+            /** Impact */
+            impact: ("minor" | "moderate" | "serious" | "critical") | null;
+            /** Instances */
+            instances: number;
+            /** Kind */
+            kind: string;
+            /** Page Url */
+            page_url: string;
+            /** Selectors */
+            selectors: string[];
+            /** Source */
+            source: string;
+            /** Wcag Sc */
+            wcag_sc: string[];
+        };
+        /**
+         * ComparedPage
+         * @description A page that was not audited in both scans, so it is not compared.
+         */
+        ComparedPage: {
+            /**
+             * Earlier
+             * @enum {string}
+             */
+            earlier: "audited" | "not_audited" | "absent";
+            /**
+             * Later
+             * @enum {string}
+             */
+            later: "audited" | "not_audited" | "absent";
+            /** Url */
+            url: string;
+        };
+        /**
          * CrawlPlannedEvent
          * @description A `crawl.planned` event (the data of a `scan_event` SSE frame).
          */
@@ -641,6 +737,25 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /** FindingChanges */
+        FindingChanges: {
+            counts?: components["schemas"]["ChangeCounts"];
+            /**
+             * New
+             * @default []
+             */
+            new: components["schemas"]["ComparedFinding"][];
+            /**
+             * No Longer Detected
+             * @default []
+             */
+            no_longer_detected: components["schemas"]["ComparedFinding"][];
+            /**
+             * Still Detected
+             * @default []
+             */
+            still_detected: components["schemas"]["ComparedFinding"][];
         };
         /**
          * FindingOut
@@ -1502,6 +1617,16 @@ export interface components {
              */
             pages?: number | null;
             /**
+             * Rescan Of
+             * @description Re-scan: the finished scan of the same URL to repeat. Its pages are audited again (those the crawl still finds) and the 24 h cache is skipped.
+             */
+            rescan_of?: string | null;
+            /**
+             * Rescan Slug
+             * @description Share slug of `rescan_of`, when the caller does not own it.
+             */
+            rescan_slug?: string | null;
+            /**
              * Url
              * @example https://example.gov/
              */
@@ -1637,6 +1762,11 @@ export interface components {
         /** ScanSummary */
         ScanSummary: {
             /**
+             * Comparable
+             * @default false
+             */
+            comparable: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -1655,6 +1785,8 @@ export interface components {
             page_budget: number;
             /** Queue Position */
             queue_position?: number | null;
+            /** Rescan Of */
+            rescan_of?: string | null;
             /** Score After */
             score_after: number | null;
             /** Score Before */
@@ -2213,6 +2345,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScanSummary"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    compare_route_api_scans__scan_id__compare_get: {
+        parameters: {
+            query: {
+                /** @description The scan to compare with */
+                with: string;
+                /** @description Share slug of the other scan */
+                with_slug?: string | null;
+                /** @description Share slug (EventSource cannot send headers) */
+                slug?: string | null;
+            };
+            header?: {
+                "x-share-slug"?: string | null;
+            };
+            path: {
+                /** @description Scan id */
+                scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareResponse"];
                 };
             };
             /** @description unauthorized */
