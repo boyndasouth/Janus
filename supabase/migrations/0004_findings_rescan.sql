@@ -30,5 +30,8 @@ create policy findings_owner_select on public.findings
   using (exists (select 1 from public.scans s
                  where s.id = scan_id and s.user_id = (select auth.uid())));
 
+-- findings_recorded: this scan's findings were stored (a scan with no findings rows is then
+-- clean, not one that predates this migration).
 alter table public.scans
-  add column rescan_of uuid null references public.scans (id) on delete set null;
+  add column rescan_of uuid null references public.scans (id) on delete set null,
+  add column findings_recorded boolean not null default false;

@@ -271,9 +271,12 @@ async def test_snapshot_is_idempotent_and_complete(db_pool: Any, tmp_path: Path)
     )
     assert report["critic_passes"] == 1
     [scan] = await _rows(
-        db_pool, "select score_before, score_after from public.scans where id = $1::uuid", scan_id
+        db_pool,
+        "select score_before, score_after, findings_recorded from public.scans where id = $1::uuid",
+        scan_id,
     )
     assert (scan["score_before"], scan["score_after"]) == (54, 81)
+    assert scan["findings_recorded"]
 
     # A cluster merged away later disappears from the snapshot (with its proposals).
     kept = [c for c in state.clusters if c.id != label_id(state)]

@@ -270,7 +270,7 @@ async def write_snapshot(conn: Conn, state: ScanState) -> None:
     await conn.execute(
         """
         update public.scans
-           set score_before = $2, score_after = $3, tokens_used = $4
+           set score_before = $2, score_after = $3, tokens_used = $4, findings_recorded = true
          where id = $1::uuid
         """,
         scan_id,
