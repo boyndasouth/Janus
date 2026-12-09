@@ -18,6 +18,7 @@ from janus.core.persist import (
     cluster_detail,
     cluster_status,
     evidence_object_path,
+    finding_rows,
     proposal_html,
 )
 from janus.models.remediation import AppliedEdit, Attempt, RemediationItem, Verification
@@ -89,6 +90,19 @@ def test_axe_violation_count_counts_wcag_axe_rules() -> None:
     assert axe_violation_count(page) == 3
     bp = page.evidence[0].model_copy(update={"confidence": "best_practice"})
     assert axe_violation_count(page.model_copy(update={"evidence": [bp]})) == 0
+
+
+def test_finding_rows_normalize_the_page_url_and_name_the_cluster() -> None:
+    state = scan_state(scan_id="s1")
+    page = state.pages[0]
+    first = page.evidence[0].model_copy(update={"page_url": "HTTPS://Example.gov/index.html#top"})
+    state = state.model_copy(
+        update={"pages": [page.model_copy(update={"evidence": [first]}), *state.pages[1:]]}
+    )
+    [row] = finding_rows(state)
+    assert row[1] == first.id and row[3] == "https://example.gov/"
+    owner = next((c.id for c in state.clusters if first.id in c.evidence_ids), None)
+    assert row[-1] == owner
 
 
 def test_evidence_object_path_is_scan_scoped() -> None:
@@ -238,6 +252,19 @@ async def test_snapshot_is_idempotent_and_complete(db_pool: Any, tmp_path: Path)
     assert fix["ref"] == f"{label_id(state)}-a2" and fix["attempt"] == 2
     assert (fix["status"], fix["violations_before"], fix["violations_after"]) == ("verified", 1, 0)
     assert fix["evidence_url"] == f"{scan_id}/x-before.png"
+
+    findings = await _rows(
+        db_pool,
+        "select evidence_id, page_url, source, kind, selectors, cluster_ref from public.findings"
+        " where scan_id = $1::uuid order by evidence_id",
+        scan_id,
+    )
+    evidence = sorted((e for p in state.pages for e in p.evidence), key=lambda e: e.id)
+    assert [f["evidence_id"] for f in findings] == [e.id for e in evidence]
+    by_id = {f["evidence_id"]: f for f in findings}
+    for cluster in state.clusters:
+        for eid in cluster.evidence_ids:
+            assert by_id[eid]["cluster_ref"] == cluster.id
 
     [report] = await _rows(
         db_pool, "select critic_passes from public.reports where scan_id = $1::uuid", scan_id
