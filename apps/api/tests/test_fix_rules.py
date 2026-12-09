@@ -24,7 +24,7 @@ from janus.agents.fixability import (
     plan_cluster,
 )
 from janus.models.agents import IssueCluster
-from janus.models.dom import ElementSnapshot, LabelSource
+from janus.models.dom import ElementSnapshot, LabelSource, StyleRule
 from janus.models.evidence import EvidenceItem
 from janus.models.remediation import FixAuthorOutput
 
@@ -243,6 +243,20 @@ def test_selector_naming_two_shown_elements_is_not_mapped() -> None:
     ctx = context(snap("#a", '<p id="a" class="x">A</p>'), snap("#b", '<p id="b" class="x">B</p>'))
     assert "was not shown" in errors_for(fix("attr", **attr("p.x", set={"lang": "en"})), ctx)
     assert validate_output(fix("attr", **attr("p#b", set={"lang": "en"})), ctx) == []
+
+
+def test_css_fix_may_change_a_listed_page_rule() -> None:
+    rule = StyleRule(selector="#onetrust-banner-sdk .more", declarations="color: #b0b0b0")
+    ctx = context(
+        snap("#cookie-more", '<a id="cookie-more" class="more">x</a>', style_rules=[rule]),
+        types=("css",),
+    )
+    ok = fix("css", css="#onetrust-banner-sdk .more { color: #595959; }")
+    assert validate_output(ok, ctx) == []
+    other = fix("css", css=".more { color: #595959; }")
+    assert "or a page rule listed for it" in errors_for(other, ctx)
+    plain = context(snap("#cookie-more", '<a id="cookie-more">x</a>'), types=("css",))
+    assert "listed" not in errors_for(other, plain)
 
 
 def test_ambiguous_selector_and_incomplete_element() -> None:
@@ -596,3 +610,14 @@ def test_plan_fixable_cluster() -> None:
         (0, "#email"), (1, "#q"), (0, "#no-alt"),
     ]  # fmt: skip
     assert "axe:p2:label" not in plan.evidence_ids  # beyond max_pages
+
+
+def test_page_rules_are_shown_only_for_css_fixes() -> None:
+    from janus.agents.fix_author import _snapshot_lines  # pyright: ignore[reportPrivateUsage]
+
+    rule = StyleRule(selector="#onetrust-banner-sdk .more", declarations="color: #b0b0b0")
+    s = snap("#cookie-more", '<a id="cookie-more" class="more">x</a>', style_rules=[rule])
+    shown = "\n".join(_snapshot_lines(s, css=True))
+    assert "page rules that set these styles" in shown
+    assert "#onetrust-banner-sdk .more { color: #b0b0b0 }" in shown
+    assert "page rules" not in "\n".join(_snapshot_lines(s))

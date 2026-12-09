@@ -81,7 +81,7 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def _snapshot_lines(snap: ElementSnapshot) -> list[str]:
+def _snapshot_lines(snap: ElementSnapshot, *, css: bool = False) -> list[str]:
     shown = "full element" if snap.complete else "opening tag only: attr edits only"
     lines = [f"page {snap.page_index} | {snap.selector} | {shown}", f"  html: {snap.outer_html}"]
     if snap.parent_tag:
@@ -95,6 +95,13 @@ def _snapshot_lines(snap: ElementSnapshot) -> list[str]:
     styles = "; ".join(f"{k}: {v}" for k, v in snap.styles.items() if v)
     if styles:
         lines.append(f"  computed styles: {styles}")
+    if css and snap.style_rules:
+        rules = "; ".join(f"{r.selector} {{ {r.declarations} }}" for r in snap.style_rules)
+        lines.append(
+            "  page rules that set these styles (a css fix may change one of them, using its "
+            f"selector exactly; a rule on {snap.selector} alone loses to a more specific one): "
+            + rules
+        )
     return lines
 
 
@@ -130,7 +137,8 @@ def render_request(r: FixRequest, settings: Settings) -> str:
         for e in r.evidence
         if e.id in targeted
     ]
-    page_data = [line for s in r.snapshots if s.patchable for line in _snapshot_lines(s)]
+    css = "css" in r.plan.patch_types
+    page_data = [line for s in r.snapshots if s.patchable for line in _snapshot_lines(s, css=css)]
     for img in r.images:
         alt = "(empty: decorative)" if img.alt == "" else repr(img.alt)
         page_data.append(

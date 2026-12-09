@@ -398,13 +398,22 @@ def _check_css(css: str, ctx: ClusterFixContext, max_css: int) -> list[str]:
         return [f"CSS too long ({len(css)} characters, max {max_css}); make a minimal change"]
     rules, errors = css_rules(css)
     shown = {selector for (_, selector) in ctx.snapshots}
+    # the page rules that set an element's styles, which a fix may change instead
+    page_rules = {
+        part.strip()
+        for snap in ctx.snapshots.values()
+        for rule in snap.style_rules
+        for part in rule.selector.split(",")
+    }
+    shown |= {_PSEUDO_TAIL.sub("", r).strip() for r in page_rules}
     for selectors, declarations in rules:
         for selector in selectors:
             base = _PSEUDO_TAIL.sub("", selector).strip()
-            if base not in shown:
+            if selector not in page_rules and base not in shown:
                 errors.append(
                     f"CSS selector {selector!r} must target a selector you were shown "
                     "(optionally with a pseudo-class such as :focus-visible)"
+                    + (" or a page rule listed for it" if page_rules else "")
                 )
         hidden = [name for name, rx in HIDING_CSS.items() if rx.search(declarations)]
         if hidden:
