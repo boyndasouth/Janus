@@ -25,3 +25,7 @@ export type ScanEventType = ScanEvent["type"];
 export type EventOf<T extends ScanEventType> = Extract<ScanEvent, { type: T }>;
 export type ReportIssue = Schemas["ReportIssue"];
 export type ChecklistItem = Schemas["ChecklistItem"];
+export type CompareResponse = Schemas["CompareResponse"];
+export type ComparedFinding = Schemas["ComparedFinding"];
+export type ComparedPage = Schemas["ComparedPage"];
+export type FindingChanges = Schemas["FindingChanges"];

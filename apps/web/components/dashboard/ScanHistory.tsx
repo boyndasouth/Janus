@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { compareHref } from "@/components/scan/RescanActions";
 import { Badge, type Tone } from "@/components/ui/StatusBadge";
 import { buttonClass } from "@/components/ui/button";
 import { browserCall } from "@/lib/browser-api";
@@ -63,6 +64,14 @@ export function ScanHistory({ first }: { first: ScanPage }) {
                 <Link href={`/scan/${s.id}`} className="font-mono text-sm break-all underline underline-offset-4">
                   {s.start_url}
                 </Link>
+                {s.rescan_of && s.comparable && (
+                  <Link
+                    href={compareHref({ id: s.id, slug: null }, { id: s.rescan_of, slug: null })}
+                    className="mt-1 block text-sm underline underline-offset-4"
+                  >
+                    Compare with the earlier scan
+                  </Link>
+                )}
               </td>
               <td className="py-3 pr-4"><Badge tone={STATUS[s.status].tone}>{STATUS[s.status].word}</Badge></td>
               <td className="py-3 pr-4 tabular-nums">{s.score_before ?? "–"} → {s.score_after ?? "–"}</td>

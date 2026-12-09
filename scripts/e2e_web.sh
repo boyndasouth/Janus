@@ -42,7 +42,8 @@ for _ in $(seq 120); do curl -sf -o /dev/null http://localhost:3000/ && break; s
 docker compose exec -T redis sh -c 'redis-cli --scan --pattern "janus:rl:*" | xargs -r redis-cli del' >/dev/null
 
 say "warm up the dev server (compile every route once)"
-for path in / /how-it-works /bot /dashboard /r/warm-up "/scan/00000000-0000-0000-0000-000000000000?slug=x"; do
+for path in / /how-it-works /bot /dashboard /r/warm-up "/scan/00000000-0000-0000-0000-000000000000?slug=x" \
+            "/scan/00000000-0000-0000-0000-000000000000/compare?with=x"; do
   curl -s -o /dev/null --max-time 180 "http://localhost:3000$path" || true
 done
 
