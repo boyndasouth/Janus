@@ -1248,6 +1248,23 @@ worker, Chromium (~1 GB per scan) and Redis.
   verifies 0, honesty 0, 5 partly fixed issues. Misses: f05 region, f12 banner contrast, f20
   nested interactive.
 
+### Two follow-ups from fixture 20 _(2026-12-08)_
+- **`duplicate_landmark_unlabeled` → `COVERED_BY_AXE` (`landmark-unique`).** The accessibility
+  tree's report of unnamed duplicate landmarks has no selector; axe reports the same problem per
+  element. It now takes the axe finding's outcome instead of staying an untargetable open
+  finding, so fixture 20's landmark issue reads verified, not partly fixed. Two tests that used
+  this kind as their "no element" example now use `aria_misuse`.
+- **`nested-interactive` in `RETRY_ON_DECLINE`: tried and dropped.** The retry ran (the first
+  recorded decline retry) and the next model declined too, with a precise reason: separating
+  the link from the button needs a sibling element, and an html edit may only replace the one
+  element it targets. That is a limit of the fix rules, not of the model, and the list only
+  takes kinds a fixture shows verifying, so it is not added. `f20-nested-interactive` stays a
+  miss; fixing it needs either an edit that may replace an element with siblings, or a
+  different expectation, both the owner's call.
+- **Cost:** 5 real requests (3 for the retry experiment, deleted again; 2 for fixture 20's
+  report). **Eval:** fixes verified 0.611 / 0.759 verifiable (22 of 29), expectation match
+  0.958 (issue level 0.859), 4 partly fixed issues; everything else unchanged.
+
 ## 10. Frontend
 
 - **Decision:** Next.js 16 (App Router) in the compose `web` service, types generated from
