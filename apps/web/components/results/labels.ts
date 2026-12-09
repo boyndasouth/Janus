@@ -17,6 +17,29 @@ export function clusterStatus(status: string): Label {
   return CLUSTER_STATUS[status] ?? { tone: "neutral", word: status.replace(/_/g, " ") };
 }
 
+/** The outcome of one finding (one checked element or page-level result) inside an issue. */
+export const FINDING_STATUS: Record<Cluster["findings"][number]["status"], { tone: Tone; word: string }> = {
+  verified: { tone: "verified", word: "Fix verified" },
+  needs_human: { tone: "human", word: "Needs a human" },
+  not_attempted: { tone: "neutral", word: "Not fixed in this scan" },
+  rejected: { tone: "rejected", word: "Fix rejected" },
+};
+
+/** The findings of a partly fixed issue that still need a person, as "kind: why". */
+export function openFindings(findings: Cluster["findings"]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const f of findings) {
+    if (f.status === "verified") continue;
+    const line = f.reason ? `${f.kind}: ${f.reason}` : f.kind;
+    if (!seen.has(line)) {
+      seen.add(line);
+      out.push(line);
+    }
+  }
+  return out;
+}
+
 export const VERDICT: Record<Verification["status"], { tone: Tone; word: string }> = {
   verified: { tone: "verified", word: "Verified" },
   rejected: { tone: "rejected", word: "Rejected" },
