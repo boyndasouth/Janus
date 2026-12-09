@@ -1,6 +1,6 @@
 {
   "mode": "full",
-  "ran_at": "2026-12-08T19:13:59+00:00",
+  "ran_at": "2026-12-09T02:00:37+00:00",
   "models": {
     "primary": "gemini/gemini-3.5-flash-lite",
     "fallbacks": [
@@ -15,32 +15,32 @@
   },
   "cassette_mode": "replay",
   "summary": {
-    "fix_verified_rate": 0.583,
-    "fix_verified_rate_verifiable": 0.724,
+    "fix_verified_rate": 0.611,
+    "fix_verified_rate_verifiable": 0.759,
     "fix_verified_target": 0.7,
     "meets_fix_verified_target": true,
     "false_verify_rate": 0.0,
     "honesty_violations": 0,
     "expectation_match": 0.958,
     "expectation_match_without_same_as": 0.901,
-    "expectation_match_issue_level": 0.845,
-    "partly_fixed_issues": 5,
+    "expectation_match_issue_level": 0.859,
+    "partly_fixed_issues": 4,
     "finding_verified_rate": 0.672,
     "detection_recall": 1.0,
     "detection_precision": 0.95,
     "must_not_flag_hits": 0,
     "requests": 173,
-    "tokens": 296220,
+    "tokens": 296415,
     "attempted": 36,
-    "verified": 21,
-    "median_page_seconds": 8.8,
+    "verified": 22,
+    "median_page_seconds": 8.1,
     "est_tokens_per_5_page_scan": 60055,
-    "est_seconds_per_5_page_scan": 43.9,
+    "est_seconds_per_5_page_scan": 40.6,
     "decline_retries": {},
     "scan_5_pages_audited": 4,
     "scan_5_pages_requests": 15,
     "scan_5_pages_tokens": 20887,
-    "scan_5_pages_seconds": 10.7
+    "scan_5_pages_seconds": 11.4
   },
   "pages": [
     {
@@ -130,7 +130,7 @@
       "verified_findings": 4,
       "requests": 7,
       "tokens": 15348,
-      "seconds": 25.81,
+      "seconds": 14.18,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 2,
@@ -180,7 +180,7 @@
       "verified_findings": 1,
       "requests": 8,
       "tokens": 9325,
-      "seconds": 8.95,
+      "seconds": 6.28,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
@@ -240,7 +240,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 12011,
-      "seconds": 12.73,
+      "seconds": 9.23,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
@@ -312,7 +312,7 @@
       "verified_findings": 1,
       "requests": 8,
       "tokens": 18266,
-      "seconds": 8.69,
+      "seconds": 8.26,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
@@ -418,7 +418,7 @@
       "verified_findings": 2,
       "requests": 8,
       "tokens": 15822,
-      "seconds": 7.84,
+      "seconds": 7.07,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
@@ -467,7 +467,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 8507,
-      "seconds": 10.85,
+      "seconds": 9.69,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
@@ -516,7 +516,7 @@
       "verified_findings": 1,
       "requests": 8,
       "tokens": 11792,
-      "seconds": 7.67,
+      "seconds": 6.57,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8
@@ -576,7 +576,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 10152,
-      "seconds": 10.75,
+      "seconds": 7.29,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
@@ -659,7 +659,7 @@
       "verified_findings": 3,
       "requests": 9,
       "tokens": 13042,
-      "seconds": 7.01,
+      "seconds": 5.91,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7,
@@ -731,7 +731,7 @@
       "verified_findings": 0,
       "requests": 10,
       "tokens": 22606,
-      "seconds": 6.34,
+      "seconds": 5.6,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 9,
@@ -781,7 +781,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 8775,
-      "seconds": 10.23,
+      "seconds": 8.5,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
@@ -830,7 +830,7 @@
       "verified_findings": 1,
       "requests": 10,
       "tokens": 17249,
-      "seconds": 9.53,
+      "seconds": 9.19,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7,
@@ -891,7 +891,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 10102,
-      "seconds": 8.46,
+      "seconds": 8.12,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 7
@@ -940,7 +940,7 @@
       "verified_findings": 2,
       "requests": 7,
       "tokens": 10483,
-      "seconds": 7.72,
+      "seconds": 6.3,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 4,
@@ -1001,7 +1001,7 @@
       "verified_findings": 0,
       "requests": 7,
       "tokens": 9703,
-      "seconds": 3.68,
+      "seconds": 3.59,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
@@ -1062,7 +1062,7 @@
       "verified_findings": 0,
       "requests": 6,
       "tokens": 6458,
-      "seconds": 3.09,
+      "seconds": 2.99,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 5,
@@ -1123,7 +1123,7 @@
       "verified_findings": 1,
       "requests": 10,
       "tokens": 15956,
-      "seconds": 8.79,
+      "seconds": 9.36,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8,
@@ -1206,7 +1206,7 @@
       "verified_findings": 5,
       "requests": 10,
       "tokens": 18284,
-      "seconds": 9.1,
+      "seconds": 9.28,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 8,
@@ -1289,7 +1289,7 @@
       "verified_findings": 6,
       "requests": 9,
       "tokens": 19587,
-      "seconds": 13.63,
+      "seconds": 11.34,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 6,
@@ -1299,9 +1299,9 @@
     {
       "page": "20-frames-landmarks.html",
       "attempted": 4,
-      "verified": 1,
+      "verified": 2,
       "attempted_verifiable": 3,
-      "verified_verifiable": 1,
+      "verified_verifiable": 2,
       "ever_verified": 2,
       "false_verified": 0,
       "honesty_violations": [],
@@ -1347,8 +1347,8 @@
           "ok": true,
           "same_as": null,
           "ok_strict": true,
-          "outcome_issue_level": "needs_human",
-          "ok_issue_level": false
+          "outcome_issue_level": "verified",
+          "ok_issue_level": true
         },
         {
           "seed": "f20-nested-interactive",
@@ -1367,12 +1367,12 @@
       "findings_correct": 9,
       "labeled": true,
       "decline_retries": [],
-      "partly_fixed": 1,
+      "partly_fixed": 0,
       "targeted_findings": 5,
       "verified_findings": 2,
       "requests": 11,
-      "tokens": 29021,
-      "seconds": 29.47,
+      "tokens": 29216,
+      "seconds": 24.65,
       "pages_audited": 1,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 6,
@@ -1400,7 +1400,7 @@
       "verified_findings": 0,
       "requests": 10,
       "tokens": 13731,
-      "seconds": 7.86,
+      "seconds": 7.36,
       "pages_audited": 2,
       "requests_by_model": {
         "gemini/gemini-3.5-flash-lite": 3,
