@@ -871,6 +871,14 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **Older scans** can't be compared: `scans.findings_recorded` (set by the snapshot) tells a
   clean scan from one made before findings were stored, and the API answers
   `scan_predates_comparison` instead of guessing from clusters.
+- **Web (PR 2):** a finished scan shows "Scan again". The new scan's URL carries the earlier
+  scan's share code (`earlier_slug`), so its "Compare with the earlier scan" link works for a
+  visitor holding only links. The link goes to `/scan/{later}/compare?with=&slug=&with_slug=`,
+  and the dashboard links each re-scan the same way (owner token, no codes). The compare page
+  shows both "as found" scores, the three groups with their elements, the AI-influenced
+  findings in a collapsed section outside the totals, and the pages not compared. It says the
+  suggested fixes are not applied, so a change means the site changed. axe-clean in both
+  themes (`test_rescan_and_compare`).
 - **Alternatives rejected:** matching clusters by title or WCAG criterion (unstable between
   runs); comparing scores only (hides what changed); asking an AI to match findings (costs
   requests and can't be checked).
