@@ -6,7 +6,7 @@ An accessibility remediation crew: a multi-agent system that audits a live websi
 
 ![A finished scan: the agent graph, the step timeline, an automated score of 31 before and 96 after, and the issues with their verdicts](docs/screenshots/live-scan.png)
 
-_A scan of one seeded fixture page (local run). Real sites score much lower and need a human for more of their issues; see [Results](#results)._
+_A scan of one seeded fixture page (local run), taken before the December 2026 redesign, so the live site looks different. Real sites score much lower and need a human for more of their issues; see [Results](#results)._
 
 ## What it does
 
@@ -15,7 +15,7 @@ _A scan of one seeded fixture page (local run). Real sites score much lower and 
 3. **Verifies every fix** by applying it to a fresh copy of the page in headless Chromium and re-running the same checks. A fix that leaves the problem, moves it, or causes any new violation is rejected.
 4. **Reports honestly.** Every report lists what automated testing can't verify. A code gate blocks words like "compliant", "fully accessible" and "ADA certified" from any report.
 
-Janus never says a site meets a standard. Automated checks find only some barriers; the "Needs a human" tab lists the rest.
+Janus never says a site meets a standard. Automated checks find only some barriers; the "Referred to a human inspector" tab lists what it could not settle, plus what to always check by hand.
 
 **Compare two scans.** After you change your site, "Scan again" audits the same pages, and the compare page lists each finding as **no longer detected**, **new** or **still detected**, by page, rule and element. Janus's suggested fixes are never applied to your site, so a change there means the site itself changed; that is why nothing is called "fixed". Findings that involve an AI decision (image reviews, judgments, possible issues) can differ between two runs of an unchanged page, so they are listed apart and not counted. Only pages audited in both scans are compared. ([DECISIONS §6](docs/DECISIONS.md))
 
@@ -135,7 +135,7 @@ These vary from run to run. On Deque Mars the production run verified 0 fixes; a
 - **Hosting:** the backend is one Oracle Always Free VM. Oracle can reclaim idle instances; an hourly low-priority CPU burst is a mitigation, not a guarantee ([DEPLOY.md §9](docs/DEPLOY.md#9-idle-reclaim-protection)).
 - **The signed-in dashboard has no automated test** (a Supabase session can't be minted safely in tests); it was checked by hand.
 - Not inspected: CSS background images, `<canvas>`, and content inside iframes (axe runs in the main document; an iframe's title and focus are checked).
-- **Edge cases are bounded, not solved.** On very large pages a check can hit its time limit and the keyboard walk can stop early (both show in the scan's live timeline). Apps that render after a timer with no network request may be audited before they render. Cookie banners from known consent platforms are audited, then hidden for the keyboard walk and screenshots; home-made banners are audited like any other content.
+- **Edge cases are bounded, not solved.** On very large pages a check can hit its time limit and the keyboard walk can stop early (both show in the scan's live log). Apps that render after a timer with no network request may be audited before they render. Cookie banners from known consent platforms are audited, then hidden for the keyboard walk and screenshots; home-made banners are audited like any other content.
 
 ## Run it locally
 

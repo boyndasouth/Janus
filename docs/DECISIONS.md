@@ -1465,7 +1465,7 @@ not from bad drafts.
 - **Headers** (`next.config.ts`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy: frame-ancestors 'none'`, `Permissions-Policy` (camera, microphone, geolocation off). A full CSP would need nonces for Next's inline scripts.
 - **Checks:** `next build` passes (`/how-it-works` prerendered). Web tests: 105 Vitest, 16 e2e with axe on every page and tab in both themes.
 
-### "Inspection Tags" redesign (branch `ui-inspection`, experimental, not merged) _(2026-12-16/17)_
+### "Inspection Tags" redesign (branch `ui-inspection`, merged in PR #17 on 2026-12-17) _(2026-12-16/17)_
 - **What:** a frontend-only re-skin of `apps/web` as a fictional "Janus Office of Web
   Inspection". A scan is an inspection visit, an issue a violation tag, a fix a correction
   notice (Form JNS-7), the report the inspector's file, and the dashboard a case file cabinet.
@@ -1554,8 +1554,8 @@ not from bad drafts.
   `docs/screenshots/inspection/` by `SCREENSHOT_DIR=docs/screenshots/inspection bash
   scripts/e2e_web.sh` (untracked).
 - **What we'd change:** the pastiche costs some reading speed: "Referred to a human inspector"
-  is longer than "Needs a human". If the branch is merged, the README screenshots and DEMO.md
-  wording need retaking (LAUNCH_CHECKLIST §2).
+  is longer than "Needs a human". DEMO.md uses the new labels; the README screenshot
+  still has to be retaken (LAUNCH_CHECKLIST §2).
 
 ## 11. Observability
 
