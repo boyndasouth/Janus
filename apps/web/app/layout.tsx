@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
-import { THEME_SCRIPT } from "@/lib/theme";
+import { ThemeScript } from "@/components/layout/ThemeScript";
 
 import "./globals.css";
 
@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <ThemeScript />
       </head>
       <body className="flex min-h-dvh flex-col bg-paper text-ink antialiased">
         <SiteHeader />
