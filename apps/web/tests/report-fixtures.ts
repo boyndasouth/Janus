@@ -1,4 +1,4 @@
-import type { Cluster, Report } from "@/lib/types";
+import type { Cluster, Report, ScanSummary } from "@/lib/types";
 
 /** A stored report in the shape the API returns; override what a test needs. */
 export function report(over: Partial<Report> = {}): Report {
@@ -101,3 +101,23 @@ export const someCluster = (over: Partial<Cluster> = {}): Cluster =>
     proposals: [],
     ...over,
   }) as Cluster;
+
+/** A scan as GET /api/me/scans lists it (dashboard, share page). */
+export const scanSummary = (id: string, over: Partial<ScanSummary> = {}): ScanSummary => ({
+  id,
+  start_url: "https://site.test/forms/apply",
+  status: "completed",
+  page_budget: 5,
+  score_before: 31,
+  score_after: 96,
+  tokens_used: 0,
+  error: null,
+  is_example: false,
+  share_slug: `slug-${id.slice(0, 4)}`,
+  created_at: "2026-12-16T14:02:00Z",
+  started_at: null,
+  finished_at: null,
+  rescan_of: null,
+  comparable: true,
+  ...over,
+});

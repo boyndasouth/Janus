@@ -216,10 +216,22 @@ export const SHARE = {
 
 export const CABINET = {
   title: "Case file cabinet",
+  intro: (name: string) =>
+    `Signed in as ${name}. One folder per inspection, newest first. A true copy (share link) opens a read-only file.`,
+  signedOut:
+    "Sign in with GitHub to keep a history of your scans in a case file cabinet, share report links with your team, and audit up to 15 pages per scan.",
+  list: "Case files, newest first",
+  caseNo: "Case No.",
   premises: "Premises",
+  score: "Automated score",
   open: "Open file",
   copy: "True copy (share link)",
   compare: "Compare with the earlier visit",
+  empty: "The cabinet is empty: no inspections filed yet.",
+  apply: "File an application to start your history.",
+  more: "Open the next drawer (older cases)",
+  loading: "Loading…",
+  error: "Older cases could not be loaded. Try again.",
 } as const;
 
 /** "Case No. JNS-26-3F9A12C4": the year the case was received and the scan id's first 8 hex

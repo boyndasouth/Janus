@@ -15,6 +15,7 @@ import type { ReactElement } from "react";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ScanHistory } from "@/components/dashboard/ScanHistory";
 import { CertificateWithheld } from "@/components/results/CertificateWithheld";
 import { FixList } from "@/components/results/FixList";
 import { IssueList } from "@/components/results/IssueList";
@@ -24,7 +25,7 @@ import { ResultTabs } from "@/components/results/ResultTabs";
 import { ScoreCard } from "@/components/scan/ScoreCard";
 import { COPY_DECK } from "@/lib/copy/inspection";
 
-import { meta as fileMeta, report, reportStates, someCluster } from "./report-fixtures";
+import { meta as fileMeta, report, reportStates, scanSummary, someCluster } from "./report-fixtures";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/" }));
 vi.mock("@/lib/use-session", () => ({ useSession: () => null }));
@@ -176,6 +177,20 @@ const SCREENS: [string, ReactElement][] = [
   ["scorecard", <ScoreCard key="s" before={31} after={96} counts={{ verified: 3, rejected: 0, needs_human: 1 }} finished />],
   ["certificate", <CertificateWithheld key="c" referred={0} />],
   ["referrals", <NeedsHuman key="r" clusters={[someCluster()]} report={report()} />],
+  [
+    "case file cabinet",
+    <ScanHistory
+      key="d"
+      first={{
+        items: [
+          scanSummary("3f9a12c4-0000-4000-8000-000000000001"),
+          scanSummary("3f9a12c4-0000-4000-8000-000000000002", { status: "failed", rescan_of: "x" }),
+        ],
+        next_before: "c",
+      }}
+    />,
+  ],
+  ["empty cabinet", <ScanHistory key="e" first={{ items: [], next_before: null }} />],
   ["tabs while the file is pending", <ResultTabs key="t" clusters={[]} report={null} reportState="pending" inProgress meta={fileMeta} />],
   ...reportStates().map(
     (s) => [`inspector's file (${s.name})`, <ReportView key={s.name} report={s.report} meta={fileMeta} />] as [string, ReactElement],

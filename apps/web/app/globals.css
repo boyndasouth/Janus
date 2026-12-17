@@ -395,6 +395,36 @@ a {
   }
 }
 
+/* ---- Case file cabinet ---------------------------------------------------------------------
+   A folder: a tab (case number and date) sitting on a folder body, both in the cabinet tone with
+   a ruled edge. Plain fills only, nothing behind the text. */
+.folder-tab {
+  display: inline-block;
+  max-width: 100%;
+  position: relative;
+  z-index: 1;
+  margin-inline-start: 1rem;
+  margin-bottom: -1px;
+  padding: 0.3rem 0.9rem 0.35rem;
+  background: var(--cabinet);
+  border: 1px solid var(--rule-strong);
+  border-bottom-color: var(--cabinet);
+  border-radius: 0.5rem 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.folder-body {
+  background: var(--cabinet);
+  border: 1px solid var(--rule-strong);
+  box-shadow: 5px 5px 0 var(--rule);
+}
+
+@media (forced-colors: active) {
+  .folder-tab {
+    border-bottom-color: Canvas;
+  }
+}
+
 /* The clipboard clip over the inspection route (decoration only). */
 .clip-art {
   position: absolute;
