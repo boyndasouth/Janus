@@ -5,6 +5,7 @@ import "@xyflow/react/dist/base.css";
 import {
   type Edge as FlowEdge,
   Handle,
+  MarkerType,
   type Node,
   type NodeProps,
   Position,
@@ -31,10 +32,19 @@ type StopNodeData = {
   status: AgentStatus;
   inspectors: { name: string; status: AgentStatus }[];
   note?: string;
+  height: number;
+  /** False on /how-it-works: no scan is running, so there is no state to show. */
+  showStatus: boolean;
 };
 type StopNode = Node<StopNodeData, "stop">;
 
-const NODE_W = 196;
+const NODE_W = 204;
+const GAP = 40;
+/** Route lines meet every card at its title, so they run straight whatever a card lists. */
+const LINE_Y = 21;
+/** How far the retry loop runs outside the cards, and the room it needs there. */
+const LOOP_OFFSET = 22;
+const LOOP_ROOM = 40;
 
 /** The checkbox on the clipboard: filled and ticked when done, half-filled in progress. */
 function Box({ status }: { status: AgentStatus }) {
@@ -65,60 +75,71 @@ const MARK: Record<AgentStatus, string> = { idle: "·", active: "▸", done: "�
 const StopBox = memo(function StopBox({ data }: NodeProps<StopNode>) {
   return (
     <div
-      style={{ width: NODE_W }}
+      style={{ width: NODE_W, height: data.height }}
       className={cx(
-        "bg-field px-3 py-2 text-left",
+        "bg-field px-3 py-2.5 text-left",
         data.status === "active" ? "border-2 border-ink" : "border border-rule-strong",
       )}
     >
-      {["l", "t"].map((id) => (
-        <Handle key={id} id={id} type="target" position={id === "l" ? Position.Left : Position.Top} isConnectable={false} className="!opacity-0" />
-      ))}
-      <Handle id="d" type="target" position={Position.Bottom} isConnectable={false} className="!left-[70%] !opacity-0" />
-      <Handle id="rt" type="target" position={Position.Right} isConnectable={false} className="!top-[70%] !opacity-0" />
+      <Handle id="l" type="target" position={Position.Left} isConnectable={false} style={{ top: LINE_Y }} className="!opacity-0" />
+      <Handle id="t" type="target" position={Position.Top} isConnectable={false} className="!opacity-0" />
+      <Handle id="loop-in-b" type="target" position={Position.Bottom} isConnectable={false} className="!opacity-0" />
+      <Handle id="loop-in-r" type="target" position={Position.Right} isConnectable={false} className="!opacity-0" />
       <div className="flex items-start gap-2">
-        <Box status={data.status} />
+        {data.showStatus && <Box status={data.status} />}
         <div>
           <p className="text-sm leading-tight font-bold">{data.label}</p>
-          <p className={cx("font-mono text-sm", data.status === "active" && "underline decoration-2 underline-offset-4")}>
-            {LIVE.stopWord[data.status]}
-          </p>
+          {data.showStatus && (
+            <p className={cx("font-mono text-sm", data.status === "active" && "underline decoration-2 underline-offset-4")}>
+              {LIVE.stopWord[data.status]}
+            </p>
+          )}
         </div>
       </div>
-      <ul className="mt-1.5 flex flex-col text-sm leading-snug text-ink-soft">
+      <ul className="mt-2 flex flex-col text-sm leading-snug text-ink-soft">
         {data.inspectors.map((i) => (
-          // Hanging indent: the mark has its own column, so a wrapped name lines up with the name.
-          <li key={i.name} className="grid grid-cols-[1rem_minmax(0,1fr)]">
-            <span className="font-mono">{MARK[i.status]}</span>
+          // Hanging indent: the mark has its own column, so the names line up.
+          <li key={i.name} className={cx(data.showStatus && "grid grid-cols-[1rem_minmax(0,1fr)]")}>
+            {data.showStatus && <span className="font-mono">{MARK[i.status]}</span>}
             <span className="min-w-0">{i.name}</span>
           </li>
         ))}
       </ul>
       {data.note && <p className="mt-1 text-sm leading-snug text-ink-soft italic">{data.note}</p>}
-      {["r", "b"].map((id) => (
-        <Handle key={id} id={id} type="source" position={id === "r" ? Position.Right : Position.Bottom} isConnectable={false} className="!opacity-0" />
-      ))}
-      <Handle id="u" type="source" position={Position.Top} isConnectable={false} className="!left-[70%] !opacity-0" />
-      <Handle id="rs" type="source" position={Position.Right} isConnectable={false} className="!top-[30%] !opacity-0" />
+      <Handle id="r" type="source" position={Position.Right} isConnectable={false} style={{ top: LINE_Y }} className="!opacity-0" />
+      <Handle id="b" type="source" position={Position.Bottom} isConnectable={false} className="!opacity-0" />
+      <Handle id="loop-out-r" type="source" position={Position.Right} isConnectable={false} className="!opacity-0" />
     </div>
   );
 });
 
 const nodeTypes = { stop: StopBox };
 
-// Phone layout stacks the stops, so each one starts below the previous stop's (estimated) height
-// instead of a fixed step: Detect lists five inspectors, Triage one.
-const STACK_GAP = 56;
-function stopHeight(stop: (typeof STOPS)[number]): number {
-  const lines = stop.agents.reduce((h, id) => h + ((AGENTS.find((a) => a.id === id)?.name.length ?? 0) > 18 ? 2 : 1), 0);
-  return 80 + lines * 20 + (stop.id === "report" ? 44 : 0);
+/** Height a stop's card needs: title, state, one line per inspector, and the report's note. */
+function stopHeight(stop: (typeof STOPS)[number], showStatus: boolean): number {
+  return (showStatus ? 70 : 50) + stop.agents.length * 20 + (stop.id === "report" ? 44 : 0);
 }
-let stackTop = 0;
-const STACK_Y = STOPS.map((stop) => {
-  const y = stackTop;
-  stackTop += stopHeight(stop) + STACK_GAP;
-  return y;
-});
+
+const STACK_GAP = 40;
+
+/** Wide screens: one row of equal cards. Phones: a stack with equal gaps between the cards. */
+function layout(vertical: boolean, showStatus: boolean) {
+  const heights = STOPS.map((stop) => stopHeight(stop, showStatus));
+  if (!vertical) {
+    const height = Math.max(...heights);
+    return {
+      boxes: STOPS.map((_, n) => ({ x: n * (NODE_W + GAP), y: 0, height })),
+      canvas: height + 2 * LOOP_ROOM,
+    };
+  }
+  let y = 0;
+  const boxes = heights.map((height) => {
+    const box = { x: 0, y, height };
+    y += height + STACK_GAP;
+    return box;
+  });
+  return { boxes, canvas: y - STACK_GAP + 32 };
+}
 
 const NARROW = "(max-width: 767px)";
 
@@ -137,8 +158,8 @@ function useNarrow(): boolean {
 /** Handles for a route line: left to right on wide screens, top to bottom on phones; the
  * retry loop runs back along the other side. */
 function handles(loop: boolean, vertical: boolean): { sourceHandle: string; targetHandle: string } {
-  if (vertical) return loop ? { sourceHandle: "rs", targetHandle: "rt" } : { sourceHandle: "b", targetHandle: "t" };
-  return loop ? { sourceHandle: "b", targetHandle: "d" } : { sourceHandle: "r", targetHandle: "l" };
+  if (vertical) return loop ? { sourceHandle: "loop-out-r", targetHandle: "loop-in-r" } : { sourceHandle: "b", targetHandle: "t" };
+  return loop ? { sourceHandle: "b", targetHandle: "loop-in-b" } : { sourceHandle: "r", targetHandle: "l" };
 }
 
 /**
@@ -149,18 +170,21 @@ function handles(loop: boolean, vertical: boolean): { sourceHandle: string; targ
 export default function AgentGraph({
   agents,
   activeEdges,
+  showStatus = true,
 }: {
   agents: Record<AgentId, AgentStatus>;
   activeEdges: string[];
+  showStatus?: boolean;
 }) {
   const reduced = useReducedMotion();
   const vertical = useNarrow();
+  const { boxes, canvas } = useMemo(() => layout(vertical, showStatus), [vertical, showStatus]);
   const nodes = useMemo<StopNode[]>(
     () =>
       STOPS.map((stop, n) => ({
         id: stop.id,
         type: "stop",
-        position: vertical ? { x: 0, y: STACK_Y[n] ?? 0 } : { x: n * (NODE_W + 52), y: 0 },
+        position: { x: boxes[n]!.x, y: boxes[n]!.y },
         data: {
           label: LIVE.stops[stop.id],
           status: stopStatus(stop.id, agents),
@@ -169,41 +193,47 @@ export default function AgentGraph({
             status: agents[id],
           })),
           note: stop.id === "report" ? LIVE.revise : undefined,
+          height: boxes[n]!.height,
+          showStatus,
         },
         draggable: false,
         selectable: false,
         focusable: false,
       })),
-    [agents, vertical],
+    [agents, boxes, showStatus],
   );
   const live = useMemo(() => activeStopEdges(activeEdges), [activeEdges]);
   const edges = useMemo<FlowEdge[]>(
     () =>
       STOP_EDGES.map((e) => {
         const on = live.includes(e.id);
+        const stroke = on ? "var(--ledger)" : "var(--rule-strong)";
         return {
           id: e.id,
           source: e.from as StopId,
           target: e.to as StopId,
           ...handles(e.label !== undefined, vertical),
+          type: "smoothstep",
+          pathOptions: { offset: LOOP_OFFSET, borderRadius: 6 },
+          markerEnd: { type: MarkerType.ArrowClosed, color: stroke, width: 16, height: 16, markerUnits: "userSpaceOnUse" },
           label: e.label,
           animated: on && !reduced,
           focusable: false,
           selectable: false,
           style: {
-            stroke: on ? "var(--ledger)" : "var(--rule-strong)",
+            stroke,
             strokeWidth: on ? 2.5 : 1.5,
             strokeDasharray: e.label ? "5 4" : undefined,
           },
           labelStyle: { fill: "var(--ink-soft)", fontSize: 14 },
-          labelBgStyle: { fill: "var(--paper)" },
+          labelBgStyle: { fill: "var(--field)" },
         };
       }),
     [live, vertical, reduced],
   );
 
   return (
-    <div aria-hidden="true" className={cx("w-full", vertical ? "h-[980px]" : "h-[300px]")}>
+    <div aria-hidden="true" className="w-full" style={{ height: canvas }}>
       <ReactFlow
         key={vertical ? "v" : "h"}
         style={{ background: "transparent" }}
@@ -211,7 +241,7 @@ export default function AgentGraph({
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.06, maxZoom: 1 }}
+        fitViewOptions={{ padding: 0.01, maxZoom: 1 }}
         nodesDraggable={false}
         nodesConnectable={false}
         nodesFocusable={false}

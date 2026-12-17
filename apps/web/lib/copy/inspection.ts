@@ -72,7 +72,7 @@ export const LIVE = {
   visitPending: "Visit not begun",
   route: "Inspection route",
   routeCaption:
-    "Each stop is checked off as its inspectors finish; the retry and revision loops are drawn as dashed lines.",
+    "Each stop is checked off as its inspectors finish; the dashed line is the retry loop.",
   log: "Inspector's log",
   officeUse: "For office use only",
   officeCaseId: "Case id",

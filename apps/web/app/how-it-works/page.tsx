@@ -34,7 +34,7 @@ export default function HowItWorks() {
       <section aria-labelledby="agents-heading" className="mt-12">
         <h2 id="agents-heading" className="font-display text-3xl font-semibold">Ten agents, four crews</h2>
         <figure className="mt-4 overflow-x-auto rounded-sm border border-rule bg-surface px-2">
-          <div className="min-w-[880px]">
+          <div className="md:min-w-[880px]">
             <StaticGraph />
           </div>
           <figcaption className="px-2 pb-3 text-sm text-ink-soft">

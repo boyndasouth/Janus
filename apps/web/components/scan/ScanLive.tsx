@@ -27,7 +27,7 @@ import { Timeline } from "./Timeline";
 
 const AgentGraph = dynamic(() => import("./AgentGraph"), {
   ssr: false,
-  loading: () => <div className="h-[300px]" />,
+  loading: () => <div className="h-[250px]" />,
 });
 
 const STATUS = SCAN_STATUS;
