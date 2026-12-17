@@ -197,6 +197,13 @@ class Settings(BaseSettings):
     evidence_signed_url_ttl_s: int = 3_600
     evidence_retention_days_anon: int = 7
 
+    # Report PDF export (rendered by the API's Chromium, cached in the evidence bucket)
+    pdf_render_timeout_s: float = 30.0
+    pdf_lock_wait_s: float = 10.0
+    """How long a request waits for another render to finish before 503 pdf_busy."""
+    pdf_max_screenshots: int = 12
+    pdf_max_screenshot_bytes: int = 1_500_000
+
     # API
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
     rate_limit_anon_per_hour: int = 3
