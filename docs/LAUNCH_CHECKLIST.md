@@ -18,6 +18,8 @@ security checks come last on purpose, right before the repo becomes public.
       predates the Milestone 6 label fix and shows "Topic" twice.
 - [ ] Record the 90-second video using [DEMO.md](DEMO.md) (after the 24 h cache expires; costs
       ~10–20 real LLM requests per attempt). Add captions.
+- [ ] If ui-inspection is merged: retake README screenshots, update docs/DEMO.md wording to the
+      new labels.
 - [ ] Export a 5–10 s GIF of the live graph and timeline; add it near the top of the README
       (or replace the screenshot).
 - [ ] **Check `docs/screenshots/langfuse-trace.png` (and `apps/web/public/langfuse-trace.png`)

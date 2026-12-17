@@ -1465,6 +1465,98 @@ not from bad drafts.
 - **Headers** (`next.config.ts`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy: frame-ancestors 'none'`, `Permissions-Policy` (camera, microphone, geolocation off). A full CSP would need nonces for Next's inline scripts.
 - **Checks:** `next build` passes (`/how-it-works` prerendered). Web tests: 105 Vitest, 16 e2e with axe on every page and tab in both themes.
 
+### "Inspection Tags" redesign (branch `ui-inspection`, experimental, not merged) _(2026-12-16/17)_
+- **What:** a frontend-only re-skin of `apps/web` as a fictional "Janus Office of Web
+  Inspection". A scan is an inspection visit, an issue a violation tag, a fix a correction
+  notice (Form JNS-7), the report the inspector's file, and the dashboard a case file cabinet.
+  Every file carries a Certificate of Occupancy stamped **Withheld — pending human
+  inspection**, in every report state, with no exceptions. The design is in
+  [DESIGN_INSPECTION.md](DESIGN_INSPECTION.md). The owner's rule held: no API, Flow,
+  validation or honesty-gate changes, no new runtime dependencies, no real LLM requests.
+- **Fonts swapped:** Fraunces + IBM Plex Sans are replaced by **Archivo** (variable, width axis)
+  for headings, labels, stamps and body text, with **IBM Plex Mono** kept for case numbers,
+  selectors, code and the log. Both still load through `next/font/google` (self-hosted at build
+  time; no npm dependency). No text is smaller than 14px.
+- **Deviations from the brief (D1–D7, approved; details in DESIGN_INSPECTION.md §9):**
+  - D1: the fine print says "does not certify that any site meets an accessibility standard
+    or law", not "does not certify compliance" (which trips the existing banned regex).
+  - D2: `not_attempted` is "No correction attempted"; "Not inspected" is only for pages
+    that were never audited.
+  - D3: "True copy of the inspector's file", not "Certified true copy".
+  - D4: an unverified fix reads "Correction drafted, awaiting re-inspection".
+  - D5: two inks (red, ledger blue) plus black.
+  - D6: the office-use panel shows machine tokens, not an LLM request count (not in the API).
+  - D7: React Flow is kept, with 5 route stops instead of 10 agent nodes.
+- **Word spacing (Archivo):** Archivo's space glyph is narrow by design (0.21em; most text
+  faces use 0.25–0.28em). Headless Chromium on Linux also rounds glyph advances to whole
+  pixels, which turns the space into 3px and widens the letters. In a 16px headline the
+  words looked run together. Edge on Windows does not round the letters, but its word gaps
+  were still tight. Fix: `text-rendering: geometricPrecision` (fractional advances) plus
+  `word-spacing: 0.06em` on the body. Code, kbd, pre, samp and `.font-mono` keep normal
+  spacing.
+- **Banned phrases for the pastiche (owner's addition 2):**
+  - `tests/honesty-inspection.test.tsx` checks `\bapproved\b`, `\bcertif`,
+    `passed inspection`, `certified accessible` and "certificate … issued/granted" in
+    user-facing strings only. It reads three sources: (a) the copy deck
+    (`lib/copy/inspection.ts`, calling its functions with sample arguments), (b) the
+    rendered DOM of every inspection screen (form, tags, notices, scorecard, certificate,
+    referrals, pending tabs, four report states, cabinet), and (c) JSX text and string
+    literals read with the TypeScript compiler API. Class names, hrefs, ids, id-reference
+    ARIA attributes and `cx()` calls are skipped.
+  - A match is excused only if it lies entirely inside one of three listed exceptions:
+    "Certificate of Occupancy" (the certificate's name), "this certificate is never issued
+    by a machine" (the standing rule) and "does not certify that any site meets" (the
+    landing fine print). So "Certificate of Occupancy issued" still fails.
+  - The older whole-file test (`honesty.test.ts`) is unchanged.
+- **Case number:** "JNS-YY-XXXXXXXX" uses the scan id's first 8 hex digits. The full id
+  is already public to anyone who can read the scan, and it grants nothing without the
+  owner's session or the share slug. The slug itself, the actual credential, is never used.
+- **Found and fixed along the way:**
+  - axe `landmark-unique`: repeated per-notice checklist `<section aria-labelledby>`s
+    with the same name became duplicate region landmarks. They are now a heading plus a
+    labelled list, with a Vitest guard.
+  - The large WITHHELD stamp's tilt overlapped its heading. It now has a third of the tilt,
+    a max width and margins.
+  - Vitest's import rewrite breaks a test that imports a binding named `meta` (it collides
+    with `import.meta`), so the fixture is imported as `fileMeta`.
+  - The Next dev overlay's "1 Issue" badge, seen once in a dark landing screenshot, was the
+    root layout's raw theme `<script>`. It had been there since Milestone 5. Whenever React
+    renders the layout from scratch on the client (the dev not-found shell
+    `<html id="__next_error__">`, or an error recovery), React 19 logs "Encountered a script
+    tag" and never runs it, so the dev 404 page also got no theme. `next/script`
+    `beforeInteractive` did not help (it is still a client-rendered `<script>`).
+    `components/layout/ThemeScript.tsx` renders the script only in the server HTML and while
+    hydrating (`useSyncExternalStore` server snapshot). On a fresh client render it renders
+    nothing and applies the saved choice in a layout effect. The screenshot test reads the
+    overlay and fails with its text if an Issue shows; that is how this was caught on
+    `/r/not-a-real-link`.
+- **Accessibility compromises (accepted, listed for review):**
+  - Field numbers ("1.", "2.") are `aria-hidden`, so the accessible name is the words
+    ("Address of premises"). Label-in-name still holds for the words.
+  - Below `sm`, the correction-notice diff table stacks. It keeps explicit ARIA table roles
+    (`display:block` drops table semantics in some browsers). The header row is `sr-only`
+    there, and each cell repeats its header as an `aria-hidden` visible label.
+  - The inspection route draws two layouts (a horizontal row, or a vertical stack on phones)
+    from a media query. Both stay inside the `aria-hidden` canvas; the hidden text list is
+    the accessible version.
+  - The inspector's log reads time first, then the entry (a log convention). This is longer
+    for screen-reader users than the old entry-first order.
+  - "Do not write below this line" is `aria-hidden` (decoration), as are the referral
+    numbers (the `<ol>` already numbers them).
+  - Each cabinet folder's links ("Open file", "True copy (share link)", "Compare with the
+    earlier visit") add the case number as `sr-only` text after the visible words. Names
+    stay unique, and label-in-name holds.
+  - The signed-in cabinet has no e2e test (a Supabase session can't be minted safely in
+    tests). It is covered by Vitest. It was checked once in a real browser through a
+    temporary, uncommitted page with sample data: axe clean in light, dark and at 390px.
+- **Tests:** Vitest 301 (22 files); e2e 23 passed (axe on every page and tab in both themes,
+  plus reduced motion and `prefers-contrast: more`). Review screenshots are written to
+  `docs/screenshots/inspection/` by `SCREENSHOT_DIR=docs/screenshots/inspection bash
+  scripts/e2e_web.sh` (untracked).
+- **What we'd change:** the pastiche costs some reading speed: "Referred to a human inspector"
+  is longer than "Needs a human". If the branch is merged, the README screenshots and DEMO.md
+  wording need retaking (LAUNCH_CHECKLIST §2).
+
 ## 11. Observability
 
 - **Decision:** Langfuse over OpenTelemetry from a private `TracerProvider`, with an attribute
