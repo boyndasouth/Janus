@@ -3,7 +3,7 @@ import type { Cluster, PatchEdit, Proposal } from "@/lib/types";
 
 import { AttrChangeView, DiffView } from "./DiffView";
 import { Evidence } from "./Evidence";
-import { checkLabel, clusterStatus, VERDICT, wcagLabel } from "./labels";
+import { checkLabel, clusterStatus, NOT_VERIFIED, VERDICT, wcagLabel } from "./labels";
 
 function EditView({ edit, n }: { edit: PatchEdit; n: number }) {
   const caption = `Edit ${n} · page ${edit.page_index + 1} · ${edit.selector}`;
@@ -22,7 +22,7 @@ function EditView({ edit, n }: { edit: PatchEdit; n: number }) {
 
 function ProposalView({ proposal, onExpired }: { proposal: Proposal; onExpired?: () => void }) {
   const v = proposal.verification;
-  const verdict = v ? VERDICT[v.status] : { tone: "neutral" as const, word: "Not verified yet" };
+  const verdict = v ? VERDICT[v.status] : NOT_VERIFIED;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">

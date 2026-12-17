@@ -314,3 +314,52 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- Violation tags ----------------------------------------------------------------------
+   A hang tag with chamfered top corners: two clipped layers behind the content (a 1px
+   rule-strong edge, then the field paper), so nothing textured sits behind the text. */
+.tag {
+  position: relative;
+  isolation: isolate;
+  padding: 2.75rem 1.1rem 1.1rem;
+  --chamfer: 1.25rem;
+}
+
+.tag::before,
+.tag::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  clip-path: polygon(
+    var(--chamfer) 0,
+    calc(100% - var(--chamfer)) 0,
+    100% var(--chamfer),
+    100% 100%,
+    0 100%,
+    0 var(--chamfer)
+  );
+}
+
+.tag::before {
+  inset: 0;
+  background: var(--rule-strong);
+}
+
+.tag::after {
+  inset: 1px;
+  background: var(--field);
+}
+
+.tag-eyelet {
+  position: absolute;
+  top: -1.5rem;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--rule-strong);
+}
+
+@media (forced-colors: active) {
+  .tag {
+    border: 1px solid CanvasText;
+  }
+}

@@ -67,7 +67,7 @@ describe("DiffView", () => {
 describe("FixList", () => {
   it("shows the latest attempt's verdict first and keeps earlier attempts", () => {
     render(<FixList clusters={[cluster]} />);
-    expect(screen.getByText("Verified")).toBeTruthy();
+    expect(screen.getByText("Re-inspected: passed")).toBeTruthy();
     expect(screen.getByText(/1 earlier attempt/)).toBeTruthy();
     expect(screen.getAllByRole("table", { name: "Checks re-run in the browser" })).toHaveLength(2);
   });
@@ -87,7 +87,7 @@ describe("ResultTabs", () => {
 });
 
 describe("an issue status the page doesn't know", () => {
-  it("shows a neutral badge with the status spelled out instead of crashing", async () => {
+  it("shows a black stamp with the status spelled out instead of crashing", async () => {
     const { IssueList } = await import("@/components/results/IssueList");
     const newer = { ...cluster, status: "some_new_status" } as unknown as Cluster;
     render(<IssueList clusters={[newer]} />);
@@ -110,12 +110,13 @@ describe("a partly fixed issue", () => {
   it("lists each finding with its own outcome on the Issues tab", async () => {
     const { IssueList } = await import("@/components/results/IssueList");
     render(<IssueList clusters={[partly]} />);
-    expect(screen.getByText("Partly fixed")).toBeTruthy();
-    const list = screen.getByRole("list", { name: "Findings in this issue" });
+    expect(screen.getByText("Partly corrected")).toBeTruthy();
+    expect(screen.getByText("Referred to human inspector")).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Findings on this tag" });
     const items = within(list).getAllByRole("listitem").map((li) => li.textContent);
     expect(items).toEqual([
-      "Fix verifiedlabelthe finding is gone after the patch",
-      "Not fixed in this scanlabel-title-onlyno automatic fix yet",
+      "Re-inspected: passedlabelthe finding is gone after the patch",
+      "No correction attemptedlabel-title-onlyno automatic fix yet",
     ]);
   });
 
@@ -130,6 +131,6 @@ describe("a partly fixed issue", () => {
 
   it("says on the Fixes tab why a verified fix did not settle the whole issue", () => {
     render(<FixList clusters={[partly]} />);
-    expect(screen.getByText(/Issue: Partly fixed\./)).toBeTruthy();
+    expect(screen.getByText(/Issue: Partly corrected\./)).toBeTruthy();
   });
 });

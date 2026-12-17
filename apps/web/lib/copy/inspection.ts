@@ -1,0 +1,190 @@
+/**
+ * The copy deck for the "Inspection Tags" design (docs/DESIGN_INSPECTION.md §5). Every new
+ * user-facing string lives here so tests/honesty.test.ts can check them as data.
+ *
+ * Rules: the office, its forms and case numbers are fictional and Janus-branded; nothing here
+ * says a site meets a standard. The Certificate of Occupancy is always withheld.
+ */
+
+export const OFFICE = {
+  name: "Office of Web Inspection",
+  fullName: "Janus Office of Web Inspection",
+  footerNote:
+    "Janus Office of Web Inspection is fictional. Forms JNS-1 and JNS-7 (Rev. 2026) are Janus forms, not government forms.",
+} as const;
+
+export const STAMPS = {
+  violation: "Violation",
+  passed: "Re-inspected: passed",
+  failed: "Re-inspected: failed",
+  partly: "Partly corrected",
+  referred: "Referred to human inspector",
+  noAttempt: "No correction attempted",
+  drafted: "Correction drafted, awaiting re-inspection",
+  notInspected: "Not inspected",
+  queued: "Awaiting inspector",
+  running: "Inspection in progress",
+  completed: "Inspection completed",
+  partial: "Inspection completed: partial",
+  failedScan: "Inspection abandoned",
+  withheld: "Withheld — pending human inspection",
+} as const;
+
+export const LANDING = {
+  eyebrow: "Permit counter · Window 1",
+  formTitle: "Application for Inspection",
+  formNumber: "Form JNS-1 (Rev. 2026)",
+  legend: "Premises",
+  urlLabel: "Address of premises",
+  urlHelp: "A public web address, e.g. https://example.gov/. Inspectors stay on the same site.",
+  pagesLabel: "Number of rooms to inspect",
+  pagesHelpAnon: "Pages of the site to audit. Up to 5; 15 when signed in.",
+  pagesHelpSignedIn: "Pages of the site to audit. Up to 15 while signed in.",
+  submit: "File application",
+  busy: "Filing…",
+  officeUse: "For office use only",
+  officeReceived: "Received",
+  officeOnFiling: "on filing",
+  officeInspector: "Inspector",
+  officeAssigned: "assigned on filing",
+  officeCase: "Case No.",
+  officeIssued: "issued on filing",
+  finePrint:
+    "This office does not certify that any site meets an accessibility standard or law. Every inspector's file ends with §4, What automated testing cannot tell you.",
+  stepsTitle: "Inspect → Correct → Re-inspect",
+  sampleFound: "Condition found",
+  sampleMade: "Correction made",
+  sampleNote: "Re-tested in a browser: reachable with Tab, named “Save”, no new problems.",
+} as const;
+
+export const LIVE = {
+  caseNo: "Case No.",
+  premises: "Premises",
+  onDuty: "Inspector on duty",
+  offDuty: "none (between steps)",
+  visitBegan: "Visit began",
+  visitPending: "Visit not begun",
+  route: "Inspection route",
+  routeCaption:
+    "Each stop is checked off as its inspectors finish; the retry and revision loops are drawn as dashed lines.",
+  log: "Inspector's log",
+  officeUse: "For office use only",
+  officeCaseId: "Case id",
+  officeReceived: "Received",
+  officeBegan: "Began",
+  officeClosed: "Closed",
+  officePages: "Rooms budgeted",
+  officeTokens: "Machine tokens used",
+  stops: {
+    detect: "I. Detect",
+    triage: "II. Triage",
+    draft: "III. Draft corrections",
+    reinspect: "IV. Re-inspect",
+    report: "V. File report",
+  },
+} as const;
+
+export const SCORE = {
+  title: "Inspection scorecard",
+  initial: "Score at initial inspection",
+  reinspection: "Score at re-inspection",
+  noChange: "No change",
+} as const;
+
+export const TABS = {
+  tags: "Violation tags",
+  notices: "Correction notices",
+  file: "Inspector's file",
+  referred: "Referred to a human inspector",
+} as const;
+
+export const TAG = {
+  tagNo: "Tag No.",
+  codeSection: "Code section",
+  location: "Location",
+  evidence: "Evidence",
+  severity: "Severity",
+  foundBy: "Found by",
+  statusNote: "Status note",
+  findings: "Findings on this tag",
+  none: "No violations were found by the automated checks on the audited pages.",
+} as const;
+
+export const NOTICE = {
+  title: "Correction notice",
+  formNumber: "Form JNS-7",
+  found: "Condition found",
+  made: "Correction made",
+  madeAttrs: "Correction made: attribute changes",
+  checklist: "Re-inspection checklist",
+  verifierNote: "Verifier's note",
+  newProblems: "New problems the correction caused",
+  photos: "Photographic evidence",
+  exhibitA: "Exhibit A: before",
+  exhibitB: "Exhibit B: after",
+  earlier: "earlier attempts (failed re-inspection and redrafted)",
+} as const;
+
+export const FILE = {
+  title: "Inspector's file",
+  caseNo: "Case No.",
+  premises: "Premises",
+  inspected: "Inspected",
+  filed: "Filed",
+  certificate: "Certificate of Occupancy",
+  standingRule:
+    "Standing rule of this office: automated testing cannot show that a site is accessible, so this certificate is never issued by a machine.",
+  noReferrals: "No issue was referred in this visit.",
+  belowLine: "Do not write below this line",
+  narrativeAi: "Inspector's narrative (machine-drafted, reviewed by the honesty check)",
+  narrativeTemplate: "Standard findings",
+  violations: "Violations on file",
+  held: "Corrections that held on re-inspection",
+  nextSteps: "Next steps",
+  rooms: "Rooms inspected",
+  roomsNot: "Rooms not inspected",
+  section4: "§4 What automated testing cannot tell you",
+} as const;
+
+export const REFERRALS = {
+  referrals: "Referrals",
+  mustCheck: "What a person must check:",
+  why: "Why it was referred:",
+} as const;
+
+export const SHARE = {
+  eyebrow: "True copy of the inspector's file",
+  note: "This copy matches the file Janus holds for this case. It is a copy of a record, not a judgment of the site.",
+} as const;
+
+export const CABINET = {
+  title: "Case file cabinet",
+  premises: "Premises",
+  open: "Open file",
+  copy: "True copy (share link)",
+  compare: "Compare with the earlier visit",
+} as const;
+
+/** "Case No. JNS-26-3F9A12C4": the year the case was received and the scan id's first 8 hex
+ * digits. The id is not an access credential (reads need the owner or the share slug). */
+export function caseNumber(scanId: string, createdAt?: string | null): string {
+  const year = createdAt ? new Date(createdAt).getUTCFullYear() : NaN;
+  const hex = scanId.replace(/-/g, "").slice(0, 8).toUpperCase();
+  return Number.isFinite(year) ? `JNS-${String(year % 100).padStart(2, "0")}-${hex}` : `JNS-${hex}`;
+}
+
+/** Every string in the deck, for the honesty tests. */
+export const COPY_DECK = {
+  OFFICE,
+  STAMPS,
+  LANDING,
+  LIVE,
+  SCORE,
+  TABS,
+  TAG,
+  NOTICE,
+  FILE,
+  REFERRALS,
+  SHARE,
+  CABINET,
+};
