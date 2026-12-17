@@ -138,10 +138,24 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Archivo's space is narrow (0.21em), and Chromium on Linux rounds each glyph advance to whole
+   pixels unless asked for geometric precision: letters grow, spaces shrink to 3px and words run
+   together ("Scana site"). geometricPrecision keeps fractional advances (kerning stays on);
+   word-spacing brings the space to about 0.27em. Monospace text keeps its own grid. */
 body {
   font-family: var(--font-sans);
   line-height: 1.55;
   min-height: 100dvh;
+  text-rendering: geometricPrecision;
+  word-spacing: 0.06em;
+}
+
+code,
+kbd,
+pre,
+samp,
+.font-mono {
+  word-spacing: normal;
 }
 
 h1 {

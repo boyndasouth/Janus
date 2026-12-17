@@ -50,6 +50,22 @@ async def hydrated(page: Page) -> None:
     await page.get_by_role("button", name="Sign in with GitHub").first.wait_for(timeout=60_000)
 
 
+async def assert_no_dev_issues(page: Page, where: str) -> None:
+    """The Next dev indicator counts runtime errors as 'Issues'; a screenshot must not show one.
+    Production builds have no nextjs-portal, so this is a no-op there."""
+    await page.wait_for_timeout(1500)
+    text = await page.evaluate(
+        "() => document.querySelector('nextjs-portal')?.shadowRoot?.textContent ?? ''"
+    )
+    if re.search(r"\d+\s*Issues?", text):
+        await page.locator("nextjs-portal").get_by_text(re.compile(r"Issues?")).first.click()
+        await page.wait_for_timeout(1000)
+        detail = await page.evaluate(
+            "() => document.querySelector('nextjs-portal').shadowRoot.textContent"
+        )
+        raise AssertionError(f"Next dev overlay shows an issue on {where}: {detail[:2000]}")
+
+
 async def assert_axe_clean(page: Page, settings: Settings, where: str) -> None:
     result = await run_axe(page, settings=settings)
     found = [
@@ -87,7 +103,9 @@ async def scan(browser: Browser) -> AsyncIterator[Scan]:
             await page.screenshot(path=f"{SHOTS}/live-in-progress-light.png", full_page=True)
         except PlaywrightTimeout:
             pass
-    await page.get_by_text("Inspection completed", exact=True).first.wait_for(timeout=SCAN_TIMEOUT_MS)
+    await page.get_by_text("Inspection completed", exact=True).first.wait_for(
+        timeout=SCAN_TIMEOUT_MS
+    )
     await page.get_by_role("tab", name=re.compile("^Issues")).wait_for()
     try:
         yield Scan(id=match.group(1), slug=match.group(2), page=page)
@@ -211,7 +229,11 @@ async def test_share_link_opens_the_read_only_report(
         await other.goto(link)
         assert await other.locator("h1").inner_text() == "fixtures:8080"
         await other.get_by_role("tab", name=re.compile("^Fixes")).click()
-        await other.get_by_role("tabpanel").get_by_text("Re-inspected: passed", exact=True).first.wait_for()
+        await (
+            other.get_by_role("tabpanel")
+            .get_by_text("Re-inspected: passed", exact=True)
+            .first.wait_for()
+        )
         await assert_axe_clean(other, settings, f"/r/<slug> ({'dark' if dark else 'light'})")
         await ctx.close()
 
@@ -224,7 +246,9 @@ async def test_rescan_and_compare(browser: Browser, scan: Scan, settings: Settin
     await page.get_by_role("button", name="Scan again").click()
     await page.wait_for_url(re.compile(r"/scan/[0-9a-f-]+\?slug=.+&earlier_slug="), timeout=60_000)
     assert scan.id not in page.url.split("?")[0]
-    await page.get_by_text("Inspection completed", exact=True).first.wait_for(timeout=SCAN_TIMEOUT_MS)
+    await page.get_by_text("Inspection completed", exact=True).first.wait_for(
+        timeout=SCAN_TIMEOUT_MS
+    )
     link = page.get_by_role("link", name="Compare with the earlier scan")
     href = await link.get_attribute("href")
     assert href and f"with={scan.id}" in href and "with_slug=" in href, href
@@ -293,7 +317,9 @@ SHOT_VIEWS = [("light", 1280, 900, False), ("dark", 1280, 900, True), ("mobile",
 
 
 @pytest.mark.skipif(not SHOTS, reason="set SCREENSHOT_DIR to write review screenshots")
-@pytest.mark.parametrize(("label", "width", "height", "dark"), SHOT_VIEWS, ids=[v[0] for v in SHOT_VIEWS])
+@pytest.mark.parametrize(
+    ("label", "width", "height", "dark"), SHOT_VIEWS, ids=[v[0] for v in SHOT_VIEWS]
+)
 async def test_screenshots(
     browser: Browser, scan: Scan, label: str, width: int, height: int, dark: bool
 ) -> None:
@@ -303,11 +329,12 @@ async def test_screenshots(
     page = await ctx.new_page()
     await page.goto(f"{WEB}/")
     await hydrated(page)
+    await assert_no_dev_issues(page, f"landing ({label})")
     await page.screenshot(path=f"{SHOTS}/landing-{label}.png", full_page=True)
     await page.goto(f"{WEB}/scan/{scan.id}?slug={scan.slug}")
     await page.get_by_text("Inspection completed", exact=True).first.wait_for(timeout=60_000)
     await page.get_by_role("tab", name=re.compile("^Issues")).wait_for(timeout=60_000)
-    await page.wait_for_timeout(1000)
+    await assert_no_dev_issues(page, f"live inspection ({label})")
     await page.screenshot(path=f"{SHOTS}/live-{label}.png", full_page=True)
     await ctx.close()
 

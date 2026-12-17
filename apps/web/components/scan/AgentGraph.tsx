@@ -87,9 +87,10 @@ const StopBox = memo(function StopBox({ data }: NodeProps<StopNode>) {
       </div>
       <ul className="mt-1.5 flex flex-col text-sm leading-snug text-ink-soft">
         {data.inspectors.map((i) => (
-          <li key={i.name} className="flex">
-            <span className="w-4 shrink-0 font-mono">{MARK[i.status]}</span>
-            <span>{i.name}</span>
+          // Hanging indent: the mark has its own column, so a wrapped name lines up with the name.
+          <li key={i.name} className="grid grid-cols-[1rem_minmax(0,1fr)]">
+            <span className="font-mono">{MARK[i.status]}</span>
+            <span className="min-w-0">{i.name}</span>
           </li>
         ))}
       </ul>
@@ -104,6 +105,20 @@ const StopBox = memo(function StopBox({ data }: NodeProps<StopNode>) {
 });
 
 const nodeTypes = { stop: StopBox };
+
+// Phone layout stacks the stops, so each one starts below the previous stop's (estimated) height
+// instead of a fixed step: Detect lists five inspectors, Triage one.
+const STACK_GAP = 56;
+function stopHeight(stop: (typeof STOPS)[number]): number {
+  const lines = stop.agents.reduce((h, id) => h + ((AGENTS.find((a) => a.id === id)?.name.length ?? 0) > 18 ? 2 : 1), 0);
+  return 80 + lines * 20 + (stop.id === "report" ? 44 : 0);
+}
+let stackTop = 0;
+const STACK_Y = STOPS.map((stop) => {
+  const y = stackTop;
+  stackTop += stopHeight(stop) + STACK_GAP;
+  return y;
+});
 
 const NARROW = "(max-width: 767px)";
 
@@ -145,7 +160,7 @@ export default function AgentGraph({
       STOPS.map((stop, n) => ({
         id: stop.id,
         type: "stop",
-        position: vertical ? { x: 0, y: n * 190 } : { x: n * (NODE_W + 52), y: 0 },
+        position: vertical ? { x: 0, y: STACK_Y[n] ?? 0 } : { x: n * (NODE_W + 52), y: 0 },
         data: {
           label: LIVE.stops[stop.id],
           status: stopStatus(stop.id, agents),

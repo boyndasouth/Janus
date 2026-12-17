@@ -52,7 +52,9 @@ export function ScanForm() {
   const pageError = error?.where === "page" ? error : null;
 
   return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_13rem] md:items-start">
+    // Container query: beside the form only when the form itself has room (not in the hero column).
+    <div className="@container">
+    <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_13rem] @2xl:items-start">
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -145,9 +147,9 @@ export function ScanForm() {
         )}
         <p className="border-t border-rule-strong px-4 py-3 text-sm sm:px-5">{LANDING.finePrint}</p>
       </form>
-      <div className="office-use rounded-sm p-4 text-sm">
+      <div className="office-use @container rounded-sm p-4 text-sm">
         <p className="font-mono font-medium tracking-wide uppercase">{LANDING.officeUse}</p>
-        <dl className="mt-2 flex flex-col gap-1.5">
+        <dl className="mt-2 grid gap-1.5 @sm:grid-cols-3 @sm:gap-4">
           <div>
             <dt className="text-ink-soft">{LANDING.officeReceived}</dt>
             <dd>{LANDING.officeOnFiling}</dd>
@@ -162,6 +164,7 @@ export function ScanForm() {
           </div>
         </dl>
       </div>
+    </div>
     </div>
   );
 }
