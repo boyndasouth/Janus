@@ -87,9 +87,9 @@ const StopBox = memo(function StopBox({ data }: NodeProps<StopNode>) {
       </div>
       <ul className="mt-1.5 flex flex-col text-sm leading-snug text-ink-soft">
         {data.inspectors.map((i) => (
-          <li key={i.name}>
-            <span className="inline-block w-4 font-mono">{MARK[i.status]}</span>
-            {i.name}
+          <li key={i.name} className="flex">
+            <span className="w-4 shrink-0 font-mono">{MARK[i.status]}</span>
+            <span>{i.name}</span>
           </li>
         ))}
       </ul>
@@ -191,6 +191,7 @@ export default function AgentGraph({
     <div aria-hidden="true" className={cx("w-full", vertical ? "h-[980px]" : "h-[300px]")}>
       <ReactFlow
         key={vertical ? "v" : "h"}
+        style={{ background: "transparent" }}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
