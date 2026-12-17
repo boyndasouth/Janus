@@ -60,7 +60,16 @@ describe("AgentList", () => {
   it("lists every agent once with its state (the drawn graph is aria-hidden)", () => {
     const state = sequence(step("detect"), SAMPLES["agent.failed"]).reduce(reduceScan, initialState());
     render(<AgentList agents={state.agents} notes={state.notes} />);
-    const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+    const route = screen.getByRole("list", { name: "Inspection route" });
+    const stops = Array.from(route.children).map((li) => li.firstElementChild?.textContent);
+    expect(stops).toEqual([
+      "I. Detect: needs attention",
+      "II. Triage: not yet",
+      "III. Draft corrections: not yet",
+      "IV. Re-inspect: not yet",
+      "V. File report: not yet",
+    ]);
+    const items = Array.from(route.querySelectorAll("ul > li")).map((li) => li.textContent);
     expect(items).toHaveLength(10);
     expect(items).toContain("Keyboard Navigator: working");
     expect(items).toContain(

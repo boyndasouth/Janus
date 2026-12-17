@@ -363,3 +363,11 @@ a {
     border: 1px solid CanvasText;
   }
 }
+
+/* The clipboard clip over the inspection route (decoration only). */
+.clip-art {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  translate: -50% 0;
+}
