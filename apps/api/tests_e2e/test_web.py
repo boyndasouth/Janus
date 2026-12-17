@@ -253,6 +253,30 @@ async def test_share_link_opens_the_read_only_report(
         await ctx.close()
 
 
+async def test_report_pdf_download(scan: Scan) -> None:
+    """The button downloads the API's tagged PDF; browser print hides the site chrome."""
+    page = scan.page
+    await page.get_by_role("tab", name=re.compile("^Inspector's file")).click()
+    button = page.get_by_role("button", name="Download the file as PDF")
+    async with page.expect_download(timeout=90_000) as info:
+        await button.click()
+    download = await info.value
+    name = download.suggested_filename
+    assert re.fullmatch(r"janus-inspectors-file-JNS-\d\d-[0-9A-F]{8}\.pdf", name), name
+    path = await download.path()
+    pdf = path.read_bytes()
+    assert pdf.startswith(b"%PDF-") and b"/StructTreeRoot" in pdf and b"/Outlines" in pdf
+    await page.get_by_role("status").filter(has_text="PDF downloaded.").wait_for()
+
+    await page.emulate_media(media="print")
+    try:
+        assert not await page.get_by_role("tablist").is_visible()
+        assert not await button.is_visible()
+        assert await page.get_by_role("region", name="Certificate of Occupancy").is_visible()
+    finally:
+        await page.emulate_media(media="screen")
+
+
 async def test_rescan_and_compare(browser: Browser, scan: Scan, settings: Settings) -> None:
     """Scan the same page again from the finished scan, then open the comparison (no change on a
     fixture, so nothing is new and nothing is gone)."""
