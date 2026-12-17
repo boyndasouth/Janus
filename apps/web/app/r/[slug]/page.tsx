@@ -82,6 +82,7 @@ export default async function SharedReport({ params }: { params: Promise<{ slug:
         reportState={report ? "ready" : live ? "pending" : "unavailable"}
         inProgress={live}
         meta={{ scanId: summary.id, startUrl: summary.start_url, createdAt: summary.created_at, finishedAt: summary.finished_at }}
+        slug={slug}
       />
     </div>
   );

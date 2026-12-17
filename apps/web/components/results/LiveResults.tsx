@@ -55,6 +55,7 @@ export function LiveResults({
       reportState={state}
       inProgress={!final}
       meta={meta}
+      slug={slug}
       onExpired={onExpired}
     />
   );

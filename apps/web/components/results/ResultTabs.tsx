@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { FILE, TABS, TAG } from "@/lib/copy/inspection";
 import type { Cluster, Report } from "@/lib/types";
 
+import { DownloadPdf } from "./DownloadPdf";
 import { FixList } from "./FixList";
 import { IssueList } from "./IssueList";
 import { humanItems, NeedsHuman } from "./NeedsHuman";
@@ -25,6 +26,7 @@ export function ResultTabs({
   reportState,
   inProgress = false,
   meta,
+  slug,
   onExpired,
 }: {
   clusters: Cluster[];
@@ -32,6 +34,8 @@ export function ResultTabs({
   reportState: "ready" | "pending" | "unavailable";
   inProgress?: boolean;
   meta?: FileMeta;
+  /** Share slug, for the PDF download (the owner's token is sent when there is one). */
+  slug?: string;
   onExpired?: () => void;
 }) {
   const [tab, setTab] = useState("issues");
@@ -80,7 +84,14 @@ export function ResultTabs({
       </Tabs.Content>
       <Tabs.Content value="report" className="pt-6">
         {report ? (
-          <ReportView report={report} meta={meta} />
+          <>
+            {meta && (
+              <div className="mb-5">
+                <DownloadPdf scanId={meta.scanId} slug={slug} createdAt={meta.createdAt} />
+              </div>
+            )}
+            <ReportView report={report} meta={meta} />
+          </>
         ) : (
           // No file yet (or it failed to load): the cover and the certificate still show, withheld.
           <div className="max-w-4xl">

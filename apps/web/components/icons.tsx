@@ -82,3 +82,9 @@ export const JanusMark = (p: IconProps) => (
     <path d="M12 1.5v21" stroke="var(--ink)" strokeWidth="1.5" />
   </svg>
 );
+
+export const DownloadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M10 3v10M5.5 8.5L10 13l4.5-4.5M4 16.5h12" />
+  </Icon>
+);
