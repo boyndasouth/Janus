@@ -38,8 +38,10 @@ export const LANDING = {
   urlLabel: "Address of premises",
   urlHelp: "A public web address, e.g. https://example.gov/. Inspectors stay on the same site.",
   pagesLabel: "Number of rooms to inspect",
-  pagesHelpAnon: "Pages of the site to audit. Up to 5; 15 when signed in.",
-  pagesHelpSignedIn: "Pages of the site to audit. Up to 15 while signed in.",
+  pagesHelp: (anonymous: number, signedIn: number, isSignedIn: boolean) =>
+    isSignedIn
+      ? `Pages of the site to audit. Up to ${signedIn} while signed in.`
+      : `Pages of the site to audit. Up to ${anonymous}; ${signedIn} when signed in.`,
   submit: "File application",
   busy: "Filing…",
   officeUse: "For office use only",
