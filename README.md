@@ -17,6 +17,8 @@ _A scan of one seeded fixture page (local run). Real sites score much lower and 
 
 Janus never says a site meets a standard. Automated checks find only some barriers; the "Needs a human" tab lists the rest.
 
+**Compare two scans.** After you change your site, "Scan again" audits the same pages, and the compare page lists each finding as **no longer detected**, **new** or **still detected**, by page, rule and element. Janus's suggested fixes are never applied to your site, so a change there means the site itself changed; that is why nothing is called "fixed". Findings that involve an AI decision (image reviews, judgments, possible issues) can differ between two runs of an unchanged page, so they are listed apart and not counted. Only pages audited in both scans are compared. ([DECISIONS §6](docs/DECISIONS.md))
+
 ## Architecture
 
 ```mermaid
@@ -51,6 +53,26 @@ flowchart LR
 - The API never runs a browser; it validates the URL, applies limits and enqueues. The worker runs one scan at a time and writes every step to Postgres, which the browser streams over SSE.
 - Example scans and share links (`/r/<slug>`) read from the same API; GitHub sign-in uses Supabase Auth.
 - Deployment steps: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## The agents
+
+Janus is orchestrated with **[CrewAI](https://www.crewai.com/)**: the whole scan is one CrewAI **Flow** (`ScanFlow` in [`apps/api/janus/flows/scan_flow.py`](apps/api/janus/flows/scan_flow.py)), with typed Pydantic state and `@start` / `@listen` / `@router` steps. The fix ⇄ verify retry is a CrewAI router loop: a rejected fix goes back to the Fix Author with the Verifier's reasons, up to 2 retries.
+
+Nine AI agents work inside the Flow. Each one's role, goal and task are defined CrewAI-style in [`agents.yaml`](apps/api/janus/agents/agents.yaml) and [`tasks.yaml`](apps/api/janus/agents/tasks.yaml). The model calls themselves go through Janus's own LiteLLM router (`RoutedLLM`) rather than CrewAI's agent executor, so every call counts against the scan's request budget, switches to the next free provider when one hits its quota, and retries at most once on invalid output. The reasons are in [DECISIONS §1](docs/DECISIONS.md#1-orchestration-a-crewai-flow-not-one-crew).
+
+| Agent | Step | What it does | What keeps it honest |
+|---|---|---|---|
+| **Crawl Planner** | plan | Chooses which pages to audit, for the widest coverage of page types | must pick from the crawler's candidate list (already filtered by robots.txt, the site boundary and SSRF checks), within the page budget |
+| **Keyboard Navigator** | detect | Explains what a keyboard-only user meets, from the automated Tab walk | the walk itself is code; it may cite only the evidence ids it was given, and its judgments must quote the page data |
+| **Screen Reader Simulator** | detect | Reviews the accessibility tree the way a screen reader user would hear it | same rules; it may dismiss *candidate* findings, never a rule violation |
+| **Vision Inspector** | detect | Judges whether each image's text alternative is accurate and useful | judges only the images it was given; its alt text suggestions always end with a person |
+| **Auditor** | cluster | Groups findings from all pages into issues by root cause | only the evidence ids it was given, each finding in one issue |
+| **Triage Lead** | triage | Rates impact and effort, merges duplicates, picks what to fix first | only known issue ids, no merge chains; WCAG criteria come from code, not the model |
+| **Fix Author** | fix | Writes the smallest HTML, CSS or attribute change at the source | validators: only elements it was shown, no hiding content, native HTML over ARIA, minimal diffs |
+| **Compliance Reporter** | report | Writes the report's claims for a web team | each claim cites evidence, issue or fix ids; numbers must exist in the scan data |
+| **Honesty Critic** | honesty | Finds statements that claim more than the evidence shows | one review, one revision, then a code gate over every string; on failure a template report is published |
+
+The **Verifier** is deliberately not an AI agent: it applies each fix in headless Chromium and re-runs the same checks in code (see below). Detection (axe-core, the keyboard walk, the aria snapshot, contrast math), scoring and WCAG mapping are code too. The models judge, group, write fixes and write prose; they never compute a metric.
 
 ## How it works
 
@@ -138,18 +160,32 @@ A full scan (`janus.cli scan <url>`) or the web app (`docker compose up --build`
 
 **Deploy it:** [docs/DEPLOY.md](docs/DEPLOY.md) (Oracle VM with Caddy, Vercel, Supabase, Langfuse).
 
-## Stack and free tiers
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Agent orchestration | **CrewAI 1.15.47** (Flow with typed state, router loop) |
+| LLM access | **LiteLLM 1.105.3** router: Gemini 3.5 Flash-Lite primary, Groq and OpenRouter fallbacks |
+| Backend | Python 3.12, **FastAPI**, Pydantic v2, **arq** worker on Redis, `uv` |
+| Browser checks | **Playwright 1.65.2** (Chromium), **axe-core 4.14.1** (vendored, hash-checked) |
+| Frontend | **Next.js 16.5**, React 19, TypeScript 5.9, Tailwind CSS 4.3, React Flow (`@xyflow/react`), openapi-fetch with types generated from the API's OpenAPI schema |
+| Data and auth | **Supabase**: Postgres with row-level security, GitHub OAuth (`@supabase/ssr`), Storage |
+| Observability | **Langfuse** via OpenTelemetry (OTLP) |
+| Tests and CI | pytest, Vitest, Playwright e2e with axe, ruff, pyright, ESLint; GitHub Actions |
+| Local dev | Docker Compose |
+
+## Hosting and free tiers
 
 The whole project runs on free tiers ($0 budget). Limits are as recorded on the dates in [DECISIONS.md, Appendix B](docs/DECISIONS.md#appendix-b-free-tier-limits-dated); they change.
 
 | Part | Service | Free tier used |
 |---|---|---|
-| Frontend | Next.js 16, TypeScript, Tailwind on **Vercel** | — (plan not recorded in this repo) |
-| API + worker | Python 3.12, FastAPI, arq, Playwright, CrewAI Flow, LiteLLM on an **Oracle Cloud** Ampere A1 VM | Always Free, 1 OCPU / 6 GB, behind Caddy |
+| Frontend | **Vercel** | — (plan not recorded in this repo) |
+| API + worker | **Oracle Cloud** Ampere A1 VM | Always Free, 1 OCPU / 6 GB, behind Caddy |
 | Queue | **Redis** in a container on the VM (Upstash supported but not used in production) | — |
-| Database, auth, storage | **Supabase** (Postgres + RLS, GitHub OAuth, Storage) | Free; separate dev and prod projects |
-| LLMs | **Gemini** 3.5 Flash-Lite (primary), **Groq**, **OpenRouter** (fallbacks) | Free API tiers; per-provider daily quotas tracked |
-| Traces | **Langfuse** over OpenTelemetry | Hobby, 50k units/month |
+| Database, auth, storage | **Supabase** | Free; separate dev and prod projects |
+| LLMs | **Gemini**, **Groq**, **OpenRouter** | Free API tiers; per-provider daily quotas tracked |
+| Traces | **Langfuse** | Hobby, 50k units/month |
 | CI | **GitHub Actions** | lint, types, tests, smoke evals, secret scan |
 
 ## Observability
