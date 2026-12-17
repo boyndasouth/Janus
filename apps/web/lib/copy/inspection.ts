@@ -95,6 +95,15 @@ export const SCORE = {
   initial: "Score at initial inspection",
   reinspection: "Score at re-inspection",
   noChange: "No change",
+  points: (delta: number) => `${delta > 0 ? "+" : "−"}${Math.abs(delta)} points`,
+  passed: "re-inspected: passed",
+  partly: "partly corrected",
+  failed: "re-inspected: failed",
+  referred: "referred to a human",
+  noAfterFinished: "No re-inspection score: no correction held, so nothing was re-inspected together.",
+  noAfterYet: "The re-inspection score appears once the corrections that held are re-inspected together.",
+  footnote:
+    "Out of 100, from automated checks only. A higher score is not a statement that the site meets a standard.",
 } as const;
 
 export const TABS = {
@@ -128,7 +137,22 @@ export const NOTICE = {
   photos: "Photographic evidence",
   exhibitA: "Exhibit A: before",
   exhibitB: "Exhibit B: after",
-  earlier: "earlier attempts (failed re-inspection and redrafted)",
+  earlier: (n: number) =>
+    `${n} earlier ${n === 1 ? "attempt" : "attempts"} (failed re-inspection and redrafted)`,
+  attempt: "Attempt",
+  change: (type: string) => `${type} change`,
+  edit: "Edit",
+  page: "page",
+  addedCss: "Added CSS",
+  exhibit: "Exhibit: screenshot",
+  exhibitAlt: (which: string) => `${which}: screenshot of the affected element`,
+  expired: "The screenshot links expired; reload the page to see them.",
+  removed: "(removed)",
+  none: "No corrections were attempted in this visit. The violation tags and the referrals say why.",
+  cleared: "Cleared",
+  reduced: "Reduced",
+  notCleared: "Not cleared",
+  undetermined: "Undetermined",
 } as const;
 
 export const FILE = {

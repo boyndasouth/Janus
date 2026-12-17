@@ -151,9 +151,13 @@ async def test_landing_keyboard_and_axe(browser: Browser, settings: Settings, da
 async def test_live_view_after_the_scan(scan: Scan, settings: Settings) -> None:
     page = scan.page
     assert await page.locator("h1").inner_text() == "fixtures:8080"
-    score = page.get_by_role("region", name="Automated score")
-    assert re.search(r"Before\s*\d+\s*After\s*\d+", await score.inner_text(), re.I)
-    assert "verified" in await score.inner_text()
+    score = page.get_by_role("region", name="Inspection scorecard")
+    card = await score.inner_text()
+    assert re.search(
+        r"Score at initial inspection\s*\d+\s*Score at re-inspection\s*\d+", card, re.I
+    ), card
+    assert re.search(r"[+−]\d+ points|No change", card, re.I), card
+    assert "re-inspected: passed" in card
     timeline = await page.get_by_role("region", name="Inspector's log").inner_text()
     assert "Scan completed" in timeline and "Verifier" in timeline
     await assert_axe_clean(page, settings, "/scan (finished, Issues tab)")
@@ -203,8 +207,10 @@ async def test_tab_contents_and_keyboard(scan: Scan) -> None:
     assert await fixes.get_attribute("aria-selected") == "true"
     panel = page.get_by_role("tabpanel")
     await panel.get_by_text("Re-inspected: passed", exact=True).first.wait_for()
-    headers = await panel.get_by_role("columnheader").all_inner_texts()
-    assert "BEFORE" in [h.upper() for h in headers] and "AFTER" in [h.upper() for h in headers]
+    headers = [h.upper() for h in await panel.get_by_role("columnheader").all_inner_texts()]
+    assert "CONDITION FOUND" in headers, headers
+    assert any(h.startswith("CORRECTION MADE") for h in headers), headers
+    await panel.get_by_role("list", name="Re-inspection checklist").first.wait_for()
     await fixes.press("ArrowRight")
     await (
         page.get_by_role("tabpanel")
@@ -336,6 +342,10 @@ async def test_screenshots(
     await page.get_by_role("tab", name=re.compile("^Issues")).wait_for(timeout=60_000)
     await assert_no_dev_issues(page, f"live inspection ({label})")
     await page.screenshot(path=f"{SHOTS}/live-{label}.png", full_page=True)
+    await page.get_by_role("tab", name=re.compile("^(Fixes|Correction notices)")).click()
+    await page.get_by_role("list", name="Re-inspection checklist").first.wait_for()
+    await assert_no_dev_issues(page, f"correction notices ({label})")
+    await page.screenshot(path=f"{SHOTS}/notices-{label}.png", full_page=True)
     await ctx.close()
 
 

@@ -200,19 +200,6 @@ a {
 }
 
 /* The split rule between two columns (before | after). */
-.janus-split {
-  position: relative;
-}
-
-.janus-split::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  left: 50%;
-  width: 1px;
-  background: var(--rule-strong);
-}
-
 /* ---- Forms and sheets --------------------------------------------------------------------- */
 
 /* A form sheet: field paper, thin ruled border, offset like a sheet on a pile. */
@@ -295,7 +282,29 @@ a {
   animation: stamp-thunk 160ms ease-out;
 }
 
+/* Exhibit photo: a strip of tape above the label (decorative, never behind text). */
+.exhibit {
+  position: relative;
+}
+
+.exhibit::before {
+  content: "";
+  position: absolute;
+  top: -0.65rem;
+  left: 50%;
+  width: 4.5rem;
+  height: 1.1rem;
+  margin-left: -2.25rem;
+  background: var(--cabinet);
+  border: 1px solid var(--rule);
+  opacity: 0.9;
+  transform: rotate(-2deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .exhibit::before {
+    transform: none;
+  }
   .stamp {
     transform: none;
   }
@@ -305,6 +314,9 @@ a {
 }
 
 @media (prefers-contrast: more) {
+  .exhibit::before {
+    display: none;
+  }
   .stamp {
     transform: none;
     border-style: solid;

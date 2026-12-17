@@ -28,12 +28,21 @@ describe("Stamp", () => {
     }
   });
 
-  it("drops the tilt and the thunk under reduced motion and more contrast", () => {
-    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {\n  .stamp {"));
-    expect(reduced).toMatch(/^[^}]*\.stamp \{\s*transform: none;/);
+  it("drops the tilt, the tape rotation and the thunk under reduced motion and more contrast", () => {
+    // every top-level block of the media query, joined (a block ends at a "}" in column 0)
+    const blocks = (query: string) =>
+      css
+        .split(`@media ${query} {\n`)
+        .slice(1)
+        .map((rest) => rest.slice(0, rest.indexOf("\n}\n")))
+        .join("\n");
+    const reduced = blocks("(prefers-reduced-motion: reduce)");
+    expect(reduced).toMatch(/\.stamp \{\s*transform: none;/);
     expect(reduced).toMatch(/\.stamp-new \{\s*animation: none;/);
-    const more = css.slice(css.indexOf("@media (prefers-contrast: more) {\n  .stamp {"));
-    expect(more).toMatch(/^[^}]*\.stamp \{\s*transform: none;/);
+    expect(reduced).toMatch(/\.exhibit::before \{\s*transform: none;/);
+    const more = blocks("(prefers-contrast: more)");
+    expect(more).toMatch(/\.stamp \{\s*transform: none;/);
+    expect(more).toMatch(/\.exhibit::before \{\s*display: none;/);
   });
 });
 
