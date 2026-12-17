@@ -278,6 +278,13 @@ async def test_rescan_and_compare(browser: Browser, scan: Scan, settings: Settin
         assert "fixed" not in (await other.locator("main").inner_text()).lower()
         theme = "dark" if dark else "light"
         await assert_axe_clean(other, settings, f"/scan/<id>/compare ({theme})")
+        if SHOTS:  # here, not in test_screenshots: another re-scan would spend the hourly limit
+            await assert_no_dev_issues(other, f"compare ({theme})")
+            await other.screenshot(path=f"{SHOTS}/compare-{theme}.png", full_page=True)
+            if not dark:
+                await other.set_viewport_size({"width": 390, "height": 844})
+                await other.wait_for_timeout(500)
+                await other.screenshot(path=f"{SHOTS}/compare-mobile.png", full_page=True)
         await ctx.close()
 
 
@@ -290,7 +297,7 @@ async def test_rescan_and_compare(browser: Browser, scan: Scan, settings: Settin
     [
         ("/how-it-works", "Measured, not claimed"),
         ("/bot", "Opting out with robots.txt"),
-        ("/dashboard", "Sign in with GitHub to keep a history"),
+        ("/dashboard", "Case file cabinet"),
         ("/r/not-a-real-link", "Not found"),
     ],
 )
@@ -323,6 +330,35 @@ async def test_reduced_motion_flattens_the_stamps(browser: Browser) -> None:
         }"""
     )
     assert style == {"transform": "none", "animation": "none"}, style
+    await ctx.close()
+
+
+async def test_more_contrast_removes_tints_and_tilt(browser: Browser) -> None:
+    """prefers-contrast: more: no paper tints (carbon goes to white), rules in ink, flat stamps."""
+    ctx = await browser.new_context(contrast="more")
+    page = await ctx.new_page()
+    await page.goto(f"{WEB}/")
+    style = await page.evaluate(
+        """() => {
+          const stamp = document.createElement('span');
+          stamp.className = 'stamp';
+          stamp.style.setProperty('--stamp-rot', '3deg');
+          stamp.textContent = 'Violation';
+          const carbon = document.createElement('div');
+          carbon.className = 'carbon';
+          document.body.append(stamp, carbon);
+          return {
+            transform: getComputedStyle(stamp).transform,
+            carbon: getComputedStyle(carbon).backgroundColor,
+            paper: getComputedStyle(document.body).backgroundColor,
+          };
+        }"""
+    )
+    assert style == {
+        "transform": "none",
+        "carbon": "rgb(255, 255, 255)",
+        "paper": "rgb(255, 255, 255)",
+    }, style
     await ctx.close()
 
 
@@ -364,7 +400,23 @@ async def test_screenshots(
     await page.get_by_text("True copy of the inspector's file").wait_for(timeout=60_000)
     await assert_no_dev_issues(page, f"share page ({label})")
     await page.screenshot(path=f"{SHOTS}/share-{label}.png", full_page=True)
+    for path, name, text in OTHER_SHOTS:
+        await page.goto(f"{WEB}{path}")
+        await hydrated(page)
+        await page.get_by_text(text).first.wait_for()
+        await assert_no_dev_issues(page, f"{name} ({label})")
+        await page.screenshot(path=f"{SHOTS}/{name}-{label}.png", full_page=True)
     await ctx.close()
+
+
+# Pages with no scan of their own. The signed-in cabinet needs a Supabase session, which tests
+# cannot mint safely, so the dashboard is shown signed out.
+OTHER_SHOTS = [
+    ("/dashboard", "cabinet-signed-out", "Sign in with GitHub to keep a history"),
+    ("/how-it-works", "how-it-works", "Measured, not claimed"),
+    ("/bot", "bot", "Opting out with robots.txt"),
+    ("/r/not-a-real-link", "not-found", "Not found"),
+]
 
 
 # ---- last: uses up the anonymous hourly limit --------------------------------------------------
