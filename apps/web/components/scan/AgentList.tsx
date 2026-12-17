@@ -1,9 +1,11 @@
-import { AGENTS, type AgentId } from "@/lib/events/agents";
+import { LIVE } from "@/lib/copy/inspection";
+import { AGENTS, type AgentId, STOPS, stopStatus } from "@/lib/events/agents";
 import type { AgentStatus } from "@/lib/events/reduce";
 
 import { STATUS_WORD } from "./agent-status";
 
-/** The agent graph as text, for screen readers (the drawn graph is aria-hidden). */
+/** The inspection route as text, for screen readers (the drawn route is aria-hidden): each
+ * stop with its state, and each agent once with its own. */
 export function AgentList({
   agents,
   notes,
@@ -12,13 +14,22 @@ export function AgentList({
   notes: Partial<Record<AgentId, string>>;
 }) {
   return (
-    <ul className="sr-only" aria-label="Agents">
-      {AGENTS.map((a) => (
-        <li key={a.id}>
-          {a.name}: {STATUS_WORD[agents[a.id]]}
-          {notes[a.id] ? `. ${notes[a.id]}` : ""}
+    <ol className="sr-only" aria-label={LIVE.route}>
+      {STOPS.map((stop) => (
+        <li key={stop.id}>
+          <span>
+            {LIVE.stops[stop.id]}: {LIVE.stopWord[stopStatus(stop.id, agents)]}
+          </span>
+          <ul>
+            {stop.agents.map((id) => (
+              <li key={id}>
+                {AGENTS.find((a) => a.id === id)!.name}: {STATUS_WORD[agents[id]]}
+                {notes[id] ? `. ${notes[id]}` : ""}
+              </li>
+            ))}
+          </ul>
         </li>
       ))}
-    </ul>
+    </ol>
   );
 }

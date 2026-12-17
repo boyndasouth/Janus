@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { Badge } from "@/components/ui/StatusBadge";
+import { Stamp } from "@/components/ui/Stamp";
+import { SCORE } from "@/lib/copy/inspection";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 
 function useCountUp(target: number | null, reduced: boolean): number | null {
@@ -23,6 +24,21 @@ function useCountUp(target: number | null, reduced: boolean): number | null {
   return reduced ? target : shown;
 }
 
+function ScoreBox({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="flex flex-col gap-2 p-4">
+      <dt className="text-sm font-semibold">{label}</dt>
+      <dd className="w-fit min-w-[4.5ch] border-2 border-ink bg-field px-3 py-1 text-center font-display text-5xl font-extrabold tabular-nums">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * The inspection scorecard: the score at the first inspection and at re-inspection in boxes, the
+ * difference as a stamp ("+65 points", "No change"), and the counts in words.
+ */
 export function ScoreCard({
   before,
   after,
@@ -36,35 +52,42 @@ export function ScoreCard({
 }) {
   const reduced = useReducedMotion();
   const shownAfter = useCountUp(after, reduced);
+  // The delta stamp thunks only when the score arrives while the page is open.
+  const [afterAtFirstRender] = useState(after);
+  const delta = before !== null && after !== null ? after - before : null;
+  const lines = [
+    `${counts.verified} ${SCORE.passed}`,
+    ...((counts.partly_fixed ?? 0) > 0 ? [`${counts.partly_fixed} ${SCORE.partly}`] : []),
+    `${counts.rejected} ${SCORE.failed}`,
+    `${counts.needs_human} ${SCORE.referred}`,
+  ];
   return (
-    <section aria-labelledby="score-heading" className="rounded-sm border border-rule-strong bg-surface">
-      <h2 id="score-heading" className="border-b border-rule px-4 py-2 font-mono text-xs tracking-wide text-ink-soft uppercase">
-        Automated score
+    <section aria-labelledby="score-heading" className="sheet rounded-sm">
+      <h2 id="score-heading" className="border-b-2 border-ink px-4 py-2.5 font-display text-sm font-extrabold tracking-wide uppercase">
+        {SCORE.title}
       </h2>
-      <dl className="janus-split grid grid-cols-2">
-        <div className="p-4">
-          <dt className="font-mono text-xs tracking-wide text-before uppercase">Before</dt>
-          <dd className="font-display text-5xl font-semibold tabular-nums">{before ?? "–"}</dd>
-        </div>
-        <div className="p-4">
-          <dt className="font-mono text-xs tracking-wide text-after uppercase">After</dt>
-          <dd className="font-display text-5xl font-semibold tabular-nums">
-            {after === null ? "–" : (shownAfter ?? after)}
-          </dd>
-        </div>
+      <dl className="grid grid-cols-2">
+        <ScoreBox label={SCORE.initial} value={before ?? "–"} />
+        <ScoreBox label={SCORE.reinspection} value={after === null ? "–" : (shownAfter ?? after)} />
       </dl>
-      <div className="flex flex-wrap gap-2 border-t border-rule p-4">
-        <Badge tone="verified">{counts.verified} verified</Badge>
-        {(counts.partly_fixed ?? 0) > 0 && <Badge tone="human">{counts.partly_fixed} partly fixed</Badge>}
-        <Badge tone="rejected">{counts.rejected} rejected</Badge>
-        <Badge tone="human">{counts.needs_human} need a person</Badge>
-      </div>
-      <p className="border-t border-rule px-4 py-3 text-sm text-ink-soft">
-        {after === null
-          ? finished
-            ? "No after-score: nothing was verified and re-audited together."
-            : "The after-score appears once verified fixes are re-audited together."
-          : "Out of 100, from automated checks only. A higher score is not a statement that the site meets a standard."}
+      {delta !== null && (
+        <p className="px-4 pb-3">
+          <Stamp
+            key={delta}
+            ink={delta > 0 ? "ledger" : delta < 0 ? "red" : "ink"}
+            animate={afterAtFirstRender === null}
+          >
+            {delta === 0 ? SCORE.noChange : SCORE.points(delta)}
+          </Stamp>
+        </p>
+      )}
+      <ul className="flex flex-col gap-0.5 border-t border-rule-strong px-4 py-3 text-sm">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="border-t border-rule-strong px-4 py-3 text-sm text-ink-soft">
+        {after === null ? (finished ? SCORE.noAfterFinished : SCORE.noAfterYet) : SCORE.footnote}
       </p>
     </section>
   );

@@ -47,5 +47,12 @@ for path in / /how-it-works /bot /dashboard /r/warm-up "/scan/00000000-0000-0000
   curl -s -o /dev/null --max-time 180 "http://localhost:3000$path" || true
 done
 
+# Review screenshots: SCREENSHOT_DIR=docs/screenshots/inspection bash scripts/e2e_web.sh -k screenshots
+shots=()
+if [ -n "${SCREENSHOT_DIR:-}" ]; then
+  mkdir -p "$SCREENSHOT_DIR"
+  shots=(-e SCREENSHOT_DIR=/shots -v "$(cd "$SCREENSHOT_DIR" && pwd -W 2>/dev/null || pwd):/shots")
+fi
+
 say "pytest tests_e2e"
-docker compose run --rm --no-deps -e E2E_WEB=1 api uv run pytest tests_e2e -p no:cacheprovider "$@"
+docker compose run --rm --no-deps -e E2E_WEB=1 "${shots[@]}" api uv run pytest tests_e2e -p no:cacheprovider "$@"

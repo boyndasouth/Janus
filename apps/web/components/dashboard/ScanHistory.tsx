@@ -4,18 +4,80 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { compareHref } from "@/components/scan/RescanActions";
-import { Badge, type Tone } from "@/components/ui/StatusBadge";
+import { SCAN_STATUS } from "@/components/ui/scan-status";
+import { Stamp } from "@/components/ui/Stamp";
 import { buttonClass } from "@/components/ui/button";
 import { browserCall } from "@/lib/browser-api";
+import { CABINET, caseNumber } from "@/lib/copy/inspection";
 import type { ScanPage, ScanSummary } from "@/lib/types";
 
-const STATUS: Record<ScanSummary["status"], { tone: Tone; word: string }> = {
-  queued: { tone: "accent", word: "Queued" },
-  running: { tone: "accent", word: "Running" },
-  completed: { tone: "verified", word: "Completed" },
-  partial: { tone: "human", word: "Partial" },
-  failed: { tone: "rejected", word: "Failed" },
-};
+function host(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+/** One case folder: a tab with the case number and date, the premises, status and score, and the
+ * links. Every link's name starts with its visible words, then names the case (WCAG 2.4.4, 2.5.3). */
+function CaseFolder({ scan }: { scan: ScanSummary }) {
+  const no = caseNumber(scan.id, scan.created_at);
+  const status = SCAN_STATUS[scan.status] ?? { ink: "ink" as const, word: scan.status };
+  const headingId = `case-${scan.id}`;
+  const which = <span className="sr-only">, {no}</span>;
+  return (
+    <article aria-labelledby={headingId} className="folder">
+      <p className="folder-tab font-mono text-sm">
+        {CABINET.caseNo} {no} ·{" "}
+        <time dateTime={scan.created_at}>
+          {new Date(scan.created_at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}
+        </time>
+      </p>
+      <div className="folder-body p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <h2 id={headingId} className="font-display text-xl font-bold [overflow-wrap:anywhere]">
+            {host(scan.start_url)}
+          </h2>
+          <Stamp ink={status.ink}>{status.word}</Stamp>
+        </div>
+        <dl className="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+          <dt className="font-semibold">{CABINET.premises}</dt>
+          <dd className="font-mono [overflow-wrap:anywhere]">{scan.start_url}</dd>
+          <dt className="font-semibold">{CABINET.score}</dt>
+          <dd className="tabular-nums">
+            {scan.score_before ?? "–"} → {scan.score_after ?? "–"}
+          </dd>
+        </dl>
+        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <li>
+            <Link href={`/scan/${scan.id}`} className="font-semibold underline underline-offset-4">
+              {CABINET.open}
+              {which}
+            </Link>
+          </li>
+          <li>
+            <Link href={`/r/${encodeURIComponent(scan.share_slug)}`} className="underline underline-offset-4">
+              {CABINET.copy}
+              {which}
+            </Link>
+          </li>
+          {scan.rescan_of && scan.comparable && (
+            <li>
+              <Link
+                href={compareHref({ id: scan.id, slug: null }, { id: scan.rescan_of, slug: null })}
+                className="underline underline-offset-4"
+              >
+                {CABINET.compare}
+                {which}
+              </Link>
+            </li>
+          )}
+        </ul>
+      </div>
+    </article>
+  );
+}
 
 export function ScanHistory({ first }: { first: ScanPage }) {
   const [items, setItems] = useState(first.items);
@@ -40,59 +102,32 @@ export function ScanHistory({ first }: { first: ScanPage }) {
   if (!items.length) {
     return (
       <p className="mt-6 text-ink-soft">
-        No scans yet. <Link href="/" className="underline underline-offset-4">Scan a site</Link> to start your history.
+        {CABINET.empty}{" "}
+        <Link href="/" className="underline underline-offset-4">
+          {CABINET.apply}
+        </Link>
       </p>
     );
   }
   return (
-    <div className="mt-6 overflow-x-auto">
-      <table className="w-full border-collapse text-left">
-        <caption className="sr-only">Your scans, newest first</caption>
-        <thead>
-          <tr className="border-b border-rule-strong text-sm">
-            <th scope="col" className="py-2 pr-4 font-medium">Site</th>
-            <th scope="col" className="py-2 pr-4 font-medium">Status</th>
-            <th scope="col" className="py-2 pr-4 font-medium">Score</th>
-            <th scope="col" className="py-2 pr-4 font-medium">Date</th>
-            <th scope="col" className="py-2 font-medium">Share link</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((s) => (
-            <tr key={s.id} className="border-b border-rule align-top">
-              <td className="py-3 pr-4">
-                <Link href={`/scan/${s.id}`} className="font-mono text-sm break-all underline underline-offset-4">
-                  {s.start_url}
-                </Link>
-                {s.rescan_of && s.comparable && (
-                  <Link
-                    href={compareHref({ id: s.id, slug: null }, { id: s.rescan_of, slug: null })}
-                    className="mt-1 block text-sm underline underline-offset-4"
-                  >
-                    Compare with the earlier scan
-                  </Link>
-                )}
-              </td>
-              <td className="py-3 pr-4"><Badge tone={STATUS[s.status].tone}>{STATUS[s.status].word}</Badge></td>
-              <td className="py-3 pr-4 tabular-nums">{s.score_before ?? "–"} → {s.score_after ?? "–"}</td>
-              <td className="py-3 pr-4 text-sm whitespace-nowrap">
-                <time dateTime={s.created_at}>{new Date(s.created_at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}</time>
-              </td>
-              <td className="py-3 font-mono text-sm">
-                <Link href={`/r/${encodeURIComponent(s.share_slug)}`} className="underline underline-offset-4">
-                  /r/{s.share_slug}
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="mt-8">
+      <ul aria-label={CABINET.list} className="grid gap-8">
+        {items.map((s) => (
+          <li key={s.id}>
+            <CaseFolder scan={s} />
+          </li>
+        ))}
+      </ul>
       {cursor && (
-        <button type="button" onClick={more} disabled={state === "loading"} className={buttonClass("secondary", "mt-4")}>
-          {state === "loading" ? "Loading…" : "Load older scans"}
+        <button type="button" onClick={more} disabled={state === "loading"} className={buttonClass("secondary", "mt-6")}>
+          {state === "loading" ? CABINET.loading : CABINET.more}
         </button>
       )}
-      {state === "error" && <p role="alert" className="mt-2 text-rejected">Older scans could not be loaded. Try again.</p>}
+      {state === "error" && (
+        <p role="alert" className="mt-2 text-rejected">
+          {CABINET.error}
+        </p>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { browserCall } from "@/lib/browser-api";
 import { ApiError } from "@/lib/errors";
 import type { Cluster, Report } from "@/lib/types";
 
+import type { FileMeta } from "./ReportView";
 import { ResultTabs } from "./ResultTabs";
 
 /** Result tabs on the live page: the report is fetched once the scan has finished. */
@@ -14,12 +15,14 @@ export function LiveResults({
   slug,
   clusters,
   final,
+  meta,
   onExpired,
 }: {
   scanId: string;
   slug: string;
   clusters: Cluster[] | null;
   final: boolean;
+  meta?: FileMeta;
   onExpired?: () => void;
 }) {
   const [report, setReport] = useState<Report | null>(null);
@@ -45,5 +48,14 @@ export function LiveResults({
     };
   }, [final, scanId, slug]);
 
-  return <ResultTabs clusters={clusters ?? []} report={report} reportState={state} onExpired={onExpired} />;
+  return (
+    <ResultTabs
+      clusters={clusters ?? []}
+      report={report}
+      reportState={state}
+      inProgress={!final}
+      meta={meta}
+      onExpired={onExpired}
+    />
+  );
 }

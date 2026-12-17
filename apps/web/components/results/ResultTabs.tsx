@@ -3,28 +3,35 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import { useEffect, useState } from "react";
 
+import { FILE, TABS, TAG } from "@/lib/copy/inspection";
 import type { Cluster, Report } from "@/lib/types";
 
 import { FixList } from "./FixList";
 import { IssueList } from "./IssueList";
 import { humanItems, NeedsHuman } from "./NeedsHuman";
-import { ReportView } from "./ReportView";
+import { FileCover, type FileMeta, ReportView } from "./ReportView";
 
 const trigger =
   "min-h-11 border-b-2 border-transparent px-3 text-[0.95rem] font-medium text-ink-soft " +
   "hover:text-ink data-[state=active]:border-ink data-[state=active]:text-ink";
 
-/** Issues · Fixes · Report · Needs a human. Radix Tabs: arrow keys move between tabs.
- * Links to #issue-<id> (report refs, needs-a-human items) open the Issues tab there. */
+/** Violation tags · Correction notices · Inspector's file · Referred to a human inspector.
+ * Radix Tabs: arrow keys move between tabs. Links to #issue-<id> (report refs, referrals)
+ * open the tags tab there. `inProgress`: the visit is still open, so an empty list is not a
+ * finding yet. */
 export function ResultTabs({
   clusters,
   report,
   reportState,
+  inProgress = false,
+  meta,
   onExpired,
 }: {
   clusters: Cluster[];
   report: Report | null;
   reportState: "ready" | "pending" | "unavailable";
+  inProgress?: boolean;
+  meta?: FileMeta;
   onExpired?: () => void;
 }) {
   const [tab, setTab] = useState("issues");
@@ -48,30 +55,43 @@ export function ResultTabs({
     <Tabs.Root value={tab} onValueChange={setTab} className="mt-10">
       <h2 className="sr-only">Results</h2>
       <Tabs.List aria-label="Results" className="flex flex-wrap gap-1 border-b border-rule">
-        <Tabs.Trigger value="issues" className={trigger}>Issues ({clusters.length})</Tabs.Trigger>
-        <Tabs.Trigger value="fixes" className={trigger}>Fixes ({fixes})</Tabs.Trigger>
-        <Tabs.Trigger value="report" className={trigger}>Report</Tabs.Trigger>
-        <Tabs.Trigger value="human" className={trigger}>Needs a human ({human})</Tabs.Trigger>
+        <Tabs.Trigger value="issues" className={trigger}>
+          {TABS.tags} ({clusters.length})
+        </Tabs.Trigger>
+        <Tabs.Trigger value="fixes" className={trigger}>
+          {TABS.notices} ({fixes})
+        </Tabs.Trigger>
+        <Tabs.Trigger value="report" className={trigger}>
+          {TABS.file}
+        </Tabs.Trigger>
+        <Tabs.Trigger value="human" className={trigger}>
+          {TABS.referred} ({human})
+        </Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="issues" className="pt-6">
-        <IssueList clusters={clusters} />
+        {inProgress && !clusters.length ? (
+          <p className="text-ink-soft">{TAG.inProgress}</p>
+        ) : (
+          <IssueList clusters={clusters} />
+        )}
       </Tabs.Content>
       <Tabs.Content value="fixes" className="pt-6">
         <FixList clusters={clusters} onExpired={onExpired} />
       </Tabs.Content>
       <Tabs.Content value="report" className="pt-6">
         {report ? (
-          <ReportView report={report} />
+          <ReportView report={report} meta={meta} />
         ) : (
-          <p className="text-ink-soft">
-            {reportState === "pending"
-              ? "The report is written when the scan finishes."
-              : "The report could not be loaded."}
-          </p>
+          // No file yet (or it failed to load): the cover and the certificate still show, withheld.
+          <div className="max-w-4xl">
+            <FileCover meta={meta} referred={null}>
+              <p className="text-ink-soft">{reportState === "pending" ? FILE.pending : FILE.unavailable}</p>
+            </FileCover>
+          </div>
         )}
       </Tabs.Content>
       <Tabs.Content value="human" className="pt-6">
-        <NeedsHuman clusters={clusters} report={report} />
+        <NeedsHuman clusters={clusters} report={report} inProgress={inProgress} />
       </Tabs.Content>
     </Tabs.Root>
   );

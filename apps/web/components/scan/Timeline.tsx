@@ -69,24 +69,22 @@ export function Timeline({ events, titles }: { events: ScanEvent[]; titles: Reco
           .filter((g) => g.items.length || g === shown[0])
           .map((g) => (
             <li key={g.id}>
-              <h3 className="border-b border-rule pb-1 font-mono text-xs tracking-wide text-ink-soft uppercase">
+              <h3 className="border-b border-rule-strong pb-1 font-mono text-sm font-medium tracking-wide uppercase">
                 {g.title}
               </h3>
               <ol className="mt-2 flex flex-col gap-2">
                 {g.items.map(({ id, ts, line }) => {
                   const kind = KIND[line.kind as Exclude<Line["kind"], "step">];
                   return (
-                    <li key={id} className="flex gap-2 text-sm">
+                    <li key={id} className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 font-mono text-sm leading-relaxed">
+                      <time dateTime={ts} className="whitespace-nowrap text-ink-soft">
+                        {time(ts)}
+                      </time>
                       <span className={cx("mt-1 shrink-0", kind.className)}>
                         {kind.icon}
                         {kind.word && <span className="sr-only">{kind.word}: </span>}
                       </span>
-                      <span>
-                        {line.text}{" "}
-                        <time dateTime={ts} className="font-mono text-xs whitespace-nowrap text-ink-soft">
-                          {time(ts)}
-                        </time>
-                      </span>
+                      <span className="break-words">{line.text}</span>
                     </li>
                   );
                 })}

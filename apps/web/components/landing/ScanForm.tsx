@@ -9,6 +9,7 @@ import { buttonClass } from "@/components/ui/button";
 import { browserCall } from "@/lib/browser-api";
 import { ApiError, type ErrorView, scanErrorView } from "@/lib/errors";
 import { normalizeScanUrl, PAGE_CAP } from "@/lib/scan-url";
+import { LANDING } from "@/lib/copy/inspection";
 import { useSession } from "@/lib/use-session";
 
 export function ScanForm() {
@@ -16,7 +17,7 @@ export function ScanForm() {
   const session = useSession();
   const signedIn = !!session;
   const cap = signedIn ? PAGE_CAP.signedIn : PAGE_CAP.anonymous;
-  const ids = { url: useId(), urlHelp: useId(), urlError: useId(), pages: useId() };
+  const ids = { url: useId(), urlHelp: useId(), urlError: useId(), pages: useId(), pagesHelp: useId(), title: useId() };
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<ErrorView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,84 +52,119 @@ export function ScanForm() {
   const pageError = error?.where === "page" ? error : null;
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit(new FormData(event.currentTarget));
-      }}
-      noValidate
-      aria-label="Scan a website"
-      className="rounded-sm border border-rule-strong bg-surface p-5 shadow-[6px_6px_0_var(--rule)] sm:p-6"
-    >
-      <div className="flex flex-col gap-2">
-        <label htmlFor={ids.url} className="font-medium">
-          Website address
-        </label>
-        <p id={ids.urlHelp} className="text-sm text-ink-soft">
-          A public page, e.g. https://example.gov/. Janus stays on the same site.
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <input
-            ref={input}
-            id={ids.url}
-            name="url"
-            type="url"
-            inputMode="url"
-            autoComplete="url"
-            spellCheck={false}
-            required
-            placeholder="https://example.gov/"
-            aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? `${ids.urlError} ${ids.urlHelp}` : ids.urlHelp}
-            className="min-h-11 flex-1 rounded-sm border border-rule-strong bg-paper px-3 font-mono text-[0.95rem] placeholder:text-ink-soft aria-[invalid=true]:border-rejected"
-          />
-          <button type="submit" className={buttonClass("primary", "sm:w-36")} disabled={busy}>
-            {busy ? "Starting…" : "Scan"}
-            {!busy && <ArrowIcon />}
-          </button>
+    // Container query: beside the form only when the form itself has room (not in the hero column).
+    <div className="@container">
+    <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_13rem] @2xl:items-start">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit(new FormData(event.currentTarget));
+        }}
+        noValidate
+        aria-labelledby={ids.title}
+        className="sheet rounded-sm"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-2 border-ink px-4 py-3 sm:px-5">
+          <h2 id={ids.title} className="font-display text-lg font-extrabold tracking-wide uppercase">
+            {LANDING.formTitle}
+          </h2>
+          <p className="font-mono text-sm text-ink-soft">{LANDING.formNumber}</p>
         </div>
-        {fieldError && (
-          <p id={ids.urlError} className="flex items-start gap-1.5 text-sm text-rejected">
-            <AlertIcon className="mt-0.5 shrink-0" />
-            <span>{fieldError.message}</span>
-          </p>
+        <fieldset className="flex flex-col gap-4 px-4 pt-3 pb-4 sm:px-5">
+          <legend className="pt-1 font-mono text-sm text-ink-soft">{LANDING.legend}</legend>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={ids.url} className="text-sm font-semibold">
+              <span aria-hidden="true" className="field-no">1.</span>
+              {LANDING.urlLabel}
+            </label>
+            <input
+              ref={input}
+              id={ids.url}
+              name="url"
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              spellCheck={false}
+              required
+              placeholder="https://example.gov/"
+              aria-invalid={fieldError ? true : undefined}
+              aria-describedby={fieldError ? `${ids.urlError} ${ids.urlHelp}` : ids.urlHelp}
+              className="min-h-11 w-full rounded-none border border-rule-strong bg-paper px-3 font-mono text-[0.95rem] placeholder:text-ink-soft aria-[invalid=true]:border-2 aria-[invalid=true]:border-rejected"
+            />
+            {fieldError && (
+              <p id={ids.urlError} className="flex items-start gap-1.5 text-sm font-semibold text-rejected">
+                <AlertIcon className="mt-0.5 shrink-0" />
+                <span>{fieldError.message}</span>
+              </p>
+            )}
+            <p id={ids.urlHelp} className="text-sm text-ink-soft">
+              {LANDING.urlHelp}
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={ids.pages} className="text-sm font-semibold">
+                <span aria-hidden="true" className="field-no">2.</span>
+                {LANDING.pagesLabel}
+              </label>
+              <select
+                id={ids.pages}
+                name="pages"
+                defaultValue={String(PAGE_CAP.anonymous)}
+                aria-describedby={ids.pagesHelp}
+                className="min-h-11 w-28 rounded-none border border-rule-strong bg-paper px-2"
+              >
+                {Array.from({ length: cap }, (_, n) => n + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <p id={ids.pagesHelp} className="text-sm text-ink-soft">
+                {LANDING.pagesHelp(PAGE_CAP.anonymous, PAGE_CAP.signedIn, signedIn)}
+              </p>
+            </div>
+            <button type="submit" className={buttonClass("primary", "sm:min-w-48")} disabled={busy}>
+              {busy ? LANDING.busy : LANDING.submit}
+              {!busy && <ArrowIcon />}
+            </button>
+          </div>
+        </fieldset>
+        {pageError && (
+          <div
+            role="alert"
+            className="mx-4 mb-4 flex flex-col gap-3 rounded-sm border-2 border-rejected bg-rejected-soft p-3 text-ink sm:mx-5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="flex items-start gap-1.5">
+              <AlertIcon className="mt-1 shrink-0 text-rejected" />
+              <span>
+                {pageError.message}
+                {pageError.hint && <span className="block text-ink-soft">{pageError.hint}</span>}
+              </span>
+            </p>
+            {pageError.hint && !signedIn && <SignInButton label="Sign in for more" />}
+          </div>
         )}
+        <p className="border-t border-rule-strong px-4 py-3 text-sm sm:px-5">{LANDING.finePrint}</p>
+      </form>
+      <div className="office-use @container rounded-sm p-4 text-sm">
+        <p className="font-mono font-medium tracking-wide uppercase">{LANDING.officeUse}</p>
+        <dl className="mt-2 grid gap-1.5 @sm:grid-cols-3 @sm:gap-4">
+          <div>
+            <dt className="text-ink-soft">{LANDING.officeReceived}</dt>
+            <dd>{LANDING.officeOnFiling}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-soft">{LANDING.officeInspector}</dt>
+            <dd>{LANDING.officeAssigned}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-soft">{LANDING.officeCase}</dt>
+            <dd>{LANDING.officeIssued}</dd>
+          </div>
+        </dl>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-        <label htmlFor={ids.pages}>Pages to audit</label>
-        <select
-          id={ids.pages}
-          name="pages"
-          defaultValue={String(PAGE_CAP.anonymous)}
-          className="min-h-11 rounded-sm border border-rule-strong bg-paper px-2"
-        >
-          {Array.from({ length: cap }, (_, n) => n + 1).map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
-        <span className="text-ink-soft">
-          {signedIn
-            ? `Up to ${PAGE_CAP.signedIn} pages while signed in.`
-            : `Up to ${PAGE_CAP.anonymous} pages; ${PAGE_CAP.signedIn} when signed in.`}
-        </span>
-      </div>
-      {pageError && (
-        <div
-          role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-sm border border-rejected/50 bg-rejected-soft p-3 text-ink sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="flex items-start gap-1.5">
-            <AlertIcon className="mt-1 shrink-0 text-rejected" />
-            <span>
-              {pageError.message}
-              {pageError.hint && <span className="block text-ink-soft">{pageError.hint}</span>}
-            </span>
-          </p>
-          {pageError.hint && !signedIn && <SignInButton label="Sign in for more" />}
-        </div>
-      )}
-    </form>
+    </div>
+    </div>
   );
 }

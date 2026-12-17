@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -41,18 +41,36 @@ describe("Timeline", () => {
 });
 
 describe("ScoreCard", () => {
-  it("shows before and after with counts in words", () => {
-    render(<ScoreCard before={31} after={96} counts={{ verified: 3, rejected: 0, needs_human: 1 }} finished />);
-    expect(screen.getByText("31")).toBeTruthy();
-    expect(screen.getByText("96")).toBeTruthy();
-    expect(screen.getByText("3 verified")).toBeTruthy();
-    expect(screen.getByText("1 need a person")).toBeTruthy();
+  it("shows both scores in boxes, the difference as a stamp and the counts in words", () => {
+    render(<ScoreCard before={31} after={96} counts={{ verified: 3, partly_fixed: 1, rejected: 0, needs_human: 1 }} finished />);
+    const card = screen.getByRole("region", { name: "Inspection scorecard" });
+    const terms = within(card).getAllByRole("term").map((t) => t.textContent);
+    expect(terms).toEqual(["Score at initial inspection", "Score at re-inspection"]);
+    expect(within(card).getAllByRole("definition").map((d) => d.textContent)).toEqual(["31", "96"]);
+    const stamp = within(card).getByText("+65 points");
+    expect(stamp.className).toContain("stamp-ledger");
+    expect(within(card).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "3 re-inspected: passed",
+      "1 partly corrected",
+      "0 re-inspected: failed",
+      "1 referred to a human",
+    ]);
     expect(screen.getByText(/not a statement that the site meets a standard/)).toBeTruthy();
   });
 
-  it("explains a missing after-score", () => {
+  it("stamps a drop in red and no change in black, always in words", () => {
+    const counts = { verified: 0, rejected: 1, needs_human: 0 };
+    const { unmount } = render(<ScoreCard before={80} after={72} counts={counts} finished />);
+    expect(screen.getByText("−8 points").className).toContain("stamp-red");
+    unmount();
+    render(<ScoreCard before={80} after={80} counts={counts} finished />);
+    expect(screen.getByText("No change").className).toContain("stamp-ink");
+  });
+
+  it("explains a missing re-inspection score", () => {
     render(<ScoreCard before={50} after={null} counts={{ verified: 0, rejected: 1, needs_human: 0 }} finished />);
-    expect(screen.getByText(/No after-score/)).toBeTruthy();
+    expect(screen.getByText(/No re-inspection score/)).toBeTruthy();
+    expect(screen.queryByText(/points|No change/)).toBeNull();
   });
 });
 
@@ -60,7 +78,16 @@ describe("AgentList", () => {
   it("lists every agent once with its state (the drawn graph is aria-hidden)", () => {
     const state = sequence(step("detect"), SAMPLES["agent.failed"]).reduce(reduceScan, initialState());
     render(<AgentList agents={state.agents} notes={state.notes} />);
-    const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+    const route = screen.getByRole("list", { name: "Inspection route" });
+    const stops = Array.from(route.children).map((li) => li.firstElementChild?.textContent);
+    expect(stops).toEqual([
+      "I. Detect: needs attention",
+      "II. Triage: not yet",
+      "III. Draft corrections: not yet",
+      "IV. Re-inspect: not yet",
+      "V. File report: not yet",
+    ]);
+    const items = Array.from(route.querySelectorAll("ul > li")).map((li) => li.textContent);
     expect(items).toHaveLength(10);
     expect(items).toContain("Keyboard Navigator: working");
     expect(items).toContain(

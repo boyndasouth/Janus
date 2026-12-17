@@ -100,3 +100,57 @@ export const LAYOUT: Record<AgentId, [number, number]> = {
   compliance_reporter: [5, 0.35],
   honesty_critic: [5, 1.65],
 };
+
+/** The inspection route (docs/DESIGN_INSPECTION.md §5): the ten agents grouped into five
+ * numbered stops. The drawn route is aria-hidden; AgentList reads the same data as text. */
+export type StopId = "detect" | "triage" | "draft" | "reinspect" | "report";
+
+export const STOPS: { id: StopId; agents: AgentId[] }[] = [
+  {
+    id: "detect",
+    agents: ["crawl_planner", "auditor", "keyboard_navigator", "vision_inspector", "screen_reader_simulator"],
+  },
+  { id: "triage", agents: ["triage_lead"] },
+  { id: "draft", agents: ["fix_author"] },
+  { id: "reinspect", agents: ["verifier"] },
+  { id: "report", agents: ["compliance_reporter", "honesty_critic"] },
+];
+
+export function stopOf(agent: AgentId): StopId {
+  return STOPS.find((s) => s.agents.includes(agent))!.id;
+}
+
+/** A stop is checked off when all its inspectors are done; it is in progress while any works;
+ * a warning on any of them shows on the stop. */
+export function stopStatus(
+  stop: StopId,
+  agents: Record<AgentId, "idle" | "active" | "done" | "attention">,
+): "idle" | "active" | "done" | "attention" {
+  const states = STOPS.find((s) => s.id === stop)!.agents.map((a) => agents[a]);
+  if (states.includes("attention")) return "attention";
+  if (states.includes("active")) return "active";
+  if (states.every((s) => s === "done")) return "done";
+  return states.some((s) => s === "done") ? "active" : "idle";
+}
+
+/** Route lines between stops; the dashed ones are the loops. */
+export const STOP_EDGES: { id: string; from: StopId; to: StopId; label?: string }[] = [
+  { id: "detect-triage", from: "detect", to: "triage" },
+  { id: "triage-draft", from: "triage", to: "draft" },
+  { id: "draft-reinspect", from: "draft", to: "reinspect" },
+  { id: "reinspect-draft", from: "reinspect", to: "draft", label: "retry" },
+  { id: "reinspect-report", from: "reinspect", to: "report" },
+];
+
+/** The agent hand-offs carrying work now, as route lines between different stops. */
+export function activeStopEdges(agentEdges: string[]): string[] {
+  const out = new Set<string>();
+  for (const id of agentEdges) {
+    const edge = EDGES.find((e) => e.id === id);
+    if (!edge) continue;
+    const from = stopOf(edge.from);
+    const to = stopOf(edge.to);
+    if (from !== to) out.add(`${from}-${to}`);
+  }
+  return [...out];
+}
