@@ -6,10 +6,14 @@ enqueue. Anything after the rate-limit check that fails refunds the request's ra
 
 A re-scan (`rescan_of`) repeats a finished scan of the same URL the caller can read: it skips
 the cache (the point is a fresh look) but not the rate limit, and audits the same pages again.
+
+`report.pdf` prints the stored report with the API's Chromium (janus/core/report_pdf.py): cached
+per report version, one render at a time, a fresh render counted against the same rate limit.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from typing import Annotated, Any, cast
@@ -30,6 +34,16 @@ from janus.core.ratelimit import (
     ip_key,
     user_key,
 )
+from janus.core.report_pdf import (
+    LockUnavailableError,
+    PdfRenderError,
+    RenderLock,
+    cached_pdf,
+    load_screenshots,
+    pdf_object_path,
+    render_report_pdf,
+    store_pdf,
+)
 from janus.core.ssrf import validate_url
 from janus.core.storage import StorageError
 from janus.models.api import (
@@ -45,6 +59,7 @@ from janus.models.api import (
     VerificationOut,
 )
 from janus.models.report import Report
+from janus.report_print import PrintMeta, file_name, report_digest
 from janus.routes.access import ReadableScan, can_read, summarize
 from janus.routes.deps import OptionalUser, PoolDep, ResourcesDep
 from janus.tools.crawl import normalize_url
@@ -298,6 +313,129 @@ async def get_report_route(scan: ReadableScan, pool: PoolDep) -> ReportResponse:
         raise ApiError(404, "report_not_ready", "The report is not ready yet.")
     return ReportResponse(
         report=Report.model_validate(row["body"]), critic_passes=row["critic_passes"]
+    )
+
+
+PDF_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+        "description": "The inspector's file as a tagged PDF",
+    },
+    **error_responses(401, 404, 409, 422, 429, 503),
+}
+_PDF_BUSY_RETRY_S = "10"
+
+
+@router.get(
+    "/{scan_id}/report.pdf",
+    response_class=Response,
+    responses=PDF_RESPONSES,
+)
+async def report_pdf_route(
+    scan: ReadableScan,
+    request: Request,
+    pool: PoolDep,
+    resources: ResourcesDep,
+    user: OptionalUser,
+) -> Response:
+    """The inspector's file as a PDF, for the owner or anyone with the share slug. Rendered
+    once per report version and cached; a fresh render counts against the scan rate limit."""
+    if scan["status"] not in FINISHED:
+        if scan["status"] == "failed":
+            raise ApiError(
+                409,
+                "report_unavailable",
+                "This scan did not finish, so it has no report to export.",
+            )
+        raise ApiError(
+            409,
+            "report_not_ready",
+            "The report is not ready yet: the inspection is still under way.",
+        )
+    row = await repo.scan_report(pool, scan["id"])
+    if row is None:
+        raise ApiError(409, "report_unavailable", "The report for this scan is not available.")
+    report = Report.model_validate(row["body"])
+    meta = PrintMeta(
+        scan_id=scan["id"],
+        start_url=scan["start_url"],
+        created_at=scan["created_at"],
+        finished_at=scan["finished_at"],
+    )
+    settings, storage = resources.settings, resources.storage
+    object_path = pdf_object_path(scan["id"], report_digest(report, meta))
+    if storage is not None and (data := await cached_pdf(storage, object_path)):
+        return _pdf_response(data, meta)
+
+    if resources.redis is None:
+        raise unavailable("pdf_unavailable", "PDF export is not available right now.")
+    limiter = RateLimiter(resources.redis)
+    key, limit = _rate_key(request, settings, user)
+    try:
+        decision, ticket = await limiter.hit(key, limit)
+    except RateLimitUnavailableError as exc:
+        raise unavailable("pdf_unavailable", "PDF export is not available right now.") from exc
+    if not decision.allowed or ticket is None:
+        who = "per account" if user is not None and not user.is_anonymous else "per visitor"
+        raise ApiError(
+            429,
+            "rate_limited",
+            f"A new PDF counts toward the limit of {limit} scans per hour {who}, which is "
+            "reached. Try again later.",
+            headers={"Retry-After": str(decision.retry_after_s)},
+        )
+
+    lock = RenderLock(
+        resources.redis,
+        ttl_s=settings.pdf_render_timeout_s + 15,
+        wait_s=settings.pdf_lock_wait_s,
+    )
+    try:
+        async with lock.hold() as acquired:
+            if not acquired:
+                raise ApiError(
+                    503,
+                    "pdf_busy",
+                    "Another PDF is being prepared. Try again in a few seconds.",
+                    headers={"Retry-After": _PDF_BUSY_RETRY_S},
+                )
+            if storage is not None and (data := await cached_pdf(storage, object_path)):
+                await limiter.refund(ticket)  # rendered by the request we waited for
+                return _pdf_response(data, meta)
+            try:
+                shots = await asyncio.wait_for(
+                    load_screenshots(storage, scan["id"], report, settings),
+                    timeout=settings.pdf_render_timeout_s,
+                )
+                data = await render_report_pdf(report, meta, shots, settings)
+            except (PdfRenderError, TimeoutError) as exc:
+                log.warning("report pdf failed for %s: %s", scan["id"], exc)
+                raise ApiError(
+                    503,
+                    "pdf_failed",
+                    "The PDF could not be prepared. Try again in a minute.",
+                    headers={"Retry-After": "60"},
+                ) from exc
+            if storage is not None:
+                await store_pdf(storage, scan["id"], object_path, data)
+    except LockUnavailableError as exc:
+        await limiter.refund(ticket)
+        raise unavailable("pdf_unavailable", "PDF export is not available right now.") from exc
+    except BaseException:
+        await limiter.refund(ticket)
+        raise
+    return _pdf_response(data, meta)
+
+
+def _pdf_response(data: bytes, meta: PrintMeta) -> Response:
+    return Response(
+        content=data,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{file_name(meta)}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

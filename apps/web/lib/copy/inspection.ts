@@ -192,6 +192,10 @@ export const FILE = {
   honesty: "Honesty check",
   criticClean: "The Honesty Critic found no claim that goes beyond the data.",
   criticOff: "The Honesty Critic did not run; code checks for wording and numbers still applied.",
+  pdf: "Download the file as PDF",
+  pdfNote: "A tagged PDF of this file, with the same withheld Certificate of Occupancy and §4.",
+  pdfPreparing: "Preparing the PDF. This can take a few seconds the first time.",
+  pdfDone: "PDF downloaded.",
 } as const;
 
 export const REFERRALS = {
