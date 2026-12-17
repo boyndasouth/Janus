@@ -4,9 +4,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { Stamp, type Ink } from "@/components/ui/Stamp";
+import { SCAN_STATUS } from "@/components/ui/scan-status";
+import { Stamp } from "@/components/ui/Stamp";
 import { browserCall } from "@/lib/browser-api";
-import { caseNumber, LIVE, STAMPS } from "@/lib/copy/inspection";
+import { caseNumber, LIVE } from "@/lib/copy/inspection";
 import { publicEnv } from "@/lib/env";
 import { ApiError } from "@/lib/errors";
 import { AGENTS, STEP_AGENTS, STEP_LABELS } from "@/lib/events/agents";
@@ -29,13 +30,7 @@ const AgentGraph = dynamic(() => import("./AgentGraph"), {
   loading: () => <div className="h-[300px]" />,
 });
 
-const STATUS: Record<string, { ink: Ink; word: string }> = {
-  queued: { ink: "ink", word: STAMPS.queued },
-  running: { ink: "ledger", word: STAMPS.running },
-  completed: { ink: "ink", word: STAMPS.completed },
-  partial: { ink: "ink", word: STAMPS.partial },
-  failed: { ink: "red", word: STAMPS.failedScan },
-};
+const STATUS = SCAN_STATUS;
 
 function stamped(iso: string | null | undefined): string {
   return iso ? new Date(iso).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }) : "–";
@@ -276,7 +271,18 @@ export function ScanLive({
       {summary && finished && <RescanActions summary={summary} slug={slug} earlierSlug={earlierSlug} />}
 
       {summary && slug && summary.status !== "queued" && (
-        <LiveResults scanId={scanId} slug={slug} clusters={clusters} final={finished} onExpired={() => void load()} />
+        <LiveResults
+          scanId={scanId}
+          slug={slug}
+          clusters={clusters}
+          final={finished}
+          meta={
+            summary
+              ? { scanId, startUrl: summary.start_url, createdAt: summary.created_at, finishedAt: summary.finished_at }
+              : undefined
+          }
+          onExpired={() => void load()}
+        />
       )}
     </div>
   );

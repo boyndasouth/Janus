@@ -123,6 +123,7 @@ export const TAG = {
   statusNote: "Status note",
   findings: "Findings on this tag",
   none: "No violations were found by the automated checks on the audited pages.",
+  inProgress: "No violation tags yet: the inspection is still under way.",
 } as const;
 
 export const NOTICE = {
@@ -174,16 +175,42 @@ export const FILE = {
   rooms: "Rooms inspected",
   roomsNot: "Rooms not inspected",
   section4: "§4 What automated testing cannot tell you",
+  withheldBecause: "Why it is withheld",
+  referred: (n: number) =>
+    n === 0 ? "No issue was referred in this visit." : `${n} ${n === 1 ? "issue" : "issues"} referred to a human inspector.`,
+  pending: "The inspection is still under way; the file is written when the visit closes.",
+  unavailable: "The inspector's file could not be loaded.",
+  partial: "This file is partial:",
+  machineDrafted: "Machine-drafted wording, checked by code.",
+  standard: "Written from the office's standard wording.",
+  scoreLine: (before: string, after: string, method: string) =>
+    `Score at initial inspection ${before}, at re-inspection ${after} (${method})`,
+  stillOpen: "Still open for a person:",
+  attempts: (n: number) => `${n} ${n === 1 ? "attempt" : "attempts"}`,
+  recheckedWith: "re-inspected with",
+  browserChecks: "browser checks",
+  honesty: "Honesty check",
+  criticClean: "The Honesty Critic found no claim that goes beyond the data.",
+  criticOff: "The Honesty Critic did not run; code checks for wording and numbers still applied.",
 } as const;
 
 export const REFERRALS = {
   referrals: "Referrals",
-  mustCheck: "What a person must check:",
   why: "Why it was referred:",
+  partlyOpen: "Partly corrected; still open:",
+  none: "No issue was referred to a human inspector in this visit.",
+  inProgress: "No referrals yet: the inspection is still under way.",
+  standing: "Always check by hand",
+  standingNote: "Standing referrals, from §4 of every inspector's file.",
+  standingLater: "The standing referrals appear with the inspector's file when the visit closes.",
 } as const;
 
 export const SHARE = {
   eyebrow: "True copy of the inspector's file",
+  inspected: "Inspected",
+  score: (before: string, after: string) => `automated score ${before} → ${after}`,
+  running: "This inspection is still under way.",
+  watch: "Watch it live",
   note: "This copy matches the file Janus holds for this case. It is a copy of a record, not a judgment of the site.",
 } as const;
 

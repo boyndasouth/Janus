@@ -115,13 +115,13 @@ describe("checkState", () => {
 describe("ResultTabs", () => {
   it("switches tabs with the arrow keys", async () => {
     render(<ResultTabs clusters={[cluster]} report={null} reportState="pending" />);
-    const issues = screen.getByRole("tab", { name: "Issues (1)" });
+    const issues = screen.getByRole("tab", { name: "Violation tags (1)" });
     expect(issues.getAttribute("aria-selected")).toBe("true");
     await userEvent.click(issues);
     await userEvent.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: "Fixes (1)" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Correction notices (1)" }).getAttribute("aria-selected")).toBe("true");
     await userEvent.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tabpanel").textContent).toContain("The report is written when the scan finishes.");
+    expect(screen.getByRole("tabpanel").textContent).toContain("the file is written when the visit closes");
   });
 });
 
@@ -162,10 +162,10 @@ describe("a partly fixed issue", () => {
   it("puts only the open findings on the Needs a human tab, and counts it", async () => {
     const { NeedsHuman } = await import("@/components/results/NeedsHuman");
     render(<NeedsHuman clusters={[partly, cluster]} report={null} />);
-    expect(screen.getByText("Partly fixed; still open: label-title-only: no automatic fix yet")).toBeTruthy();
+    expect(screen.getByText("Partly corrected; still open: label-title-only: no automatic fix yet")).toBeTruthy();
     expect(screen.queryByText(/label: the finding is gone/)).toBeNull();
     render(<ResultTabs clusters={[partly, cluster]} report={null} reportState="pending" />);
-    expect(screen.getByRole("tab", { name: "Needs a human (1)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Referred to a human inspector (1)" })).toBeTruthy();
   });
 
   it("says on the Fixes tab why a verified fix did not settle the whole issue", () => {

@@ -260,10 +260,15 @@ a {
   color: var(--ink);
 }
 
+/* A large stamp is wide, so the same tilt moves its corners much further: a third of the tilt,
+   a narrower box and room above and below keep it clear of the text around it. */
 .stamp-lg {
-  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
   border-width: 6px;
   padding: 0.15em 0.6em;
+  max-width: min(100%, 34rem);
+  margin-block: 0.75rem;
+  transform: rotate(calc(var(--stamp-rot, 0deg) / 3));
 }
 
 /* One "thunk" when a stamp changes during a live scan (never on page load). */

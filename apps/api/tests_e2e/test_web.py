@@ -26,7 +26,12 @@ pytestmark = pytest.mark.e2e
 
 FIXTURE = "http://fixtures:8080/01-form-labels.html"
 API_DIRECT = "http://api:8000"
-TABS = ["Issues", "Fixes", "Report", "Needs a human"]
+TABS = [
+    "Violation tags",
+    "Correction notices",
+    "Inspector's file",
+    "Referred to a human inspector",
+]
 AGENTS = [
     "Crawl Planner", "Auditor", "Keyboard Navigator", "Vision Inspector",
     "Screen Reader Simulator", "Triage Lead", "Fix Author", "Verifier",
@@ -106,7 +111,7 @@ async def scan(browser: Browser) -> AsyncIterator[Scan]:
     await page.get_by_text("Inspection completed", exact=True).first.wait_for(
         timeout=SCAN_TIMEOUT_MS
     )
-    await page.get_by_role("tab", name=re.compile("^Issues")).wait_for()
+    await page.get_by_role("tab", name=re.compile("^Violation tags")).wait_for()
     try:
         yield Scan(id=match.group(1), slug=match.group(2), page=page)
     finally:
@@ -189,7 +194,7 @@ async def test_every_tab_passes_axe(
     ctx = await context(browser, dark=dark)
     page = await ctx.new_page()
     await page.goto(f"{WEB}/scan/{scan.id}?slug={scan.slug}")
-    await page.get_by_role("tab", name=re.compile("^Issues")).wait_for(timeout=60_000)
+    await page.get_by_role("tab", name=re.compile("^Violation tags")).wait_for(timeout=60_000)
     await page.get_by_text("Inspection completed", exact=True).first.wait_for(timeout=60_000)
     for tab in TABS:
         await page.get_by_role("tab", name=re.compile(f"^{tab}")).click()
@@ -200,10 +205,10 @@ async def test_every_tab_passes_axe(
 
 async def test_tab_contents_and_keyboard(scan: Scan) -> None:
     page = scan.page
-    issues = page.get_by_role("tab", name=re.compile("^Issues"))
+    issues = page.get_by_role("tab", name=re.compile("^Violation tags"))
     await issues.click()
     await issues.press("ArrowRight")
-    fixes = page.get_by_role("tab", name=re.compile("^Fixes"))
+    fixes = page.get_by_role("tab", name=re.compile("^Correction notices"))
     assert await fixes.get_attribute("aria-selected") == "true"
     panel = page.get_by_role("tabpanel")
     await panel.get_by_text("Re-inspected: passed", exact=True).first.wait_for()
@@ -217,6 +222,10 @@ async def test_tab_contents_and_keyboard(scan: Scan) -> None:
         .get_by_text("What automated testing cannot tell you")
         .wait_for(timeout=30_000)
     )
+    # every inspector's file carries the certificate, stamped withheld (DOM text, not the
+    # CSS-uppercased rendering)
+    certificate = page.get_by_role("region", name="Certificate of Occupancy")
+    assert "Withheld — pending human inspection" in (await certificate.text_content() or "")
     await page.keyboard.press("ArrowRight")
     await page.get_by_role("tabpanel").get_by_text("Always check by hand").wait_for()
 
@@ -234,7 +243,7 @@ async def test_share_link_opens_the_read_only_report(
         other = await ctx.new_page()
         await other.goto(link)
         assert await other.locator("h1").inner_text() == "fixtures:8080"
-        await other.get_by_role("tab", name=re.compile("^Fixes")).click()
+        await other.get_by_role("tab", name=re.compile("^Correction notices")).click()
         await (
             other.get_by_role("tabpanel")
             .get_by_text("Re-inspected: passed", exact=True)
@@ -339,13 +348,22 @@ async def test_screenshots(
     await page.screenshot(path=f"{SHOTS}/landing-{label}.png", full_page=True)
     await page.goto(f"{WEB}/scan/{scan.id}?slug={scan.slug}")
     await page.get_by_text("Inspection completed", exact=True).first.wait_for(timeout=60_000)
-    await page.get_by_role("tab", name=re.compile("^Issues")).wait_for(timeout=60_000)
+    await page.get_by_role("tab", name=re.compile("^Violation tags")).wait_for(timeout=60_000)
     await assert_no_dev_issues(page, f"live inspection ({label})")
     await page.screenshot(path=f"{SHOTS}/live-{label}.png", full_page=True)
-    await page.get_by_role("tab", name=re.compile("^(Fixes|Correction notices)")).click()
+    await page.get_by_role("tab", name=re.compile("^Correction notices")).click()
     await page.get_by_role("list", name="Re-inspection checklist").first.wait_for()
     await assert_no_dev_issues(page, f"correction notices ({label})")
     await page.screenshot(path=f"{SHOTS}/notices-{label}.png", full_page=True)
+    for tab, name in (("Inspector's file", "file"), ("Referred to a human inspector", "referrals")):
+        await page.get_by_role("tab", name=re.compile(f"^{tab}")).click()
+        await page.wait_for_timeout(500)
+        await assert_no_dev_issues(page, f"{name} ({label})")
+        await page.screenshot(path=f"{SHOTS}/{name}-{label}.png", full_page=True)
+    await page.goto(f"{WEB}/r/{scan.slug}")
+    await page.get_by_text("True copy of the inspector's file").wait_for(timeout=60_000)
+    await assert_no_dev_issues(page, f"share page ({label})")
+    await page.screenshot(path=f"{SHOTS}/share-{label}.png", full_page=True)
     await ctx.close()
 
 
