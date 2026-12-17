@@ -83,6 +83,35 @@ async def test_upload_upserts_png(tmp_path: Path) -> None:
     assert req.content == b"\x89PNG"
 
 
+async def test_upload_bytes_sets_the_content_type() -> None:
+    storage, rec = _storage(httpx.Response(200, json={"Key": "evidence/s1/report-ab.pdf"}))
+    await storage.upload_bytes("s1/report-ab.pdf", b"%PDF-1.4", "application/pdf")
+    [req] = rec.requests
+    assert str(req.url) == f"{BASE}/object/evidence/s1/report-ab.pdf"
+    assert req.headers["content-type"] == "application/pdf" and req.content == b"%PDF-1.4"
+
+
+async def test_download_reads_the_private_bucket() -> None:
+    storage, rec = _storage(
+        httpx.Response(200, content=b"%PDF-1.4"),
+        httpx.Response(400, json={"statusCode": "404", "error": "not_found",
+                                  "message": "Object not found"}),
+        httpx.Response(404, json={"statusCode": "404", "error": "not_found",
+                                  "message": "Object not found"}),
+        httpx.Response(200, content=b"x" * 11),
+        httpx.Response(500, text="boom"),
+    )  # fmt: skip
+    assert await storage.download("s1/report-ab.pdf") == b"%PDF-1.4"
+    assert str(rec.requests[0].url) == f"{BASE}/object/authenticated/evidence/s1/report-ab.pdf"
+    assert rec.requests[0].method == "GET"
+    assert await storage.download("s1/missing.pdf") is None
+    assert await storage.download("s1/missing.pdf") is None
+    with pytest.raises(StorageError, match="larger than 10"):
+        await storage.download("s1/big.png", max_bytes=10)
+    with pytest.raises(StorageError, match="500"):
+        await storage.download("s1/x.png")
+
+
 async def test_upload_failure_raises(tmp_path: Path) -> None:
     shot = tmp_path / "x.png"
     shot.write_bytes(b"png")

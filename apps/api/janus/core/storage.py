@@ -1,8 +1,9 @@
-"""Supabase Storage for evidence screenshots (private bucket, signed URLs).
+"""Supabase Storage for evidence screenshots and report PDFs (private bucket, signed URLs).
 
 Plain REST calls over httpx with the server-side secret key in the `apikey` header (the
 `sb_secret_…` key works without a JWT; verified 2026-12-02, docs/DECISIONS.md). Object paths are
-`<scan_id>/<file>`; the API signs them on read, so the bucket never needs public access.
+`<scan_id>/<file>` (report PDFs: `<scan_id>/report-<digest>.pdf`, read by the API itself); the
+API signs screenshots on read, so the bucket never needs public access.
 """
 
 from __future__ import annotations
@@ -61,13 +62,32 @@ class SupabaseStorage:
 
     async def upload(self, object_path: str, local_path: Path) -> None:
         data = await asyncio.to_thread(local_path.read_bytes)
+        await self.upload_bytes(object_path, data, "image/png")
+
+    async def upload_bytes(self, object_path: str, data: bytes, content_type: str) -> None:
         response = await self._request(
             "POST",
             f"/object/{self._bucket}/{quote(object_path)}",
             content=data,
-            headers={"content-type": "image/png", "x-upsert": "true"},
+            headers={"content-type": content_type, "x-upsert": "true"},
         )
         self._check(response, f"upload {object_path}")
+
+    async def download(self, object_path: str, *, max_bytes: int | None = None) -> bytes | None:
+        """An object's bytes (authenticated read of the private bucket), or None if it does
+        not exist. An object larger than `max_bytes` is refused (StorageError)."""
+        response = await self._request(
+            "GET", f"/object/authenticated/{self._bucket}/{quote(object_path)}"
+        )
+        # Supabase answers a missing object with 400 {"statusCode": "404"} or a plain 404.
+        if response.status_code == 404 or (
+            response.status_code == 400 and "not_found" in response.text.lower().replace(" ", "_")
+        ):
+            return None
+        self._check(response, f"download {object_path}")
+        if max_bytes is not None and len(response.content) > max_bytes:
+            raise StorageError(f"download {object_path}: larger than {max_bytes} bytes")
+        return response.content
 
     async def sign(self, object_paths: list[str], ttl_s: int) -> dict[str, str | None]:
         """Signed URLs for many objects in one request. Missing objects map to None."""
