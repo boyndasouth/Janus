@@ -1,6 +1,6 @@
-# Design: "Inspection Tags" (experimental UI, branch `ui-inspection`)
+# Design: "Inspection Tags" (branch `ui-inspection`, merged)
 
-Status: approved by the owner on 2026-12-16. This is frontend only (`apps/web`). It makes no API, Flow, validation or honesty-gate changes, and no real LLM requests.
+Status: approved by the owner on 2026-12-16; merged into `main` on 2026-12-17 (PR #17). This is frontend only (`apps/web`). It makes no API, Flow, validation or honesty-gate changes, and no real LLM requests.
 
 Accessibility rules are building codes for the web, and the curb cut itself began as a code change. In this design Janus becomes a fictional municipal building-inspection office for websites:
 - the site under test is the *premises*;
