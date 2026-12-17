@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -8,11 +8,12 @@ import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
 
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
-const plexSans = IBM_Plex_Sans({
+// Two self-hosted families (docs/DESIGN_INSPECTION.md §3): Archivo, variable with a width axis,
+// for headings, labels and stamps; Plex Mono for logs, selectors and code.
+const archivo = Archivo({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-plex-sans",
+  axes: ["wdth"],
+  variable: "--font-archivo",
   display: "swap",
 });
 const plexMono = IBM_Plex_Mono({
@@ -31,8 +32,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f2e9" },
-    { media: "(prefers-color-scheme: dark)", color: "#13120f" },
+    { media: "(prefers-color-scheme: light)", color: "#f3efe3" },
+    { media: "(prefers-color-scheme: dark)", color: "#191e24" },
   ],
 };
 
@@ -40,7 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${plexSans.variable} ${plexMono.variable}`}
+      className={`${archivo.variable} ${plexMono.variable}`}
       suppressHydrationWarning
     >
       <head>

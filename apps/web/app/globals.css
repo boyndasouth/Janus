@@ -5,63 +5,110 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ---- Tokens -------------------------------------------------------------------------------
-   Janus: two faces, before and after. Warm paper and ink, one signal colour (ink blue), and
-   status colours that always come with an icon and a word. Every text pair below meets WCAG
-   AA (4.5:1) on both --paper and --surface; focus and borders meet 3:1. */
+   "Inspection Tags" (docs/DESIGN_INSPECTION.md §2): form paper and ink, two stamp inks (red,
+   ledger blue) plus black. Status is always a word; colour never carries it alone. Every text
+   pair meets 4.5:1 on every paper tone in both themes and rule-strong meets 3:1; the pairs are
+   measured by tests/contrast.test.ts, which reads this file. */
 :root {
-  --paper: #f6f2e9;
-  --surface: #fffdf8;
-  --sunken: #ece6d8;
-  --ink: #1c1a16;
-  --ink-soft: #4f4a40;
+  --paper: #f3efe3;
+  --field: #fcfaf4;
+  --carbon: #f2e8c4;
+  --cabinet: #e6dfcc;
+  --ink: #1b1a17;
+  --ink-soft: #4a463c;
+  --stamp-red: #a0161b;
+  --ledger: #1d4a8a;
   --rule: #cfc6b3;
-  --rule-strong: #8c8370;
-  --accent: #2639b3;
-  --accent-ink: #ffffff;
-  --accent-soft: #e3e6f8;
-  --focus: #2639b3;
-  --verified: #1d6537;
-  --verified-soft: #e1f0e5;
-  --rejected: #a8261d;
-  --rejected-soft: #f8e3e0;
-  --human: #7d5200;
-  --human-soft: #f7ebcf;
-  --before: #a8261d;
-  --after: #1d6537;
+  --rule-strong: #7a7262;
+  --del-bg: #f7dedb;
+  --ins-bg: #dfe7f5;
+  --on-ledger: #fcfaf4;
   color-scheme: light;
 }
 
+/* Night shift: dark slate forms and pale ink (not an inverted copy). */
 [data-theme="dark"] {
-  --paper: #13120f;
-  --surface: #1c1a16;
-  --sunken: #0d0c0a;
-  --ink: #efe9dc;
-  --ink-soft: #b4ac9b;
-  --rule: #3b372f;
-  --rule-strong: #7c7464;
-  --accent: #a9b6ff;
-  --accent-ink: #13120f;
-  --accent-soft: #232845;
-  --focus: #a9b6ff;
-  --verified: #7fd69c;
-  --verified-soft: #16291d;
-  --rejected: #ff9b8f;
-  --rejected-soft: #331a17;
-  --human: #f0c35a;
-  --human-soft: #30260f;
-  --before: #ff9b8f;
-  --after: #7fd69c;
+  --paper: #191e24;
+  --field: #20262e;
+  --carbon: #262a22;
+  --cabinet: #12161b;
+  --ink: #ebe6da;
+  --ink-soft: #b5afa2;
+  --stamp-red: #ff9089;
+  --ledger: #93b9ff;
+  --rule: #343b45;
+  --rule-strong: #7d8590;
+  --del-bg: #3a2124;
+  --ins-bg: #1e2b44;
+  --on-ledger: #191e24;
   color-scheme: dark;
+}
+
+/* More contrast: no paper tints, rules in ink (stamps lose their rotation below). */
+@media (prefers-contrast: more) {
+  :root {
+    --paper: #ffffff;
+    --field: #ffffff;
+    --carbon: #ffffff;
+    --cabinet: #ffffff;
+    --ink: #000000;
+    --ink-soft: #1b1a17;
+    --rule: #000000;
+    --rule-strong: #000000;
+    --del-bg: #ffffff;
+    --ins-bg: #ffffff;
+    --on-ledger: #ffffff;
+  }
+  [data-theme="dark"] {
+    --paper: #000000;
+    --field: #000000;
+    --carbon: #000000;
+    --cabinet: #000000;
+    --ink: #ffffff;
+    --ink-soft: #ebe6da;
+    --rule: #ffffff;
+    --rule-strong: #ffffff;
+    --del-bg: #000000;
+    --ins-bg: #000000;
+    --on-ledger: #000000;
+  }
+}
+
+/* Older token names, kept as aliases so every page reads the same palette. */
+:root,
+[data-theme="dark"] {
+  --surface: var(--field);
+  --sunken: var(--cabinet);
+  --accent: var(--ledger);
+  --accent-ink: var(--on-ledger);
+  --accent-soft: var(--ins-bg);
+  --focus: var(--ink);
+  --verified: var(--ledger);
+  --verified-soft: var(--ins-bg);
+  --rejected: var(--stamp-red);
+  --rejected-soft: var(--del-bg);
+  --human: var(--ink);
+  --human-soft: var(--carbon);
+  --before: var(--stamp-red);
+  --after: var(--ledger);
 }
 
 @theme inline {
   --color-paper: var(--paper);
-  --color-surface: var(--surface);
-  --color-sunken: var(--sunken);
+  --color-field: var(--field);
+  --color-carbon: var(--carbon);
+  --color-cabinet: var(--cabinet);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
+  --color-stamp-red: var(--stamp-red);
+  --color-ledger: var(--ledger);
+  --color-on-ledger: var(--on-ledger);
+  --color-del-bg: var(--del-bg);
+  --color-ins-bg: var(--ins-bg);
   --color-rule: var(--rule);
   --color-rule-strong: var(--rule-strong);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
@@ -73,9 +120,15 @@
   --color-human-soft: var(--human-soft);
   --color-before: var(--before);
   --color-after: var(--after);
-  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* No text under 14px (design doc §3): the smallest Tailwind size is raised to 0.875rem. */
+@theme {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
 }
 
 /* ---- Base ---------------------------------------------------------------------------------- */
@@ -91,9 +144,13 @@ body {
   min-height: 100dvh;
 }
 
+h1 {
+  font-stretch: 112%;
+}
+
 ::selection {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 a {
@@ -102,7 +159,7 @@ a {
   text-decoration-thickness: 1px;
 }
 
-/* One visible focus style everywhere: 3px, offset, high contrast in both themes. */
+/* One visible focus style everywhere: a bold ink outline, offset, >= 13:1 on every paper. */
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
@@ -128,7 +185,7 @@ a {
   top: 1rem;
 }
 
-/* The split rule: Janus's two faces. A thin vertical line with a short tick. */
+/* The split rule between two columns (before | after). */
 .janus-split {
   position: relative;
 }
@@ -142,19 +199,109 @@ a {
   background: var(--rule-strong);
 }
 
-/* Agent graph: a gentle pulse on the active agent (off with reduced motion, below). */
-@keyframes janus-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 45%, transparent);
+/* ---- Forms and sheets --------------------------------------------------------------------- */
+
+/* A form sheet: field paper, thin ruled border, offset like a sheet on a pile. */
+.sheet {
+  background: var(--field);
+  border: 1px solid var(--rule-strong);
+  box-shadow: 5px 5px 0 var(--rule);
+}
+
+/* Printed form label: a small mono field number, then the words. */
+.field-no {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.875rem;
+  margin-inline-end: 0.4em;
+}
+
+/* "For office use only": the cabinet tone with a dashed rule. */
+.office-use {
+  background: var(--cabinet);
+  border: 1px dashed var(--rule-strong);
+}
+
+/* The carbon copy (duplicate sheet). */
+.carbon {
+  background: var(--carbon);
+}
+
+/* ---- Stamps --------------------------------------------------------------------------------
+   Real text in the DOM, sentence case; uppercase is CSS only. The rotation (--stamp-rot, set
+   inline from a hash of the words) is cosmetic and goes to 0 with reduced motion or more
+   contrast. */
+.stamp {
+  display: inline-block;
+  max-width: 100%;
+  border: 3px double currentColor;
+  border-radius: 2px;
+  padding: 0.1em 0.5em;
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: rotate(var(--stamp-rot, 0deg));
+  overflow-wrap: anywhere;
+}
+
+.stamp-red {
+  color: var(--stamp-red);
+}
+
+.stamp-ledger {
+  color: var(--ledger);
+}
+
+.stamp-ink {
+  color: var(--ink);
+}
+
+.stamp-lg {
+  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  border-width: 6px;
+  padding: 0.15em 0.6em;
+}
+
+/* One "thunk" when a stamp changes during a live scan (never on page load). */
+@keyframes stamp-thunk {
+  from {
+    opacity: 0;
+    transform: rotate(var(--stamp-rot, 0deg)) scale(1.12);
   }
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 0%, transparent);
+  to {
+    opacity: 1;
+    transform: rotate(var(--stamp-rot, 0deg)) scale(1);
   }
 }
 
-.agent-active {
-  animation: janus-pulse 1.6s ease-in-out infinite;
+.stamp-new {
+  animation: stamp-thunk 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp {
+    transform: none;
+  }
+  .stamp-new {
+    animation: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .stamp {
+    transform: none;
+    border-style: solid;
+    border-width: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  .stamp {
+    border-color: CanvasText;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
