@@ -432,3 +432,55 @@ a {
   left: 50%;
   translate: -50% 0;
 }
+
+/* Browser print: a fallback. The report's own "Download the file as PDF" button uses the
+   tagged PDF the API renders. Paper is always the light palette (the selectors are chosen so
+   tests/contrast.test.ts, which reads the :root and dark blocks, does not count this one);
+   site chrome, tabs and buttons are left off the page. */
+@media print {
+  html,
+  html[data-theme] {
+    --paper: #ffffff;
+    --field: #fcfaf4;
+    --carbon: #f2e8c4;
+    --cabinet: #e6dfcc;
+    --ink: #1b1a17;
+    --ink-soft: #4a463c;
+    --stamp-red: #a0161b;
+    --ledger: #1d4a8a;
+    --rule: #cfc6b3;
+    --rule-strong: #7a7262;
+    --del-bg: #f7dedb;
+    --ins-bg: #dfe7f5;
+    --on-ledger: #fcfaf4;
+    color-scheme: light;
+  }
+  body > header,
+  body > footer,
+  .skip-link,
+  [role="tablist"],
+  [data-print="hide"],
+  button {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
+  main {
+    padding: 0 !important;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  li,
+  section,
+  figure {
+    break-inside: avoid;
+  }
+  * {
+    box-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
