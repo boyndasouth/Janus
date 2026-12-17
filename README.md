@@ -19,6 +19,8 @@ Janus never says a site meets a standard. Automated checks find only some barrie
 
 **Compare two scans.** After you change your site, "Scan again" audits the same pages, and the compare page lists each finding as **no longer detected**, **new** or **still detected**, by page, rule and element. Janus's suggested fixes are never applied to your site, so a change there means the site itself changed; that is why nothing is called "fixed". Findings that involve an AI decision (image reviews, judgments, possible issues) can differ between two runs of an unchanged page, so they are listed apart and not counted. Only pages audited in both scans are compared. ([DECISIONS §6](docs/DECISIONS.md))
 
+**Download the report as a PDF.** The inspector's file downloads as a tagged PDF (headings as bookmarks, document language, alt text on the before/after screenshots), printed by the API's own Chromium with no outside requests. It keeps the withheld certificate, "What automated testing cannot tell you" and the disclaimer. Each report version is rendered once and cached; a fresh render counts against the hourly scan limit. ([DECISIONS §6](docs/DECISIONS.md))
+
 ## Architecture
 
 ```mermaid

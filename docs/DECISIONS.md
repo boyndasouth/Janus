@@ -885,6 +885,70 @@ fallback, because those are the keys available. The provider list stays env-driv
 - **What we'd change:** selector matching misses elements whose generated selectors shift when
   the page changes around them; a content-based element fingerprint would do better.
 
+### Report PDF export (SPEC §2 stretch) _(2026-12-17)_
+- **Decision:** `GET /api/scans/{id}/report.pdf` prints the inspector's file to a tagged PDF
+  with the Chromium the image already ships (Playwright `page.pdf(tagged=True,
+  outline=True)`); no new dependency. Owner's conditions: a server PDF (the web button uses
+  it), cached per finished scan, kept off the hot path, rate-limited, same access as the
+  report, no outside requests, and the honesty sections intact. Report only, no fix diffs
+  (owner's choice).
+- **Print page** (`janus/report_print.py`): built by code from the stored Report with
+  `html.escape` (no template engine), mirroring the web copy deck (FILE/STAMPS/OFFICE in
+  `lib/copy/inspection.ts`): cover sheet with the case number, the Certificate of Occupancy
+  stamped "Withheld — pending human inspection", narrative, violations, corrections that held
+  with their before/after screenshots (data: URIs, alt text naming the issue), next steps,
+  rooms, §4 "What automated testing cannot tell you", the honesty check and the disclaimer.
+  No `text-transform` (Chromium prints the transformed glyphs, so capitals reached the
+  bookmarks and screen readers) and no `<figure>` (Chromium tags it as a second Figure
+  without /Alt); both found by the PDF tests.
+- **No network:** JavaScript off, offline context, service workers blocked, and a catch-all
+  route that aborts and counts any request (`tools/pdf.py`); our page makes none
+  (`test_outside_requests_are_refused` shows a page that tries is refused).
+- **Where it renders:** in the API process, not the worker. The worker has one job slot, so a
+  PDF would wait behind a scan for up to MAX_SCAN_SECONDS, and a second worker container would
+  cost memory on the 6 GB VM. Chromium is a child process, so the API's event loop keeps
+  serving; a Redis lock (SET NX PX, compare-and-delete release) allows one render at a time
+  across all API processes; a request waits up to `PDF_LOCK_WAIT_S` (10) and then gets
+  `503 pdf_busy` with Retry-After; a render past `PDF_RENDER_TIMEOUT_S` (30) gets
+  `503 pdf_failed`. `--disable-dev-shm-usage` because the prod api container keeps Docker's
+  64 MB /dev/shm. Measured on the dev PC (2026-12-17, a 3-page fixture report with two
+  screenshots, while the test suite was running): 1.4–2.8 s per render (the first is the
+  slowest), container memory peak about 224 MB from a 58 MB baseline, well inside the api
+  container's 1 GB limit. Not measured on the VM yet.
+- **Cache:** `<scan_id>/report-<digest>.pdf` in the private evidence bucket; the digest covers
+  the report body, the cover-sheet fields and `PRINT_VERSION` (bump it when the layout
+  changes), so a changed report renders again and the older file is deleted. Anonymous
+  scans' PDFs share the scan prefix, so evidence retention removes them together with the
+  screenshots (the next request renders again, without the purged screenshots, and says so).
+  Retention only looks at scans that have screenshots, so the PDF of an anonymous scan without
+  any is kept, like its report row (about 87 KB for the fixture report). A broken bucket is a cache miss,
+  never an error.
+- **Rate limit:** a fresh render counts against the same per-visitor / per-account hourly
+  limit as new scans (owner's "count it against the existing limits"); a cached copy is
+  free; a busy, failed or no-Chromium render is refunded. Only finished scans with a report:
+  otherwise `409 report_not_ready` (queued/running) or `409 report_unavailable` (failed, or no
+  report row).
+- **Verified tagging** (`tests/test_pdf.py`, a small reader of Chromium's uncompressed
+  catalog/outline/structure objects, no PDF library): /StructTreeRoot and /MarkInfo
+  Marked true, /Lang (en), /DisplayDocTitle with the document title, the outline equals the
+  page's headings, H1–H3 structure elements in reading order, /Alt on each screenshot equal to
+  its alt text. Banned phrases and the web's approve/certify patterns are checked over the
+  print page's text (`tests/test_report_print.py`; the disclaimer's "doesn't certify
+  conformance" is a listed exception, like the web test's).
+- **Web:** "Download the file as PDF" above the inspector's file (owner token or share slug,
+  blob download named like the API's file); stays focusable while preparing (aria-disabled),
+  speaks through role=status, shows the API's message in role=alert. A print stylesheet
+  (light palette, no site chrome, tabs or buttons) makes browser print a decent fallback;
+  e2e `test_report_pdf_download` checks both.
+- **Alternatives rejected:** browser print only (the result depends on the browser: Chrome
+  tags its PDFs, Firefox and Safari mostly don't); a PDF library such as WeasyPrint or
+  ReportLab (a new dependency, and untagged or weaker tagging than Chromium's); rendering the
+  Next.js page in the API's Chromium (a request out to Vercel and its fonts, which the
+  no-network rule forbids); rendering in the worker (waits behind scans).
+- **What we'd change:** fonts are the image's system fonts (Liberation/DejaVu), not the web
+  app's Archivo and Plex Mono; bundling the font files would match the screen. Chromium maps
+  `<section>` and `<dl>` to NonStruct, so a PDF/UA validator would still ask for richer tags.
+
 ## 7. Hosting: Oracle VM, Vercel, Supabase
 
 - **Decision:** the backend (Caddy, api, worker, Redis) runs on one Oracle Cloud Always Free
